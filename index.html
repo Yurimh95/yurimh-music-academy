@@ -40,6 +40,7 @@
   --accent:#2f86ff; --accent-rgb:47,134,255; --accent-hi:#62b4ff; --on-accent:#fff;
   --neon:#3ff0ff; --neon-rgb:63,240,255;
   --violet:#8ea2ff; --violet-rgb:142,162,255;
+  --note:#3ff0ff; --note-rgb:63,240,255; --muted-rgb:147,167,209; /* comentarios amistosos del profesor (2026-11-29, Yuri: cian en oscuro) */
   --ok:#3ddc97; --ok-rgb:61,220,151;
   --warn:#ffc94a; --warn-rgb:255,201,74;
   --bad:#ff5a7a; --bad-rgb:255,90,122;
@@ -58,6 +59,7 @@ html[data-theme="light"]{
   --accent:#2563eb; --accent-rgb:37,99,235; --accent-hi:#1d4ed8; --on-accent:#fff;
   --neon:#0ea5e9; --neon-rgb:14,165,233;
   --violet:#5b54d6; --violet-rgb:91,84,214;
+  --note:#7c3aed; --note-rgb:124,58,237; --muted-rgb:83,100,138; /* en claro, violeta intenso: el cian se lee mal sobre blanco */
   --ok:#0b8a52; --ok-rgb:11,138,82;
   --warn:#a86500; --warn-rgb:168,101,0;
   --bad:#c4243f; --bad-rgb:196,36,63;
@@ -790,13 +792,16 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .btn.warn:hover{background:rgba(var(--warn-rgb),.22)}
 .redo-ic{font-weight:800;display:inline-block}
 .rv-dec{display:inline-flex;gap:8px;flex-wrap:wrap}
-.ans-note{display:flex;gap:8px;align-items:flex-start;margin:6px 0 2px;padding:8px 11px;border-radius:10px;background:rgba(var(--bad-rgb),.08);border-left:3px solid var(--bad);color:var(--bad);font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere}
-.ans-note svg{width:15px;height:15px;flex:none;margin-top:2px;color:var(--bad)}
-.ans-note b{display:block;font-size:.85em;color:var(--bad);margin-bottom:1px;white-space:normal}
+.ans-note{--c:var(--bad);--c-rgb:var(--bad-rgb);display:flex;gap:8px;align-items:flex-start;margin:6px 0 2px;padding:8px 11px;border-radius:10px;background:rgba(var(--c-rgb),.08);border-left:3px solid var(--c);color:var(--c);font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere}
+.ans-note.k-note{--c:var(--note);--c-rgb:var(--note-rgb)}   /* comentario amistoso */
+.ans-note.k-fixed{--c:var(--muted);--c-rgb:var(--muted-rgb)} /* pedía corrección y ya está aprobada */
+.ans-note svg{width:15px;height:15px;flex:none;margin-top:2px;color:var(--c)}
+.ans-note>.redo-ic,.ans-note>.an-ic{flex:none;width:15px;text-align:center;line-height:1.35}
+.ans-note b{display:block;font-size:.85em;color:var(--c);margin-bottom:1px;white-space:normal}
 .ans-note.gen{margin:4px 0 12px}
 .ans-note-w.gen{margin-bottom:12px}.ans-note-w.gen .ans-note{margin-bottom:2px}
 .ans-note .an-body{flex:1;min-width:0}
-.ans-note .an-rxbtn{width:28px;height:28px;margin:-4px -6px -4px 0;color:var(--bad)}
+.ans-note .an-rxbtn{width:28px;height:28px;margin:-4px -6px -4px 0;color:var(--c)}
 .an-foot{display:flex;align-items:center;gap:8px}
 .an-foot:empty{display:none}
 .an-foot .ans-rx .msg-rx{margin-top:-9px;margin-inline:12px}
@@ -6329,11 +6334,18 @@ function answersHtml(a) {
    Los comentarios los escribe solo el profesor y los ve solo ese alumno. El alumno reenvía con "Enviar revisada"
    (redo-send), que exige la escucha marcada y las 6 respuestas (lo comprueba también el guard: 'redo_incomplete'). */
 const teacherName = () => { const t = Object.values(S.dir).find(d => d.role === 'teacher'); return t ? t.public_name : 'Tu profesor'; };
+/* Tipo de cada comentario (2026-11-29, Yuri), en review_kinds: 'redo' = con "Para revisar" (rojo), 'note' = con
+   "Comentar sin decidir" (amistoso: cian en oscuro, violeta en claro, var --note) y 'fixed' = pedía corrección y la
+   escucha ya está aprobada (gris, "✔ Corregido"; lo pone el guard al aprobar). Además del color cambian icono y etiqueta,
+   para que no dependa solo del color. Sin tipo guardado (filas antiguas): de revisión si alguna vez se pidió corrección. */
+const noteKind = (a, k) => (a.review_kinds || {})[k] || (a.redo_count ? 'redo' : 'note');
+const NOTE_TAG = { redo: 'Para revisar', note: '', fixed: 'Corregido' }; // el ✔ ya va de icono
 function ansNoteInner(a, qk) {
   const v = ((a.review_notes || {})[qk] || '').trim(); if (!v) return '';
-  const who = isTeacher() ? 'Tu comentario' : teacherName(), stu = !isTeacher();
+  const who = isTeacher() ? 'Tu comentario' : teacherName(), stu = !isTeacher(), kind = noteKind(a, qk);
+  const icon = kind === 'redo' ? REDO_ICON : kind === 'fixed' ? '<span class="an-ic" aria-hidden="true">✔</span>' : ic('comment');
   // El alumno reacciona con un emoji (Yuri: sin respuestas escritas, que serían un hilo sin fin; para hablarlo, el privado)
-  return `<div class="ans-note-w ${qk === '_' ? 'gen' : ''}"><div class="ans-note ${qk === '_' ? 'gen' : ''}">${ic('comment')}<div class="an-body"><b>${esc(who)}</b>${esc(v)}</div>${stu
+  return `<div class="ans-note-w ${qk === '_' ? 'gen' : ''}"><div class="ans-note k-${kind} ${qk === '_' ? 'gen' : ''}" data-kind="${kind}">${icon}<div class="an-body"><b>${esc(who)}${NOTE_TAG[kind] ? ` · ${NOTE_TAG[kind]}` : ''}</b>${esc(v)}</div>${stu
       ? `<button type="button" class="ans-rxbtn an-rxbtn" data-nrx-open="${a.id}" data-q="${qk}" title="Reaccionar a este comentario" aria-label="Reaccionar a este comentario">${EMOJI_ICON}</button>` : ''}</div>
     <div class="an-foot"><span class="ans-rx" data-noterx="${a.id}|${qk}">${noteRxInner(a.id, qk)}</span>${stu
       ? `<button type="button" class="linkbtn an-dm" data-action="note-dm" data-id="${a.id}" data-q="${qk}">Hablarlo por privado</button>` : ''}</div></div>`;
@@ -6452,7 +6464,10 @@ async function rnSubmit(f) {
   const notes = {};
   $$('[data-rn]', f).forEach(t => { const v = t.value.trim(); if (v) notes[t.dataset.rn] = v.slice(0, 2000); });
   const redo = f.dataset.mode === 'redo', btn = $('[type=submit]', f);
-  const payload = { review_notes: notes };
+  // Tipo: el comentario que no cambia conserva el suyo; el nuevo o cambiado toma el del botón pulsado
+  const old = a.review_notes || {}, kinds = {};
+  Object.keys(notes).forEach(k => { kinds[k] = notes[k] === (old[k] || '').trim() && (a.review_kinds || {})[k] ? a.review_kinds[k] : redo ? 'redo' : 'note'; });
+  const payload = { review_notes: notes, review_kinds: kinds };
   if (redo) payload.redo_at = new Date().toISOString();
   if (btn) btn.disabled = true;
   const { data, error } = await sb.from('listening_assignments').update(payload).eq('id', a.id).select();
@@ -7097,9 +7112,10 @@ async function newDmModal() {
 // Los mensajes privados no salen en la campanita (tienen su propio contador en Mensajes).
 // Su fila sigue existiendo en la base de datos porque es la que dispara el aviso push al móvil.
 const bellNotifs = () => S.notifs.filter(n => n.kind !== 'dm');
-const unreadNotifs = () => notifCondense(bellNotifs().filter(n => !n.read_at)).length; // las aprobadas juntas cuentan como una
+const unreadNotifs = () => notifCondense(bellNotifs().filter(n => !n.read_at)).length; // los avisos juntos cuentan como uno
 const RX_EMOJI = Object.fromEntries(REACTIONS.map(r => [r.k, r.e]));
 function notifText(n) {
+  if ((n._items || []).length > 1) return notifGroupText(n); // varios avisos juntos (notifCondense)
   const who = n.actor_id ? `<b>${esc(whoName(n.actor_id))}</b>` : '';
   switch (n.kind) {
     case 'board_post': return `Nuevo aviso: <b>${esc(n.extra || '')}</b>`;
@@ -7113,8 +7129,7 @@ function notifText(n) {
     case 'streak': return `🔥 ${who} lleva <b>${esc(n.extra || '')} días seguidos</b> terminando escuchas`;
     case 'rank': return `🛡️ ${who} ha ascendido a <b>${esc(n.extra || '')}</b> en Escucha analítica`;
     case 'listening_feedback': return `${who} ha reaccionado a tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`; // solo reacciones (desde 2026-11-29)
-    case 'listening_approved': { const more = (n._ids || []).length - 1; // varias aprobadas juntas en una línea (notifCondense)
-      return `${who} ha aprobado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>${more > 0 ? ` y ${more === 1 ? 'otra escucha' : `${more} escuchas más`}` : ''}`; }
+    case 'listening_approved': return `${who} ha aprobado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'listening_note': return `${who} ha comentado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'listening_redo': return `${who} te pide que revises tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'listening_resubmit': return `${who} ha revisado sus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
@@ -7148,17 +7163,48 @@ function notifRowHtml(n) {
     ${n.actor_id && S.dir[n.actor_id] ? avatarHtml(n.actor_id, 38) : `<span class="ic">${ic(notifIcon(n.kind))}</span>`}
     <div class="t"><div>${notifText(n)}</div><span class="sub">${timeAgo(n.created_at)}</span></div>${n.read_at ? '' : '<i class="udot"></i>'}</div>`;
 }
-// Las aprobadas son escuchas ya terminadas: en cada grupo se juntan en una sola línea, en el sitio
-// de la más nueva (Yuri, 2026-11-29). La fila lleva en _ids todos los avisos que representa.
+// Avisos que se juntan en una sola línea (Yuri, 2026-11-29: "demasiadas y muy parecidas"). Para cada tipo,
+// la clave con la que se agrupan dentro de cada bloque (Nuevas / Hoy / Anteriores; nunca leídos con no leídos).
+// La fila va en el sitio del más nuevo y lleva en _ids/_items todos los avisos que representa.
+const NOTIF_MERGE = {
+  listening_approved: n => n.actor_id, listening_feedback: n => n.actor_id,   // escuchas aprobadas / con reacciones
+  assignment: () => '', homework: () => '', signup: () => '', listening_resubmit: () => '',
+  reaction: n => n.target_id, comment: n => n.target_id, story_reaction: n => n.target_id, // por publicación o story
+};
 function notifCondense(list) {
   const out = [], seen = {};
   list.forEach(n => {
-    if (n.kind !== 'listening_approved') return out.push(n);
-    const k = (n.read_at ? 'r' : 'u') + (n.actor_id || '');
-    if (seen[k]) return seen[k]._ids.push(n.id);
-    out.push(seen[k] = { ...n, _ids: [n.id] });
+    const by = NOTIF_MERGE[n.kind]; if (!by) return out.push(n);
+    const k = n.kind + '|' + (n.read_at ? 'r' : 'u') + '|' + (by(n) || '');
+    if (seen[k]) { seen[k]._ids.push(n.id); seen[k]._items.push(n); return; }
+    out.push(seen[k] = { ...n, _ids: [n.id], _items: [n] });
   });
   return out;
+}
+function notifWho(items) { // "Lu", "Lu y Marta", "Lu, Marta y 2 personas más"
+  const ids = [...new Set(items.map(x => x.actor_id).filter(Boolean))], nm = ids.map(id => `<b>${esc(whoName(id))}</b>`), rest = nm.length - 2;
+  return { n: ids.length, txt: nm.length <= 2 ? nm.join(' y ') : `${nm.slice(0, 2).join(', ')} y ${rest} ${rest === 1 ? 'persona' : 'personas'} más` };
+}
+function notifTitles(items) { // "A, B y 3 más"
+  const t = [...new Set(items.map(x => x.extra).filter(Boolean))];
+  return t.slice(0, 2).map(x => `<b>${esc(x)}</b>`).join(', ') + (t.length > 2 ? ` y ${t.length - 2} más` : '');
+}
+function notifGroupText(n) {
+  const it = n._items, c = it.length, w = notifWho(it), pl = w.n > 1, ha = pl ? 'han' : 'ha';
+  const others = c - 1 === 1 ? 'otra escucha' : `${c - 1} escuchas más`;
+  const emojis = [...new Set(it.map(x => n.kind === 'reaction' ? RX_EMOJI[x.extra] : x.extra).filter(Boolean))].map(esc).join('');
+  switch (n.kind) {
+    case 'listening_approved': return `${w.txt} ${ha} aprobado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b> y ${others}`;
+    case 'listening_feedback': return `${w.txt} ${ha} reaccionado a tus respuestas de <b>${esc(n.extra || 'una escucha')}</b> y ${others}`;
+    case 'assignment': return `Escuchas nuevas asignadas: ${notifTitles(it)}`;
+    case 'homework': return `Deberes nuevos: ${notifTitles(it)}`;
+    case 'signup': return `${notifTitles(it)} se han registrado y esperan tu aprobación`;
+    case 'listening_resubmit': return `${w.txt} ${ha} revisado sus respuestas de ${c} escuchas`;
+    case 'reaction': return `${w.txt} ${ha} reaccionado ${emojis} a tu publicación`;
+    case 'comment': return pl ? `${w.txt} han comentado tu publicación` : `${w.txt} ha comentado ${c} veces tu publicación`;
+    case 'story_reaction': return `${w.txt} ${ha} reaccionado ${emojis} a tu story`;
+    default: return notifText({ ...n, _items: null });
+  }
 }
 function notifGroups(list) {
   const since = Date.now() - 864e5; // "Hoy" = últimas 24 h, aunque sean de ayer (Yuri)
@@ -7234,11 +7280,19 @@ function openMentionItem(id) {
   if (isTeacher()) { if (S.items.some(i => i.id === id)) itemModal(id); return; }
   const a = S.assigns.find(x => x.item_id === id); if (a) studentModal(a.id);
 }
-async function openNotifGroup(ids) { // varias aprobadas juntas: a Escucha analítica, pestaña Escuchados
+async function openNotifGroup(ids) { // varios avisos juntos en una línea (notifCondense)
+  const n = S.notifs.find(x => x.id === ids[0]); if (!n) return;
+  if (['reaction', 'comment', 'story_reaction'].includes(n.kind)) { await markNotifsRead(ids.slice(1)); return openNotif(n); } // todos de la misma publicación
   await markNotifsRead(ids);
   notifsClose(); await closeModal();
-  S.section = 'listening'; if (!isTeacher()) S.filter = 'done';
-  render();
+  switch (n.kind) {
+    case 'assignment': S.section = 'listening'; if (!isTeacher()) S.filter = 'pend'; break;
+    case 'homework': S.section = 'homework'; S.hwTab = 'tasks'; S.hwOpen = false; break;
+    case 'signup': S.section = 'students'; S.stuPage = null; break;
+    case 'listening_resubmit': S.section = 'mod'; break;
+    default: S.section = 'listening'; if (!isTeacher()) S.filter = 'done'; // aprobadas o con reacciones: ya escuchadas
+  }
+  render(); scrollTo(0, 0);
 }
 async function openNotif(n) {
   await markNotifsRead([n.id]);
@@ -9719,10 +9773,11 @@ async function enterPreview() {
     { due_date: date(-3) },
     { listened: true, listened_at: iso(-DAY), answers: { highlights: fullAns.highlights, likes: fullAns.likes } },
     { listened: true, listened_at: iso(-3 * DAY), answers: fullAns, completed_at: iso(-3 * DAY), points: null, redo_at: iso(-DAY), redo_count: 1,
-      review_notes: { _: 'Vas bien, pero quiero respuestas más concretas.', learned: '¿En qué canción lo has oído? Pon un ejemplo.' } },
+      review_notes: { _: 'Vas bien, pero quiero respuestas más concretas.', learned: '¿En qué canción lo has oído? Pon un ejemplo.', likes: '¡Muy buena observación!' },
+      review_kinds: { _: 'redo', learned: 'redo', likes: 'note' } },
     { due_date: date(10) }
   ];
-  const assigns = items.map((it, i) => ({ id: fid(), item_id: it.id, student_id: PREVIEW_ID, item: it, note: null, due_date: null, assigned_at: iso(-(i + 2) * DAY), listened: false, listened_at: null, answers: {}, updated_at: iso(-DAY), teacher_read_at: null, redo_at: null, redo_count: 0, review_notes: {}, ...states[i] }));
+  const assigns = items.map((it, i) => ({ id: fid(), item_id: it.id, student_id: PREVIEW_ID, item: it, note: null, due_date: null, assigned_at: iso(-(i + 2) * DAY), listened: false, listened_at: null, answers: {}, updated_at: iso(-DAY), teacher_read_at: null, redo_at: null, redo_count: 0, review_notes: {}, review_kinds: {}, ...states[i] }));
   const itemIds = new Set(items.map(i => i.id));
   const readA = assigns.find(a => a.teacher_read_at);
   // Avisos: los que son para todos (reales). Todos leídos menos el más reciente.

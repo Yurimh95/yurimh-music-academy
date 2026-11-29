@@ -49,6 +49,7 @@ const path = require('path');
   let r = await row(t);
   ok(!!r.redo_at && r.redo_count === 1, 'Se guarda la petición de corrección (redo_at, redo_count = 1)');
   ok(r.review_notes._ === 'Profundiza más, por favor' && r.review_notes.learned.startsWith('¿Qué modo?') && !('likes' in r.review_notes), 'Se guardan solo los comentarios escritos');
+  ok(JSON.stringify(r.review_kinds) === JSON.stringify({ _: 'redo', learned: 'redo' }), 'Escritos con "Para revisar": de revisión (' + JSON.stringify(r.review_kinds) + ')');
   ok(r.points === null && !!r.completed_at, 'Los puntos quedan en pausa; la fecha de terminada se conserva (no rompe la racha)');
   ok(!r.teacher_read_at, 'No queda aprobada');
   const nr = await t.evaluate(() => __DB.notifications.filter(n => n.user_id === 's2' && n.kind === 'listening_redo'));
@@ -64,6 +65,7 @@ const path = require('path');
   const col = await t.locator('.modal [data-anote="a2|learned"] .ans-note').evaluate(e => getComputedStyle(e).color);
   const bad = await t.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bad-rgb').trim().split(',').map(Number));
   ok(col === `rgb(${bad.join(', ')})`, 'Los comentarios de corrección van en rojo (' + col + ')');
+  ok((await t.locator('.modal [data-anote="a2|learned"] .ans-note b').textContent()).includes('Para revisar'), 'Con la etiqueta "Para revisar" (no depende solo del color)');
   const db1 = await t.evaluate(() => JSON.parse(JSON.stringify(__DB)));
 
   // ---------- Luis (alumno) ----------
@@ -115,6 +117,7 @@ const path = require('path');
   r = await row(t2);
   ok(!!r.teacher_read_at && !r.redo_at, 'Aprobada');
   ok(r.review_notes.learned, 'Los comentarios se conservan como historial');
+  ok(r.review_kinds.learned === 'fixed' && r.review_kinds._ === 'fixed', 'Al aprobar, los de revisión pasan a corregidos');
 
   // Comentar sin decidir (desde la ficha del alumno)
   await t2.evaluate(() => { S.section = 'students'; render(); studentDetailModal('s2'); }); await t2.waitForTimeout(150);
@@ -128,8 +131,25 @@ const path = require('path');
   r = await row(t2);
   ok(r.review_notes.likes === 'Muy buena observación' && !!r.teacher_read_at && !r.redo_at, 'Comentario guardado sin cambiar el estado');
   ok(await t2.locator('.modal').count() === 0 && await t2.locator('.stu-page').count() === 1, 'Vuelve a la ficha del alumno');
+  ok(r.review_kinds.likes === 'note' && r.review_kinds.learned === 'fixed', 'El nuevo es amistoso; los que no cambian conservan su tipo (' + JSON.stringify(r.review_kinds) + ')');
+  await t2.evaluate(() => { document.querySelectorAll('.stu-page details').forEach(d => { d.open = true; }); });
+  const kc = await t2.evaluate(() => { const st = getComputedStyle(document.documentElement), c = e => e && getComputedStyle(e).color;
+    const rgb = v => `rgb(${st.getPropertyValue(v).trim().split(',').map(Number).join(', ')})`;
+    return { note: c(document.querySelector('.stu-page [data-anote="a2|likes"] .ans-note')), noteVar: rgb('--note-rgb'),
+      fixed: c(document.querySelector('.stu-page [data-anote="a2|learned"] .ans-note')), fixedVar: rgb('--muted-rgb'),
+      fixedTag: (document.querySelector('.stu-page [data-anote="a2|learned"] .ans-note b') || {}).textContent || '' }; });
+  ok(kc.note === kc.noteVar, 'El amistoso va en su color (' + kc.note + ')');
+  ok(kc.fixed === kc.fixedVar && kc.fixedTag.includes('Corregido'), 'El corregido va en gris con "✔ Corregido" (' + kc.fixed + ')');
+  await shot(t2, 'corregir-5-tipos');
   const nk = await t2.evaluate(() => __DB.notifications.filter(n => n.user_id === 's2' && n.target_id === 'i1' && !n.read_at).map(n => n.kind).sort().join(','));
   ok(nk.includes('listening_note') && nk.includes('listening_approved') && !nk.includes('listening_redo'), 'Avisos de Luis: "aprobado" y "comentado"; el de revisar sin leer se quitó al aprobar (' + nk + ')');
+  // Editar sin cambiar el texto no cambia el tipo; cambiarlo con "Para revisar" lo vuelve rojo
+  const kinds2 = await t2.evaluate(async () => { const a = S.assigns.find(x => x.id === 'a2');
+    reviewNotesModal('a2', 'redo'); document.querySelector('#rnForm textarea[data-rn=likes]').value = 'Esto también tienes que mirarlo';
+    await rnSubmit(document.querySelector('#rnForm')); return a.review_kinds; });
+  ok(kinds2.likes === 'redo' && kinds2.learned === 'fixed', 'Cambiado con "Para revisar": rojo; el corregido sigue gris (' + JSON.stringify(kinds2) + ')');
+  const forgeKind = await t2.evaluate(async () => (await sb.from('listening_assignments').update({ review_kinds: { likes: 'otro' } }).eq('id', 'a2').select()).error);
+  ok(!!forgeKind, 'Un tipo desconocido se rechaza');
 
   // ---------- Avisos de aprobadas: se juntan en una sola línea ----------
   const dbn = await t2.evaluate(() => { const d = JSON.parse(JSON.stringify(__DB)); const now = Date.now();
@@ -146,6 +166,23 @@ const path = require('path');
   await s3.click('#notifBox .nrow[data-ids]'); await s3.waitForTimeout(300);
   ok(await s3.evaluate(() => S.section === 'listening' && S.filter === 'done'), 'Pulsarla lleva a Escucha analítica, pestaña Escuchados');
   ok(await s3.evaluate(() => ['nap0', 'nap1', 'nap2'].every(id => S.notifs.find(n => n.id === id).read_at) && !S.notifs.find(n => n.id === 'nrd').read_at), 'Marca como leídas las tres, no la de revisar');
+  // Otros tipos que se juntan (textos)
+  const g = await s3.evaluate(() => { const t = new Date().toISOString(), mk = (kind, actor, target, extra, read) => ({ id: Math.random() + '', kind, actor_id: actor, target_id: target, extra, created_at: t, read_at: read || null });
+    const txt = l => notifCondense(l).map(n => notifText(n).replace(/<[^>]+>/g, ''));
+    return {
+      rx: txt([mk('reaction', 's1', 'p1', 'like'), mk('reaction', 't1', 'p1', 'love'), mk('reaction', 's1', 'p2', 'like')]),
+      cm: txt([mk('comment', 's1', 'p1', 'a'), mk('comment', 's1', 'p1', 'b')]),
+      as: txt([mk('assignment', 't1', 'i1', 'Uno'), mk('assignment', 't1', 'i2', 'Dos'), mk('assignment', 't1', 'i3', 'Tres'), mk('assignment', 't1', 'i4', 'Cuatro')]),
+      hw: txt([mk('homework', 't1', 'h1', 'Escalas'), mk('homework', 't1', 'h2', 'Arpegios', 'x')]),
+      fb: txt([mk('listening_feedback', 't1', 'i1', 'Uno'), mk('listening_feedback', 't1', 'i2', 'Dos')]),
+      mx: txt([mk('mention_feed', 's1', 'p1', 'hola'), mk('mention_feed', 's1', 'p2', 'adiós')]).length };
+  });
+  ok(g.rx.length === 2 && g.rx[0] === 'Marta y Yuri han reaccionado 👍🏼❤️ a tu publicación', 'Reacciones a la misma publicación, juntas: ' + g.rx.join(' | '));
+  ok(g.cm.length === 1 && g.cm[0] === 'Marta ha comentado 2 veces tu publicación', 'Comentarios juntos: ' + g.cm[0]);
+  ok(g.as.length === 1 && g.as[0] === 'Escuchas nuevas asignadas: Uno, Dos y 2 más', 'Escuchas asignadas juntas: ' + g.as[0]);
+  ok(g.hw.length === 2, 'Una leída y otra sin leer no se juntan');
+  ok(g.fb.length === 1 && g.fb[0] === 'Yuri ha reaccionado a tus respuestas de Uno y otra escucha', 'Reacciones a respuestas juntas: ' + g.fb[0]);
+  ok(g.mx === 2, 'Las menciones no se juntan');
 
   // ---------- Marta no ve nada de Luis ----------
   const m = await open('s1', await t2.evaluate(() => JSON.parse(JSON.stringify(__DB))));
