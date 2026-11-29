@@ -170,6 +170,17 @@ const path = require('path');
   await s3.evaluate(() => { const t = Date.now(); ['nh0', 'nh1'].forEach((id, i) => S.notifs.push({ id, user_id: 's2', kind: 'homework', actor_id: 't1', target_id: null, extra: 'Tarea ' + i, created_at: new Date(t - i * 1000).toISOString(), read_at: null })); });
   await s3.evaluate(() => openNotifFromUrl(location.pathname + '?n=nh0')); await s3.waitForTimeout(300);
   ok(await s3.evaluate(() => S.section === 'homework' && ['nh0', 'nh1'].every(id => S.notifs.find(n => n.id === id).read_at)), 'El aviso del móvil agrupado lleva a Deberes y marca los dos como leídos');
+  // Lo leído en la app se quita de la barra de notificaciones del móvil
+  const tray = await s3.evaluate(async () => {
+    const closed = [], mk = id => ({ data: { url: 'https://x/?n=' + id }, close: () => closed.push(id) });
+    const list = [mk('nh0'), mk('nrd'), mk('nada')];
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => ({ getNotifications: async () => list }) } });
+    await notifTraySweep(); const first = [...closed];
+    await markNotifsRead(['nrd']); await new Promise(r => setTimeout(r, 50));
+    return { first, after: closed };
+  });
+  ok(tray.first.join() === 'nh0', 'Al repasar, se cierra el aviso del móvil ya leído y no los demás (' + tray.first + ')');
+  ok(tray.after.includes('nrd') && !tray.after.includes('nada'), 'Al leer otro en la app, su aviso del móvil también se cierra');
   // Otros tipos que se juntan (textos)
   const g = await s3.evaluate(() => { const t = new Date().toISOString(), mk = (kind, actor, target, extra, read) => ({ id: Math.random() + '', kind, actor_id: actor, target_id: target, extra, created_at: t, read_at: read || null });
     const txt = l => notifCondense(l).map(n => notifText(n).replace(/<[^>]+>/g, ''));

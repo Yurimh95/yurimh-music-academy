@@ -3191,6 +3191,7 @@ async function rtHandle(t, p) {
         toast(notifText(row).replace(/<[^>]+>/g, ''));
       }
     }
+    notifTraySweep(ev === 'DELETE' ? [old.id] : []); // leído o borrado desde otro dispositivo
     return refreshChrome();
   }
   if (t === 'profiles') {
@@ -4643,6 +4644,7 @@ async function loadData(quiet = false) {
     const exErr = extra.map(x => x.error).find(Boolean);
     if (exErr) throw exErr;
     S.dms = extra[0].data || []; S.blocks = extra[1].data || []; S.notifs = extra[3].data || []; S.mates = extra[4].data || []; S.dmRx = extra[5].data || [];
+    notifTraySweep();
     S.dmContacts = (extra[2].data || []).map(x => typeof x === 'string' ? x : x.get_dm_contacts || x.id);
     S.dmCan = {}; S.dmContacts.forEach(id => { S.dmCan[id] = true; });
     if (S.profile.role === 'teacher') {
@@ -7315,7 +7317,23 @@ async function markNotifsRead(ids) {
   if (!ids.length) return;
   const now = new Date().toISOString();
   S.notifs.forEach(n => { if (ids.includes(n.id)) n.read_at = now; });
+  notifTraySweep();
   await sb.from('notifications').update({ read_at: now }).in('id', ids);
+}
+// Quita de la barra de notificaciones del móvil los avisos push ya leídos (o borrados) en la app (Yuri, 2026-11-29).
+// Cada push lleva ?n=<id> en data.url; si ese aviso está leído aquí, se cierra. Al cargar la app también se repasa,
+// así un aviso leído en otro dispositivo desaparece al abrir la app en este.
+async function notifTraySweep(gone = []) {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg || !reg.getNotifications) return;
+    const done = new Set(S.notifs.filter(n => n.read_at).map(n => n.id).concat(gone));
+    (await reg.getNotifications()).forEach(x => {
+      let id = null; try { id = new URL((x.data && x.data.url) || '', location.href).searchParams.get('n'); } catch { }
+      if (id && done.has(id)) x.close();
+    });
+  } catch (e) { console.warn('Bandeja de avisos:', e); }
 }
 // Abre la ficha de una escucha (profesor) o la escucha asignada (alumno)
 function openMentionItem(id) {
