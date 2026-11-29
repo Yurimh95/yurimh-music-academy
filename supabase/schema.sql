@@ -3853,6 +3853,29 @@ returns boolean language sql immutable set search_path = public as $$
                         or jsonb_typeof(e.value) <> 'string' or length(e.value #>> '{}') > 2000);
 $$;
 
+-- Tipo de cada comentario (2026-11-29, Yuri): review_kinds = {"<clave>": 'redo' | 'note' | 'fixed'}.
+--   · 'redo'  = escrito con "Para revisar" (rojo: el alumno tiene que corregir esa respuesta).
+--   · 'note'  = escrito con "Comentar sin decidir" (comentario amistoso, otro color).
+--   · 'fixed' = era 'redo' y el profesor aprobó la escucha (gris, "✔ Corregido"); lo pone el guard al aprobar.
+--   Un comentario que no cambia conserva su tipo; el que se escribe o cambia toma el del botón (lo decide el cliente).
+alter table public.listening_assignments add column if not exists review_kinds jsonb not null default '{}'::jsonb;
+
+create or replace function public.listening_review_kinds_ok(k jsonb)
+returns boolean language sql immutable set search_path = public as $$
+  select jsonb_typeof(k) = 'object'
+     and not exists (select 1 from jsonb_each(k) e
+                     where e.key not in ('_', 'highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')
+                        or jsonb_typeof(e.value) <> 'string' or (e.value #>> '{}') not in ('redo', 'note', 'fixed'));
+$$;
+
+-- Los comentarios anteriores a esto: con corrección pedida alguna vez, de revisión (o corregidos si ya está aprobada);
+-- sin ninguna, amistosos. Solo toca filas sin tipos todavía, así que repetirlo no cambia nada.
+update public.listening_assignments a
+   set review_kinds = (select coalesce(jsonb_object_agg(e.key,
+                         case when a.redo_count = 0 then 'note' when a.teacher_read_at is not null then 'fixed' else 'redo' end), '{}'::jsonb)
+                       from jsonb_each(a.review_notes) e)
+ where a.review_kinds = '{}'::jsonb and a.review_notes <> '{}'::jsonb;
+
 create or replace function public.listening_assignments_guard()
 returns trigger
 language plpgsql
@@ -3866,6 +3889,7 @@ begin
     or new.due_date    is distinct from old.due_date
     or new.assigned_at is distinct from old.assigned_at
     or new.review_notes is distinct from old.review_notes
+    or new.review_kinds is distinct from old.review_kinds
     or new.redo_count  is distinct from old.redo_count then
       raise exception 'Solo el profesor puede modificar esos campos';
     end if;
@@ -3886,6 +3910,19 @@ begin
       raise exception 'Comentarios de revisión no válidos';
     end if;
     new.review_notes := coalesce(new.review_notes, '{}'::jsonb);
+    if not public.listening_review_kinds_ok(coalesce(new.review_kinds, '{}'::jsonb)) then
+      raise exception 'Comentarios de revisión no válidos';
+    end if;
+    -- Un tipo por comentario: se quitan los de comentarios borrados y los que falten toman el del momento
+    new.review_kinds := (select coalesce(jsonb_object_agg(e.key, coalesce(new.review_kinds ->> e.key,
+                            case when new.redo_at is not null then 'redo' else 'note' end)), '{}'::jsonb)
+                         from jsonb_each(new.review_notes) e);
+    -- Al aprobar, lo que pedía corrección queda como corregido (gris)
+    if new.teacher_read_at is not null and old.teacher_read_at is null then
+      new.review_kinds := (select coalesce(jsonb_object_agg(e.key,
+                              case when e.value #>> '{}' = 'redo' then 'fixed' else e.value #>> '{}' end), '{}'::jsonb)
+                           from jsonb_each(new.review_kinds) e);
+    end if;
     if new.redo_at is not null and old.redo_at is null then      -- pide corrección
       new.teacher_read_at := null;
       new.redo_count := old.redo_count + 1;
@@ -4097,3 +4134,13 @@ update public.notifications n set kind = 'listening_approved'
   where n.kind = 'listening_feedback'
     and exists (select 1 from public.listening_assignments la
                 where la.student_id = n.user_id and la.item_id = n.target_id and la.teacher_read_at is not null);
+
+-- =====================================================================
+-- Modo daltónicos (2026-11-29, Yuri): uno por tipo, solo cambia colores, guardado en la cuenta.
+--   profiles.color_vision = null (normal) | 'protan' | 'deutan' | 'tritan'. Lo cambia cada cual en Ajustes.
+--   Es privado como el resto de la fila: get_directory/get_profile no lo exponen.
+-- =====================================================================
+alter table public.profiles add column if not exists color_vision text;
+alter table public.profiles drop constraint if exists profiles_color_vision_check;
+alter table public.profiles add constraint profiles_color_vision_check
+  check (color_vision is null or color_vision in ('protan', 'deutan', 'tritan'));

@@ -22,6 +22,9 @@
   try { t = localStorage.getItem('ya-theme'); } catch (e) { }
   if (t !== 'light' && t !== 'dark') t = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
   document.documentElement.dataset.theme = t;
+  // Modo daltónicos: se guarda en la cuenta (profiles.color_vision); esta copia solo evita el parpadeo al cargar
+  var c = null; try { c = localStorage.getItem('ya-cvd'); } catch (e) { }
+  if (c === 'protan' || c === 'deutan' || c === 'tritan') document.documentElement.dataset.cvd = c;
 })();
 </script>
 <style>
@@ -68,6 +71,14 @@ html[data-theme="light"]{
   --glow-sm:0 2px 8px rgba(37,99,235,.18);
   --overlay:rgba(15,26,51,.42);
 }
+/* Modo daltónicos (2026-11-29, Yuri: uno por tipo, solo colores). Cambia los colores de estado (bien, aviso, mal) y el
+   de los comentarios amistosos para que se distingan entre sí y del azul de la app con cada tipo. Elegidos simulando
+   cada daltonismo (Machado 2009) y con contraste de texto de 4,5:1 o más. Valor en profiles.color_vision. */
+html[data-cvd="protan"]:not([data-theme="light"]){--ok:#35f0b0;--ok-rgb:53,240,176;--warn:#f5e642;--warn-rgb:245,230,66;--bad:#ff7a33;--bad-rgb:255,122,51}
+html[data-cvd="deutan"]:not([data-theme="light"]){--ok:#5ef5ae;--ok-rgb:94,245,174;--warn:#f5e642;--warn-rgb:245,230,66;--bad:#e8502a;--bad-rgb:232,80,42}
+html[data-cvd="tritan"]:not([data-theme="light"]){--ok:#9fe870;--ok-rgb:159,232,112;--warn:#ffb84d;--warn-rgb:255,184,77}
+html[data-theme="light"]:is([data-cvd="protan"],[data-cvd="deutan"]){--ok:#0d7198;--ok-rgb:13,113,152;--warn:#916504;--warn-rgb:145,101,4;--bad:#6a1208;--bad-rgb:106,18,8;--note:#45207a;--note-rgb:69,32,122}
+html[data-theme="light"][data-cvd="tritan"]{--ok:#2e7d16;--ok-rgb:46,125,22;--warn:#9b5c22;--warn-rgb:155,92,34;--bad:#c40a2f;--bad-rgb:196,10,47;--note:#8e24aa;--note-rgb:142,36,170}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;overflow-x:clip} /* nunca scroll lateral: en el móvil movería las ventanas fuera de la vista */
 body{
@@ -1123,6 +1134,15 @@ label.f>.emo-wrap{margin-top:6px}
 .chip.warn{color:var(--warn);border-color:rgba(var(--warn-rgb),.4);background:rgba(var(--warn-rgb),.08)}
 .chip.bad{color:var(--bad);border-color:rgba(var(--bad-rgb),.4);background:rgba(var(--bad-rgb),.08)}
 .chip.acc{color:var(--accent-hi);border-color:rgba(var(--accent-rgb),.38);background:rgba(var(--accent-rgb),.10)}
+/* Ajustes → Colores (modo daltónicos) */
+.cvd-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cvd-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font:inherit}
+.cvd-opt small{color:var(--muted);font-size:12px;line-height:1.3}
+.cvd-opt:hover{border-color:var(--line-strong)}
+.cvd-opt.on{border-color:var(--accent);background:rgba(var(--accent-rgb),.10);box-shadow:0 0 0 1px var(--accent) inset}
+.cvd-demo{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.cvd-note{font-size:12.5px;color:var(--note);border-left:3px solid var(--note);background:rgba(var(--note-rgb),.08);padding:2px 9px;border-radius:6px}
+@media (max-width:560px){.cvd-opts{grid-template-columns:minmax(0,1fr)}}
 .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .empty{text-align:center;color:var(--muted);padding:44px 16px;border:1.5px dashed var(--line-strong);border-radius:16px;background:color-mix(in srgb,var(--panel) 50%,transparent)}
 
@@ -4579,6 +4599,7 @@ async function route() {
   if (error) return viewFatal('No se pudo leer tu perfil: ' + errEs(error));
   if (!prof) return viewFatal('No existe tu perfil. ¿Se ejecutó el SQL de supabase.sql antes de crear la cuenta?');
   S.profile = prof;
+  applyCvd(prof.color_vision);
   if (!prof.approved) return prof.archived_at ? viewArchived() : viewPending();
   $('#app').innerHTML = '<div class="loading">Cargando…</div>';
   const ok = await loadData();
@@ -4826,6 +4847,25 @@ function tabbar(secs) {
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('ya-theme', t); } catch (e) { }
+}
+// Modo daltónicos: se aplica con data-cvd en <html> (paletas en el CSS) y se recuerda aquí solo para no parpadear al cargar
+const CVD_OPTS = [
+  { v: '', name: 'Normal', sub: 'Los colores de siempre' },
+  { v: 'protan', name: 'Protanopía', sub: 'Te cuesta ver el rojo (rojo y verde se confunden)' },
+  { v: 'deutan', name: 'Deuteranopía', sub: 'Te cuesta ver el verde (el tipo más común)' },
+  { v: 'tritan', name: 'Tritanopía', sub: 'Te cuesta distinguir el azul del amarillo' },
+];
+function applyCvd(v) {
+  v = CVD_OPTS.some(o => o.v && o.v === v) ? v : '';
+  if (v) document.documentElement.dataset.cvd = v; else delete document.documentElement.dataset.cvd;
+  try { if (v) localStorage.setItem('ya-cvd', v); else localStorage.removeItem('ya-cvd'); } catch (e) { }
+}
+function cvdPanelHtml() {
+  const cur = (S.profile && S.profile.color_vision) || '';
+  return `<div class="panel cvd-panel"><h2 class="h2" style="margin-top:0">${ic('eye')} Colores</h2>
+    <p class="sub" style="margin:0 0 10px">Si ves los colores de otra manera, elige tu tipo y la app cambia los colores de estado (bien, aviso, vencido) y de los comentarios para que se distingan mejor. Se guarda en tu cuenta.</p>
+    <div class="cvd-opts" role="radiogroup" aria-label="Modo daltónicos">${CVD_OPTS.map(o => `<button type="button" role="radio" aria-checked="${o.v === cur}" class="cvd-opt${o.v === cur ? ' on' : ''}" data-action="cvd-set" data-v="${o.v}"><b>${o.name}</b><small>${o.sub}</small></button>`).join('')}</div>
+    <div class="cvd-demo" aria-hidden="true"><span class="chip ok">✔ Aprobada</span><span class="chip warn">⚠ Aviso</span><span class="chip bad">Vencida</span><span class="chip acc">Nuevo</span><span class="cvd-note">Comentario</span></div></div>`;
 }
 
 /* =============================== INICIO =============================== */
@@ -5283,6 +5323,7 @@ function settingsView() {
     <div class="set-col">
       <div class="panel"><h2 class="h2" style="margin-top:0">${ic('bell')} Notificaciones</h2>${pushSettingHtml()}</div>
       ${installPanelHtml()}
+      ${cvdPanelHtml()}
       <form id="passForm" class="panel">
         <h2 class="h2" style="margin-top:0">${ic('lock')} Seguridad</h2>
         <label class="f">Nueva contraseña (mínimo 8 caracteres)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
@@ -7520,6 +7561,13 @@ const actions = {
   },
   'ans-redo'(el) { reviewNotesModal(el.dataset.id, 'redo'); },
   'ans-notes'(el) { reviewNotesModal(el.dataset.id, 'notes'); },
+  async 'cvd-set'(el) { // Ajustes → Colores: se aplica al momento y se guarda en la cuenta
+    const v = el.dataset.v || null, prev = S.profile.color_vision || null; if (v === prev) return;
+    applyCvd(v); S.profile.color_vision = v; render();
+    const { data, error } = await sb.from('profiles').update({ color_vision: v }).eq('id', S.user.id).select('color_vision');
+    if (error || !data || !data.length) { applyCvd(prev); S.profile.color_vision = prev; render(); return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad'); }
+    toast(v ? `Colores adaptados: ${CVD_OPTS.find(o => o.v === v).name}` : 'Colores normales', 'ok');
+  },
   'rn-cancel'() { rnReturn(); },
   async 'redo-send'(el) { // el alumno reenvía sus respuestas revisadas
     const a = S.assigns.find(x => x.id === el.dataset.id); if (!a) return;
@@ -9843,7 +9891,7 @@ async function exitPreview() {
     // setTimeout: evita llamar a supabase dentro del propio callback (puede bloquearse)
     setTimeout(() => {
       if (event === 'PASSWORD_RECOVERY') { recovering = true; viewRecovery(); }
-      else if (event === 'SIGNED_OUT') { rtStop(); S.feedQueue = []; S.user = null; S.profile = null; S.items = []; S.assigns = []; S.students = []; S.posts = []; S.recipients = []; S.reads = []; S.fposts = []; S.fcomments = []; S.lcomments = []; S.reactions = []; S.reports = []; S.dir = {}; S.dms = []; S.dmRx = []; S.ansRx = []; S.noteRx = []; S.blocks = []; S.dmContacts = []; S.dmCan = {}; S.dmWith = null; S.notifs = []; S.homework = []; S.payPlans = []; S.payRecords = []; S.payMonth = null; S.goalStages = []; S.goalItems = []; S.goalDone = []; S.streakAwards = []; S.lessons = []; S.lessonNames = []; S.lessonSync = null; S.agendaWeek = null; S.section = 'feed'; if (S.closingAccount) { S.closingAccount = false; viewDeleted(); } else viewAuth(); }
+      else if (event === 'SIGNED_OUT') { rtStop(); S.feedQueue = []; S.user = null; S.profile = null; S.items = []; S.assigns = []; S.students = []; S.posts = []; S.recipients = []; S.reads = []; S.fposts = []; S.fcomments = []; S.lcomments = []; S.reactions = []; S.reports = []; S.dir = {}; S.dms = []; S.dmRx = []; S.ansRx = []; S.noteRx = []; S.blocks = []; S.dmContacts = []; S.dmCan = {}; S.dmWith = null; S.notifs = []; S.homework = []; S.payPlans = []; S.payRecords = []; S.payMonth = null; S.goalStages = []; S.goalItems = []; S.goalDone = []; S.streakAwards = []; S.lessons = []; S.lessonNames = []; S.lessonSync = null; S.agendaWeek = null; S.section = 'feed'; applyCvd(null); if (S.closingAccount) { S.closingAccount = false; viewDeleted(); } else viewAuth(); }
       else if (event === 'SIGNED_IN' && !recovering && (!S.user || S.user.id !== (session && session.user.id))) route();
     }, 0);
   });

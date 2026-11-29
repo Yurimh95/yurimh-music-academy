@@ -364,11 +364,12 @@
       if(nw.nickname && nw.nickname.length>30) throw new Error('violates check constraint nickname');
       if(nw.avatar!=null && !(nw.avatar.length<=40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar))) throw new Error('violates check constraint avatar');
     }
+    if (table==='profiles' && nw.color_vision!=null && !['protan','deutan','tritan'].includes(nw.color_vision)) throw new Error('violates check constraint profiles_color_vision_check');
     if (table==='profiles' && nw.avatar_lg!=null && !(nw.avatar_lg.length<=160000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_lg))) throw new Error('violates check constraint avatar_lg');
     if (table==='profiles' && nw.avatar_src!=null && !(nw.avatar_src.length<=120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_src))) throw new Error('violates check constraint avatar_src');
     if (table==='listening_assignments' && !isTeacher()) {
       if (nw.item_id!==old.item_id||nw.student_id!==old.student_id||nw.note!==old.note||nw.due_date!==old.due_date
-          ||JSON.stringify(nw.review_notes||{})!==JSON.stringify(old.review_notes||{})||(nw.redo_count||0)!==(old.redo_count||0)) throw new Error('Solo el profesor puede modificar esos campos');
+          ||JSON.stringify(nw.review_notes||{})!==JSON.stringify(old.review_notes||{})||JSON.stringify(nw.review_kinds||{})!==JSON.stringify(old.review_kinds||{})||(nw.redo_count||0)!==(old.redo_count||0)) throw new Error('Solo el profesor puede modificar esos campos');
       nw.teacher_read_at = JSON.stringify(nw.answers)!==JSON.stringify(old.answers) ? null : (old.teacher_read_at||null);
       // Corrección pedida: el alumno solo puede darla por enviada, y con todo hecho
       if (!old.redo_at) nw.redo_at=null;
@@ -381,6 +382,11 @@
       nw.review_notes = nw.review_notes||{};
       const keys=['_','highlights','likes','dislikes','learned','would_use','would_never_use'];
       if (typeof nw.review_notes!=='object'||Object.entries(nw.review_notes).some(([k,v])=>!keys.includes(k)||typeof v!=='string'||v.length>2000)) throw new Error('Comentarios de revisión no válidos');
+      // Tipo de cada comentario (review_kinds): uno por comentario; al aprobar, 'redo' pasa a 'fixed'
+      const kd=nw.review_kinds||{};
+      if (typeof kd!=='object'||Object.entries(kd).some(([k,v])=>!keys.includes(k)||!['redo','note','fixed'].includes(v))) throw new Error('Comentarios de revisión no válidos');
+      nw.review_kinds=Object.fromEntries(Object.keys(nw.review_notes).map(k=>[k, kd[k] || (nw.redo_at ? 'redo' : 'note')]));
+      if (nw.teacher_read_at && !old.teacher_read_at) Object.keys(nw.review_kinds).forEach(k=>{ if (nw.review_kinds[k]==='redo') nw.review_kinds[k]='fixed'; });
       if (nw.redo_at && !old.redo_at){ nw.teacher_read_at=null; nw.redo_count=(old.redo_count||0)+1; }
       else { if (nw.teacher_read_at && !old.teacher_read_at) nw.redo_at=null; nw.redo_count=old.redo_count||0; }
     }
