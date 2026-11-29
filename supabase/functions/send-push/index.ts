@@ -59,6 +59,43 @@ function texts(kind: string, actor: string, extra: string | null, target: string
   }
 }
 
+// Tipos que se juntan (copia de NOTIF_MERGE en index.html): por quién lo hace, por publicación/story o todos juntos
+const MERGE: Record<string, "actor" | "target" | "all"> = {
+  listening_approved: "actor", listening_feedback: "actor",
+  assignment: "all", homework: "all", signup: "all", listening_resubmit: "all",
+  reaction: "target", comment: "target", story_reaction: "target",
+};
+
+async function groupTexts(kind: string, items: { actor_id: string | null; extra: string | null }[]): Promise<{ title: string; body: string }> {
+  const c = items.length;
+  const ids = [...new Set(items.map((x) => x.actor_id).filter(Boolean))] as string[];
+  const names: string[] = [];
+  if (ids.length) {
+    const { data } = await supa.from("profiles").select("id, display_name, nickname").in("id", ids);
+    for (const id of ids) {
+      const p = (data ?? []).find((x) => x.id === id);
+      names.push(p ? (p.nickname && p.nickname.trim()) || p.display_name : "Alguien");
+    }
+  }
+  const who = names.length <= 2 ? names.join(" y ") : `${names.slice(0, 2).join(", ")} y ${names.length - 2} ${names.length === 3 ? "persona" : "personas"} más`;
+  const ha = names.length > 1 ? "han" : "ha";
+  const ex = [...new Set(items.map((x) => x.extra).filter(Boolean))] as string[];
+  const titles = ex.slice(0, 4).join(" · ") + (ex.length > 4 ? "…" : "");
+  const emojis = [...new Set(ex.map((e) => (kind === "reaction" ? EMOJI[e] ?? "" : e)))].join("");
+  switch (kind) {
+    case "listening_approved": return { title: `✅ ${who} ${ha} aprobado ${c} escuchas`, body: titles };
+    case "listening_feedback": return { title: `🎧 ${who} ${ha} reaccionado a tus respuestas de ${c} escuchas`, body: titles };
+    case "assignment": return { title: "🎧 Escuchas nuevas", body: titles || "Tienes escuchas nuevas" };
+    case "homework": return { title: "📝 Deberes nuevos", body: titles || "Tienes deberes nuevos para practicar" };
+    case "signup": return { title: "Nuevos alumnos", body: `${ex.length > 1 ? ex.slice(0, 3).join(", ") + (ex.length > 3 ? ` y ${ex.length - 3} más` : "") : ex[0] ?? `${c} personas`} se han registrado y esperan tu aprobación` };
+    case "listening_resubmit": return { title: `✍️ ${who} ${ha} revisado sus respuestas de ${c} escuchas`, body: titles || "Revísalas en Moderación" };
+    case "reaction": return { title: "Yurimh Music Academy", body: `${who} ${ha} reaccionado ${emojis} a tu publicación` };
+    case "comment": return { title: names.length > 1 ? `${who} han comentado tu publicación` : `${who} ha comentado ${c} veces tu publicación`, body: items[0].extra || "📷 Foto" };
+    case "story_reaction": return { title: `${who} ${ha} reaccionado ${emojis} a tu story`, body: "" };
+    default: return { title: "Yurimh Music Academy", body: "Tienes novedades" };
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Método no permitido", { status: 405 });
   let id = "";
@@ -77,14 +114,14 @@ Deno.serve(async (req) => {
   }
   let { title, body } = texts(n.kind, actor, n.extra, n.target_id);
   let tag = `${n.kind}-${n.target_id ?? n.id}`;
-  if (n.kind === "listening_approved") { // varias aprobadas sin leer: un solo aviso que sustituye al anterior (Yuri, 2026-11-29)
-    tag = "listening_approved";
-    const { data: more } = await supa.from("notifications").select("extra").eq("user_id", n.user_id)
-      .eq("kind", "listening_approved").is("read_at", null).order("created_at", { ascending: false }).limit(20);
-    if (more && more.length > 1) {
-      title = `✅ ${actor} ha aprobado ${more.length} escuchas`;
-      body = more.map((x) => x.extra).filter(Boolean).slice(0, 4).join(" · ") + (more.length > 4 ? "…" : "");
-    }
+  const by = MERGE[n.kind];
+  if (by) { // avisos parecidos sin leer: uno solo que sustituye al anterior, igual que en la campanita (Yuri, 2026-11-29)
+    const key = by === "actor" ? n.actor_id : by === "target" ? n.target_id : null;
+    tag = `${n.kind}-${key ?? "all"}`;
+    let q = supa.from("notifications").select("actor_id, extra").eq("user_id", n.user_id).eq("kind", n.kind).is("read_at", null);
+    if (by !== "all") q = key ? q.eq(by === "actor" ? "actor_id" : "target_id", key) : q.is(by === "actor" ? "actor_id" : "target_id", null);
+    const { data: more } = await q.order("created_at", { ascending: false }).limit(50);
+    if (more && more.length > 1) ({ title, body } = await groupTexts(n.kind, more));
   }
   const payload = JSON.stringify({ title, body, tag, url: `${APP_URL}?n=${n.id}` });
 

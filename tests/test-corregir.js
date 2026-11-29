@@ -166,6 +166,10 @@ const path = require('path');
   await s3.click('#notifBox .nrow[data-ids]'); await s3.waitForTimeout(300);
   ok(await s3.evaluate(() => S.section === 'listening' && S.filter === 'done'), 'Pulsarla lleva a Escucha analítica, pestaña Escuchados');
   ok(await s3.evaluate(() => ['nap0', 'nap1', 'nap2'].every(id => S.notifs.find(n => n.id === id).read_at) && !S.notifs.find(n => n.id === 'nrd').read_at), 'Marca como leídas las tres, no la de revisar');
+  // Tocar el aviso agrupado del móvil (?n=) abre el grupo entero, como la línea de la campanita
+  await s3.evaluate(() => { const t = Date.now(); ['nh0', 'nh1'].forEach((id, i) => S.notifs.push({ id, user_id: 's2', kind: 'homework', actor_id: 't1', target_id: null, extra: 'Tarea ' + i, created_at: new Date(t - i * 1000).toISOString(), read_at: null })); });
+  await s3.evaluate(() => openNotifFromUrl(location.pathname + '?n=nh0')); await s3.waitForTimeout(300);
+  ok(await s3.evaluate(() => S.section === 'homework' && ['nh0', 'nh1'].every(id => S.notifs.find(n => n.id === id).read_at)), 'El aviso del móvil agrupado lleva a Deberes y marca los dos como leídos');
   // Otros tipos que se juntan (textos)
   const g = await s3.evaluate(() => { const t = new Date().toISOString(), mk = (kind, actor, target, extra, read) => ({ id: Math.random() + '', kind, actor_id: actor, target_id: target, extra, created_at: t, read_at: read || null });
     const txt = l => notifCondense(l).map(n => notifText(n).replace(/<[^>]+>/g, ''));

@@ -9750,7 +9750,14 @@ async function openNotifFromUrl(url) {
   if (!id || !S.profile) return;
   let n = S.notifs.find(x => x.id === id);
   if (!n) { const { data } = await sb.from('notifications').select('*').eq('id', id).maybeSingle(); if (data) { n = data; addUnique(S.notifs, data, 'notifications'); } }
-  if (n) openNotif(n);
+  if (!n) return;
+  const by = !n.read_at && NOTIF_MERGE[n.kind]; // el aviso del móvil representaba a todo su grupo: se abre como la línea de la campanita
+  if (by) {
+    const ids = bellNotifs().filter(x => !x.read_at && x.kind === n.kind && (by(x) || '') === (by(n) || ''))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).map(x => x.id);
+    if (ids.length > 1) return openNotifGroup([n.id, ...ids.filter(i => i !== n.id)]);
+  }
+  openNotif(n);
 }
 
 
