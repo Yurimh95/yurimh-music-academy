@@ -290,6 +290,16 @@
     DB.profiles.filter(p=>p.role==='teacher').forEach(t=>notify(t.id,'note_reaction',r.user_id,a.item_id,r.emoji+' '+(it.title||''))); }
   function feedbackNotify(aid,actor){ const a=DB.listening_assignments.find(x=>x.id===aid); if(!a) return;
     const it=DB.listening_items.find(i=>i.id===a.item_id)||{}; notify(a.student_id,'listening_feedback',actor,a.item_id,it.title); }
+  // Imita listening_redo_notify (2026-11-29): aprobar, pedir revisión o comentar, cada uno con su aviso,
+  // y quita los avisos sin leer de esa escucha que ya no tienen sentido
+  function reviewNotify(r,wasRead,wasRedo,oldNotes){ let k=null,gone;
+    if(r.redo_at && !wasRedo){ k='listening_redo'; gone=['listening_feedback','listening_note','listening_approved']; }
+    else if(r.teacher_read_at && !wasRead){ k='listening_approved'; gone=['listening_feedback','listening_redo']; }
+    else if(!r.teacher_read_at && wasRead) gone=['listening_approved'];
+    else if(JSON.stringify(r.review_notes||{})!==oldNotes && Object.keys(r.review_notes||{}).length){ k='listening_note'; gone=['listening_feedback']; }
+    else return;
+    removeRows('notifications',n=>n.user_id===r.student_id&&n.target_id===r.item_id&&!n.read_at&&gone.includes(n.kind));
+    if(k) notify(r.student_id,k,me,r.item_id,(DB.listening_items.find(i=>i.id===r.item_id)||{}).title); }
   // Imita listening_assignments_notify (FOR EACH STATEMENT): una sola escucha = aviso normal; varias = un aviso con los títulos
   function notifyAssignments(rows){
     const by={}; rows.forEach(r=>{ (by[r.student_id]=by[r.student_id]||[]).push(r); });
@@ -436,10 +446,9 @@
       }
       if(st.op==='update'){
         const rows=DB[table].filter(canRead[table]).filter(match).filter(r=>canWriteRow[table]('update',r));
-        try{ const done=rows.map(r=>{ const nw={...r,...st.payload}; guard(table,r,nw); return [r,nw]; }); done.forEach(([r,nw])=>{ const was=r.status, oldBody=r.body, wasRead=r.teacher_read_at, wasRedo=r.redo_at||null, wasDone=r.completed_at; Object.assign(r,nw); emit(table,'UPDATE',r);
+        try{ const done=rows.map(r=>{ const nw={...r,...st.payload}; guard(table,r,nw); return [r,nw]; }); done.forEach(([r,nw])=>{ const was=r.status, oldBody=r.body, wasRead=r.teacher_read_at, wasRedo=r.redo_at||null, wasDone=r.completed_at, oldNotes=JSON.stringify(r.review_notes||{}); Object.assign(r,nw); emit(table,'UPDATE',r);
           if(table==='feed_posts' && r.body!==oldBody){ const before=mentionIds(oldBody); mentionIds(r.body).filter(u=>!before.includes(u)&&DB.profiles.some(p=>p.id===u&&p.approved)&&!blockedBy(u,r.author_id)).forEach(u=>notify(u,'mention_feed',r.author_id,r.id,mentionPlain(r.body).slice(0,120))); }
-          if(table==='listening_assignments' && nw.teacher_read_at && !wasRead) feedbackNotify(r.id,me);
-          if(table==='listening_assignments' && nw.redo_at && !wasRedo) notify(r.student_id,'listening_redo',me,r.item_id,(DB.listening_items.find(i=>i.id===r.item_id)||{}).title);
+          if(table==='listening_assignments' && isTeacher()) reviewNotify(r,wasRead,wasRedo,oldNotes);
           if(table==='listening_assignments' && !nw.redo_at && wasRedo && me===r.student_id) DB.profiles.filter(p=>p.role==='teacher').forEach(t=>notify(t.id,'listening_resubmit',me,r.item_id,(DB.listening_items.find(i=>i.id===r.item_id)||{}).title));
           if(table==='listening_assignments' && r.completed_at && !wasDone) rankNotify(r);
           if(table==='classmates' && was==='pending' && r.status==='accepted') notify(r.requester_id,'classmate_accept',r.addressee_id,r.addressee_id,null); }); }catch(e){ return finish([],e.message); }

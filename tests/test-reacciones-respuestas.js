@@ -59,8 +59,8 @@ const path = require('path');
   ok(!!(await t.evaluate(() => __DB.listening_assignments.find(a => a.id === 'a2').teacher_read_at)), 'Marcar como leído guarda la fecha');
   ok((await t.locator('.modal [data-readchip=a2] .chip').textContent()).includes('Aprobada'), 'El chip pasa a "Aprobada"');
   ok(await t.locator('.modal [data-ansread=a2] [data-off]').count() === 1, 'Sale "Desmarcar"');
-  const notifs = await t.evaluate(() => __DB.notifications.filter(n => n.user_id === 's2' && n.kind === 'listening_feedback'));
-  ok(notifs.length === 1 && notifs[0].target_id === 'i1' && notifs[0].extra === 'Kind of Blue', 'Luis recibe UN solo aviso aunque haya reacciones y "leído"');
+  const notifs = await t.evaluate(() => __DB.notifications.filter(n => n.user_id === 's2' && ['listening_feedback', 'listening_approved'].includes(n.kind)));
+  ok(notifs.length === 1 && notifs[0].kind === 'listening_approved' && notifs[0].target_id === 'i1' && notifs[0].extra === 'Kind of Blue', 'Luis recibe UN solo aviso: el de aprobada sustituye al de la reacción sin leer');
   ok(!(await t.evaluate(() => __DB.notifications.some(n => n.user_id === 's1' && n.kind === 'listening_feedback'))), 'Marta no recibe nada');
   await shot(t, 'resp-rx-2');
 
@@ -84,8 +84,12 @@ const path = require('path');
   await s.fill('.modal textarea[data-q=likes]', 'Me flipa el bajo, y la batería'); await s.waitForTimeout(1300);
   ok(!(await s.evaluate(() => __DB.listening_assignments.find(a => a.id === 'a2').teacher_read_at)), 'Si cambia sus respuestas, deja de estar leído');
   ok(await s.locator('.modal .ans-seen').count() === 0, 'Y el aviso de leído desaparece de su pantalla');
-  const n = await s.evaluate(() => notifText(S.notifs.find(n => n.kind === 'listening_feedback')).replace(/<[^>]+>/g, ''));
-  ok(n === 'Yuri ha revisado tus respuestas de Kind of Blue', 'Texto del aviso: ' + n);
+  const n = await s.evaluate(() => notifText(S.notifs.find(n => n.kind === 'listening_approved')).replace(/<[^>]+>/g, ''));
+  ok(n === 'Yuri ha aprobado tus respuestas de Kind of Blue', 'Texto del aviso: ' + n);
+  const nf = await s.evaluate(() => notifText({ kind: 'listening_feedback', actor_id: 't1', extra: 'Kind of Blue' }).replace(/<[^>]+>/g, ''));
+  ok(nf === 'Yuri ha reaccionado a tus respuestas de Kind of Blue', 'Aviso de solo reacción: ' + nf);
+  const nn = await s.evaluate(() => notifText({ kind: 'listening_note', actor_id: 't1', extra: 'Kind of Blue' }).replace(/<[^>]+>/g, ''));
+  ok(nn === 'Yuri ha comentado tus respuestas de Kind of Blue', 'Aviso de comentario: ' + nn);
 
   // ---------- Marta: no ve nada de Luis ----------
   const m = await open('s1', db);

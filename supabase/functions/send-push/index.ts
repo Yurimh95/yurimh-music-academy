@@ -36,7 +36,9 @@ function texts(kind: string, actor: string, extra: string | null, target: string
     case "listening_redo": return { title: `↺ ${actor} te pide que revises tus respuestas`, body: extra ?? "Mira sus comentarios en Escucha analítica" }; // extra = título de la escucha
     case "listening_resubmit": return { title: `✍️ ${actor} ha revisado sus respuestas`, body: extra ?? "Revísalas en Moderación" };
     case "note_reaction": { const x = extra ?? "", i = x.indexOf(" "); return { title: `${i > 0 ? x.slice(0, i) : "👍🏼"} ${actor} ha reaccionado a tu comentario`, body: i > 0 ? x.slice(i + 1) : "En Escucha analítica" }; } // extra = "<emoji> <título>"
-    case "listening_feedback": return { title: `🎧 ${actor} ha revisado tus respuestas`, body: extra ?? "Mira sus reacciones en Escucha analítica" }; // extra = título de la escucha
+    case "listening_feedback": return { title: `🎧 ${actor} ha reaccionado a tus respuestas`, body: extra ?? "Mira sus reacciones en Escucha analítica" }; // extra = título de la escucha
+    case "listening_approved": return { title: `✅ ${actor} ha aprobado tus respuestas`, body: extra ?? "En Escucha analítica" }; // varias sin leer: se juntan abajo
+    case "listening_note": return { title: `💬 ${actor} ha comentado tus respuestas`, body: extra ?? "Mira sus comentarios en Escucha analítica" };
     case "account_deleted":return { title: "Cuenta borrada", body: `${extra ?? "Un alumno"} ha borrado su cuenta` };
     case "report": return { title: "Denuncia nueva", body: "Hay contenido denunciado para revisar" };
     case "mention_feed": return { title: `${actor} te ha mencionado`, body: extra ?? "" };
@@ -73,8 +75,18 @@ Deno.serve(async (req) => {
     const { data: p } = await supa.from("profiles").select("display_name, nickname").eq("id", n.actor_id).maybeSingle();
     if (p) actor = (p.nickname && p.nickname.trim()) || p.display_name;
   }
-  const { title, body } = texts(n.kind, actor, n.extra, n.target_id);
-  const payload = JSON.stringify({ title, body, tag: `${n.kind}-${n.target_id ?? n.id}`, url: `${APP_URL}?n=${n.id}` });
+  let { title, body } = texts(n.kind, actor, n.extra, n.target_id);
+  let tag = `${n.kind}-${n.target_id ?? n.id}`;
+  if (n.kind === "listening_approved") { // varias aprobadas sin leer: un solo aviso que sustituye al anterior (Yuri, 2026-11-29)
+    tag = "listening_approved";
+    const { data: more } = await supa.from("notifications").select("extra").eq("user_id", n.user_id)
+      .eq("kind", "listening_approved").is("read_at", null).order("created_at", { ascending: false }).limit(20);
+    if (more && more.length > 1) {
+      title = `✅ ${actor} ha aprobado ${more.length} escuchas`;
+      body = more.map((x) => x.extra).filter(Boolean).slice(0, 4).join(" · ") + (more.length > 4 ? "…" : "");
+    }
+  }
+  const payload = JSON.stringify({ title, body, tag, url: `${APP_URL}?n=${n.id}` });
 
   const { data: subs } = await supa.from("push_subscriptions").select("*").eq("user_id", n.user_id);
   let sent = 0;

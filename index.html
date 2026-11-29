@@ -7097,7 +7097,7 @@ async function newDmModal() {
 // Los mensajes privados no salen en la campanita (tienen su propio contador en Mensajes).
 // Su fila sigue existiendo en la base de datos porque es la que dispara el aviso push al móvil.
 const bellNotifs = () => S.notifs.filter(n => n.kind !== 'dm');
-const unreadNotifs = () => bellNotifs().filter(n => !n.read_at).length;
+const unreadNotifs = () => notifCondense(bellNotifs().filter(n => !n.read_at)).length; // las aprobadas juntas cuentan como una
 const RX_EMOJI = Object.fromEntries(REACTIONS.map(r => [r.k, r.e]));
 function notifText(n) {
   const who = n.actor_id ? `<b>${esc(whoName(n.actor_id))}</b>` : '';
@@ -7112,7 +7112,10 @@ function notifText(n) {
     case 'goal': return `🏆 ¡Objetivo conseguido! <b>${esc(n.extra || '')}</b>`;
     case 'streak': return `🔥 ${who} lleva <b>${esc(n.extra || '')} días seguidos</b> terminando escuchas`;
     case 'rank': return `🛡️ ${who} ha ascendido a <b>${esc(n.extra || '')}</b> en Escucha analítica`;
-    case 'listening_feedback': return `${who} ha revisado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
+    case 'listening_feedback': return `${who} ha reaccionado a tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`; // solo reacciones (desde 2026-11-29)
+    case 'listening_approved': { const more = (n._ids || []).length - 1; // varias aprobadas juntas en una línea (notifCondense)
+      return `${who} ha aprobado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>${more > 0 ? ` y ${more === 1 ? 'otra escucha' : `${more} escuchas más`}` : ''}`; }
+    case 'listening_note': return `${who} ha comentado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'listening_redo': return `${who} te pide que revises tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'listening_resubmit': return `${who} ha revisado sus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'note_reaction': { const x = String(n.extra || ''), i = x.indexOf(' '), em = i > 0 ? x.slice(0, i) : x, t = i > 0 ? x.slice(i + 1) : '';
@@ -7133,7 +7136,7 @@ function notifText(n) {
     default: return 'Novedad';
   }
 }
-function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_redo: 'listening', listening_resubmit: 'listening', note_reaction: 'heart', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
+function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_approved: 'check', listening_note: 'chat', listening_redo: 'listening', listening_resubmit: 'listening', note_reaction: 'heart', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
 // Desplegable bajo la campanita, como en Facebook (Yuri, 2026-11-28; antes era una ventana en el centro).
 // Va suelto en <body> (#notifBox) para que repintar la barra de arriba no lo cierre ni pierda el desplazamiento.
 // Se cierra con la campanita, tocando fuera, Esc o Atrás (entrada `pop: 1` en el historial).
@@ -7141,22 +7144,34 @@ function notifIcon(kind) { return { board_post: 'board', assignment: 'listening'
 // Nuevas (sin leer, de cuando sean), Hoy (ya leídas, de las últimas 24 h) y Anteriores (leídas, más antiguas).
 let notifFilter = 'all'; // 'all' | 'unread'; se queda como estaba al volver a abrir (solo en memoria)
 function notifRowHtml(n) {
-  return `<div class="nrow ${n.read_at ? '' : 'unread'}" data-action="notif-open" data-id="${n.id}">
+  return `<div class="nrow ${n.read_at ? '' : 'unread'}" data-action="notif-open" data-id="${n.id}"${(n._ids || []).length > 1 ? ` data-ids="${n._ids.join(',')}"` : ''}>
     ${n.actor_id && S.dir[n.actor_id] ? avatarHtml(n.actor_id, 38) : `<span class="ic">${ic(notifIcon(n.kind))}</span>`}
     <div class="t"><div>${notifText(n)}</div><span class="sub">${timeAgo(n.created_at)}</span></div>${n.read_at ? '' : '<i class="udot"></i>'}</div>`;
+}
+// Las aprobadas son escuchas ya terminadas: en cada grupo se juntan en una sola línea, en el sitio
+// de la más nueva (Yuri, 2026-11-29). La fila lleva en _ids todos los avisos que representa.
+function notifCondense(list) {
+  const out = [], seen = {};
+  list.forEach(n => {
+    if (n.kind !== 'listening_approved') return out.push(n);
+    const k = (n.read_at ? 'r' : 'u') + (n.actor_id || '');
+    if (seen[k]) return seen[k]._ids.push(n.id);
+    out.push(seen[k] = { ...n, _ids: [n.id] });
+  });
+  return out;
 }
 function notifGroups(list) {
   const since = Date.now() - 864e5; // "Hoy" = últimas 24 h, aunque sean de ayer (Yuri)
   const g = { new: [], today: [], old: [] };
   list.forEach(n => g[!n.read_at ? 'new' : new Date(n.created_at).getTime() >= since ? 'today' : 'old'].push(n));
-  return [['new', 'Nuevas'], ['today', 'Hoy'], ['old', 'Anteriores']].filter(([k]) => g[k].length).map(([k, label]) => ({ k, label, items: g[k] }));
+  return [['new', 'Nuevas'], ['today', 'Hoy'], ['old', 'Anteriores']].filter(([k]) => g[k].length).map(([k, label]) => ({ k, label, items: notifCondense(g[k]) }));
 }
 function notifsInner() {
   const all = bellNotifs().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 50);
   const unread = all.filter(n => !n.read_at);
   const tab = (k, label) => `<button type="button" class="nb-tab${notifFilter === k ? ' on' : ''}" data-action="notif-filter" data-f="${k}" aria-pressed="${notifFilter === k}">${label}</button>`;
   let body;
-  if (notifFilter === 'unread') body = unread.length ? `<div class="nlist">${unread.map(notifRowHtml).join('')}</div>` : '<div class="empty small">No tienes notificaciones sin leer.</div>';
+  if (notifFilter === 'unread') body = unread.length ? `<div class="nlist">${notifCondense(unread).map(notifRowHtml).join('')}</div>` : '<div class="empty small">No tienes notificaciones sin leer.</div>';
   else body = all.length ? notifGroups(all).map(g => `<div class="nb-group" data-ngroup="${g.k}"><h3 class="nb-gt">${g.label}</h3><div class="nlist">${g.items.map(notifRowHtml).join('')}</div></div>`).join('')
     : '<div class="empty small">No tienes notificaciones.</div>';
   return `<div class="nb-head"><h2>Notificaciones</h2>${unread.length ? '<button class="linkbtn" data-action="notif-all-read">Marcar todas como leídas</button>' : ''}</div>
@@ -7219,13 +7234,19 @@ function openMentionItem(id) {
   if (isTeacher()) { if (S.items.some(i => i.id === id)) itemModal(id); return; }
   const a = S.assigns.find(x => x.item_id === id); if (a) studentModal(a.id);
 }
+async function openNotifGroup(ids) { // varias aprobadas juntas: a Escucha analítica, pestaña Escuchados
+  await markNotifsRead(ids);
+  notifsClose(); await closeModal();
+  S.section = 'listening'; if (!isTeacher()) S.filter = 'done';
+  render();
+}
 async function openNotif(n) {
   await markNotifsRead([n.id]);
   notifsClose();
   await closeModal();
   switch (n.kind) {
     case 'board_post': case 'mention_board': goPost(n.target_id); break;
-    case 'mention_listening': case 'listening_feedback': case 'listening_redo': openMentionItem(n.target_id); break;
+    case 'mention_listening': case 'listening_feedback': case 'listening_approved': case 'listening_note': case 'listening_redo': openMentionItem(n.target_id); break;
     case 'listening_resubmit': case 'note_reaction': { const a = S.assigns.find(x => x.item_id === n.target_id && x.student_id === n.actor_id);
       if (a && isTeacher()) { S.modQueue = [a.id]; ansReviewModal(a.id); } else openMentionItem(n.target_id); break; }
     case 'reply_listening': openMentionItem(n.target_id); cmFocusReply('listening', n.target_id, n.actor_id); break;
@@ -7345,7 +7366,9 @@ const actions = {
   notifs() { if (notifOpen) notifsClose(); else notifsOpen(); },
   'notif-filter'(el) { notifFilter = el.dataset.f === 'unread' ? 'unread' : 'all'; notifsRefresh(); const sc = $('#notifBox .nb-scroll'); if (sc) sc.scrollTop = 0; },
   'push-later'() { try { localStorage.setItem(PUSH_LATER_KEY, String(Date.now() + PUSH_LATER_DAYS * 864e5)); } catch (e) { } notifsRefresh(); },
-  'notif-open'(el) { const n = S.notifs.find(x => x.id === el.dataset.id); if (n) openNotif(n); },
+  'notif-open'(el) { const n = S.notifs.find(x => x.id === el.dataset.id); if (!n) return;
+    if (el.dataset.ids) return openNotifGroup(el.dataset.ids.split(','));
+    openNotif(n); },
   async 'notif-all-read'() { await markNotifsRead(bellNotifs().filter(n => !n.read_at).map(n => n.id)); refreshChrome(); },
   // ---- Ficha del alumno (profesor): fecha de nacimiento y permiso familiar ----
   async 'save-birth'(el) {

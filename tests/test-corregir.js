@@ -128,6 +128,24 @@ const path = require('path');
   r = await row(t2);
   ok(r.review_notes.likes === 'Muy buena observación' && !!r.teacher_read_at && !r.redo_at, 'Comentario guardado sin cambiar el estado');
   ok(await t2.locator('.modal').count() === 0 && await t2.locator('.stu-page').count() === 1, 'Vuelve a la ficha del alumno');
+  const nk = await t2.evaluate(() => __DB.notifications.filter(n => n.user_id === 's2' && n.target_id === 'i1' && !n.read_at).map(n => n.kind).sort().join(','));
+  ok(nk.includes('listening_note') && nk.includes('listening_approved') && !nk.includes('listening_redo'), 'Avisos de Luis: "aprobado" y "comentado"; el de revisar sin leer se quitó al aprobar (' + nk + ')');
+
+  // ---------- Avisos de aprobadas: se juntan en una sola línea ----------
+  const dbn = await t2.evaluate(() => { const d = JSON.parse(JSON.stringify(__DB)); const now = Date.now();
+    d.notifications = d.notifications.filter(n => n.user_id !== 's2');
+    ['Uno', 'Dos', 'Tres'].forEach((x, i) => d.notifications.push({ id: 'nap' + i, user_id: 's2', kind: 'listening_approved', actor_id: 't1', target_id: 'i' + (i + 1), extra: x, created_at: new Date(now - i * 6e4).toISOString(), read_at: null }));
+    d.notifications.push({ id: 'nrd', user_id: 's2', kind: 'listening_redo', actor_id: 't1', target_id: 'i9', extra: 'Cuatro', created_at: new Date(now - 3e4).toISOString(), read_at: null });
+    return d; });
+  const s3 = await open('s2', dbn);
+  await s3.evaluate(() => notifsOpen()); await s3.waitForTimeout(200);
+  const rows = await s3.locator('#notifBox .nrow').allTextContents();
+  ok(rows.length === 2, 'Tres aprobadas + una de revisar = 2 líneas (' + rows.length + ')');
+  ok(rows.some(x => x.includes('ha aprobado tus respuestas de Uno y 2 escuchas más')), 'La línea junta dice "Uno y 2 escuchas más"');
+  await shot(s3, 'corregir-avisos-juntos');
+  await s3.click('#notifBox .nrow[data-ids]'); await s3.waitForTimeout(300);
+  ok(await s3.evaluate(() => S.section === 'listening' && S.filter === 'done'), 'Pulsarla lleva a Escucha analítica, pestaña Escuchados');
+  ok(await s3.evaluate(() => ['nap0', 'nap1', 'nap2'].every(id => S.notifs.find(n => n.id === id).read_at) && !S.notifs.find(n => n.id === 'nrd').read_at), 'Marca como leídas las tres, no la de revisar');
 
   // ---------- Marta no ve nada de Luis ----------
   const m = await open('s1', await t2.evaluate(() => JSON.parse(JSON.stringify(__DB))));

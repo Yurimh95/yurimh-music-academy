@@ -4029,3 +4029,71 @@ begin
     alter publication supabase_realtime add table public.listening_note_reactions;
   end if;
 end $$;
+
+-- =====================================================================
+-- Avisos de revisión con verbo propio (2026-11-29, Yuri: "demasiadas y muy parecidas")
+--   · 'listening_approved' al aprobar: "ha aprobado tus respuestas de…". En la campanita
+--     se juntan en una sola línea y en el móvil se sustituyen unas a otras (send-push).
+--   · 'listening_redo' al pedir revisión (igual que antes).
+--   · 'listening_note' al guardar comentarios sin decidir: "ha comentado tus respuestas de…".
+--   · 'listening_feedback' queda solo para las reacciones del profesor: "ha reaccionado a…".
+--   · Aprobar, pedir revisión o comentar quita el aviso de esa escucha que ya no tiene sentido
+--     y sigue sin leer (la reacción; al aprobar también la petición de revisión, etc.).
+--   · Los 'listening_feedback' antiguos de escuchas ya aprobadas pasan a 'listening_approved'.
+-- =====================================================================
+create or replace function public.listening_feedback_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare a record;
+begin
+  if tg_table_name <> 'listening_answer_reactions' then return null; end if; -- aprobar va por listening_redo_notify
+  if tg_op = 'UPDATE' and new.emoji = old.emoji then return null; end if;
+  select la.student_id, la.item_id, li.title into a
+    from public.listening_assignments la join public.listening_items li on li.id = la.item_id
+    where la.id = new.assignment_id;
+  if a.student_id is not null then
+    perform public.notify(a.student_id, 'listening_feedback', new.user_id, a.item_id, a.title);
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function public.listening_feedback_notify() from public, anon, authenticated;
+
+create or replace function public.listening_redo_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare t text; teacher uuid; k text; gone text[];
+begin
+  select title into t from public.listening_items where id = new.item_id;
+  -- El alumno reenvía la escucha corregida
+  if new.redo_at is null and old.redo_at is not null and auth.uid() = new.student_id then
+    for teacher in select id from public.profiles where role = 'teacher' loop
+      perform public.notify(teacher, 'listening_resubmit', new.student_id, new.item_id, t);
+    end loop;
+    return null;
+  end if;
+  if auth.uid() is null or not public.is_teacher() then return null; end if;
+  if new.redo_at is not null and old.redo_at is null then
+    k := 'listening_redo'; gone := array['listening_feedback', 'listening_note', 'listening_approved'];
+  elsif new.teacher_read_at is not null and old.teacher_read_at is null then
+    k := 'listening_approved'; gone := array['listening_feedback', 'listening_redo'];
+  elsif new.teacher_read_at is null and old.teacher_read_at is not null then
+    k := null; gone := array['listening_approved'];  -- quita la aprobación: fuera el aviso si no lo ha leído
+  elsif new.review_notes is distinct from old.review_notes and new.review_notes <> '{}'::jsonb then
+    k := 'listening_note'; gone := array['listening_feedback'];
+  else
+    return null;
+  end if;
+  delete from public.notifications
+    where user_id = new.student_id and target_id = new.item_id and read_at is null and kind = any (gone);
+  if k is not null then perform public.notify(new.student_id, k, auth.uid(), new.item_id, t); end if;
+  return null;
+end;
+$$;
+revoke execute on function public.listening_redo_notify() from public, anon, authenticated;
+create or replace trigger listening_assignments_redo_notify_trg
+  after update of redo_at, teacher_read_at, review_notes on public.listening_assignments
+  for each row execute function public.listening_redo_notify();
+
+update public.notifications n set kind = 'listening_approved'
+  where n.kind = 'listening_feedback'
+    and exists (select 1 from public.listening_assignments la
+                where la.student_id = n.user_id and la.item_id = n.target_id and la.teacher_read_at is not null);
