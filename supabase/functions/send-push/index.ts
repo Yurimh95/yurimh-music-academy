@@ -35,6 +35,7 @@ function texts(kind: string, actor: string, extra: string | null, target: string
     case "rank": return { title: `🛡️ ${actor} ha ascendido a ${extra ?? "un rango nuevo"}`, body: "En Escucha analítica: felicítale" }; // extra = nombre del rango
     case "listening_redo": return { title: `↺ ${actor} te pide que revises tus respuestas`, body: extra ?? "Mira sus comentarios en Escucha analítica" }; // extra = título de la escucha
     case "listening_resubmit": return { title: `✍️ ${actor} ha revisado sus respuestas`, body: extra ?? "Revísalas en Moderación" };
+    case "note_reaction": { const x = extra ?? "", i = x.indexOf(" "); return { title: `${i > 0 ? x.slice(0, i) : "👍🏼"} ${actor} ha reaccionado a tu comentario`, body: i > 0 ? x.slice(i + 1) : "En Escucha analítica" }; } // extra = "<emoji> <título>"
     case "listening_feedback": return { title: `🎧 ${actor} ha revisado tus respuestas`, body: extra ?? "Mira sus reacciones en Escucha analítica" }; // extra = título de la escucha
     case "account_deleted":return { title: "Cuenta borrada", body: `${extra ?? "Un alumno"} ha borrado su cuenta` };
     case "report": return { title: "Denuncia nueva", body: "Hay contenido denunciado para revisar" };

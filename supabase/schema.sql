@@ -3945,3 +3945,87 @@ revoke execute on function public.listening_redo_notify() from public, anon, aut
 create or replace trigger listening_assignments_redo_notify_trg after update of redo_at on public.listening_assignments
   for each row when (old.redo_at is distinct from new.redo_at)
   execute function public.listening_redo_notify();
+
+-- =====================================================================
+-- Reacciones del alumno a los comentarios de revisión (2026-11-29, Yuri)
+--   · El alumno puede reaccionar con un emoji (cualquiera, uno por comentario) a cada comentario
+--     que el profesor le deja en review_notes: el general ('_') o el de una respuesta.
+--   · Sin respuestas escritas a propósito (Yuri: un hilo interminable; para hablarlo, el privado).
+--   · Solo las ven ese alumno y el profesor. Solo se reacciona a un comentario que existe.
+--   · Aviso 'note_reaction' al profesor (extra = "<emoji> <título>"); notify() no repite
+--     mientras siga sin leer, así que es uno por escucha.
+-- =====================================================================
+create table if not exists public.listening_note_reactions (
+  assignment_id uuid not null references public.listening_assignments(id) on delete cascade,
+  note_key      text not null check (note_key in ('_', 'highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')),
+  user_id       uuid not null references public.profiles(id) on delete cascade,
+  emoji         text not null check (char_length(emoji) between 1 and 32),
+  created_at    timestamptz not null default now(),
+  primary key (assignment_id, note_key, user_id)
+);
+create index if not exists listening_note_reactions_user_idx on public.listening_note_reactions (user_id);
+grant select, insert, update, delete on public.listening_note_reactions to authenticated;
+revoke all on public.listening_note_reactions from anon;
+alter table public.listening_note_reactions enable row level security;
+
+-- ¿Es mía esta escucha y tiene el profesor un comentario en esa clave? (invoker: respeta la RLS de listening_assignments)
+create or replace function public.listening_note_mine(p_assignment uuid, p_key text)
+returns boolean language sql stable set search_path = public as $$
+  select public.is_approved() and exists (
+    select 1 from public.listening_assignments a
+    where a.id = p_assignment and a.student_id = (select auth.uid())
+      and coalesce(btrim(a.review_notes ->> p_key), '') <> '');
+$$;
+revoke execute on function public.listening_note_mine(uuid, text) from public, anon;
+grant execute on function public.listening_note_mine(uuid, text) to authenticated;
+
+drop policy if exists listening_note_reactions_select on public.listening_note_reactions;
+create policy listening_note_reactions_select on public.listening_note_reactions for select to authenticated
+  using (public.is_teacher()
+         or (public.is_approved() and exists (select 1 from public.listening_assignments a
+                                              where a.id = assignment_id and a.student_id = (select auth.uid()))));
+drop policy if exists listening_note_reactions_insert_own on public.listening_note_reactions;
+create policy listening_note_reactions_insert_own on public.listening_note_reactions for insert to authenticated
+  with check (user_id = (select auth.uid()) and public.listening_note_mine(assignment_id, note_key));
+drop policy if exists listening_note_reactions_update_own on public.listening_note_reactions;
+create policy listening_note_reactions_update_own on public.listening_note_reactions for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()) and public.listening_note_mine(assignment_id, note_key));
+drop policy if exists listening_note_reactions_delete_own on public.listening_note_reactions;
+create policy listening_note_reactions_delete_own on public.listening_note_reactions for delete to authenticated
+  using (user_id = (select auth.uid()));
+
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('board_post', 'assignment', 'dm', 'comment', 'reaction', 'signup', 'report', 'homework',
+                  'mention_feed', 'mention_board', 'mention_listening', 'lesson',
+                  'classmate_request', 'classmate_accept', 'account_deleted', 'goal', 'listening_feedback',
+                  'story_reaction', 'video_quota', 'mention_story', 'reply_feed', 'reply_listening', 'streak', 'rank',
+                  'listening_redo', 'listening_resubmit', 'note_reaction', 'listening_approved', 'listening_note'));
+
+create or replace function public.listening_note_reactions_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare t text; item uuid; teacher uuid;
+begin
+  if tg_op = 'UPDATE' and new.emoji = old.emoji then return null; end if;
+  select li.title, li.id into t, item
+    from public.listening_assignments la join public.listening_items li on li.id = la.item_id
+    where la.id = new.assignment_id;
+  for teacher in select id from public.profiles where role = 'teacher' loop
+    perform public.notify(teacher, 'note_reaction', new.user_id, item, new.emoji || ' ' || coalesce(t, ''));
+  end loop;
+  return null;
+end;
+$$;
+revoke execute on function public.listening_note_reactions_notify() from public, anon, authenticated;
+drop trigger if exists listening_note_reactions_notify_trg on public.listening_note_reactions;
+create trigger listening_note_reactions_notify_trg after insert or update on public.listening_note_reactions
+  for each row execute function public.listening_note_reactions_notify();
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'listening_note_reactions') then
+    alter publication supabase_realtime add table public.listening_note_reactions;
+  end if;
+end $$;

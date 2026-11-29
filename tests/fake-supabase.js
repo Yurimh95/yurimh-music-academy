@@ -33,6 +33,7 @@
   const storyVisible = r => !!r && isApproved() && !isArchived(r.author_id) && (storyAlive(r) || (isTeacher() && openReport('story', r.id)));
   const storyOf = id => DB.stories.find(s => s.id === id && storyVisible(s));
   DB.listening_answer_reactions = DB.listening_answer_reactions || [];
+  DB.listening_note_reactions = DB.listening_note_reactions || [];
   DB.listening_streak_awards = DB.listening_streak_awards || [];
   // Racha (2026-11-27): imita listening_answers_full, listening_streak() y listening_streak_award()
   const QK = ['highlights','likes','dislikes','learned','would_use','would_never_use'];
@@ -100,6 +101,7 @@
     dm_messages: r => r.sender_id===me || r.recipient_id===me || (isTeacher() && dmReported(r.id)),
     dm_reactions: r => (()=>{const m=DB.dm_messages.find(x=>x.id===r.message_id);return !!m&&(m.sender_id===me||m.recipient_id===me);})(),
     listening_answer_reactions: r => isTeacher() || (isApproved() && DB.listening_assignments.some(a=>a.id===r.assignment_id && a.student_id===me)),
+    listening_note_reactions: r => isTeacher() || (isApproved() && DB.listening_assignments.some(a=>a.id===r.assignment_id && a.student_id===me)),
     user_blocks: r => r.blocker_id===me,
     notifications: r => r.user_id===me,
     homework_tasks: r => isTeacher() || (r.student_id===me && isApproved()),
@@ -144,6 +146,7 @@
     dm_messages: (op,r) => op==='update' ? r.recipient_id===me : (r.sender_id===me || (isTeacher() && dmReported(r.id))),
     dm_reactions: (op,r) => r.user_id===me,
     listening_answer_reactions: (op,r) => isTeacher() && r.user_id===me,
+    listening_note_reactions: (op,r) => r.user_id===me && (op==='delete' || isApproved() && DB.listening_assignments.some(a=>a.id===r.assignment_id && a.student_id===me && String((a.review_notes||{})[r.note_key]||'').trim())),
     user_blocks: (op,r) => op==='delete' && r.blocker_id===me,
     notifications: (op,r) => r.user_id===me,
     homework_tasks: (op,r) => op==='delete' ? isTeacher() : (isTeacher() || (r.student_id===me && isApproved())),
@@ -180,6 +183,7 @@
     dm_reactions: r => r.user_id===me && isApproved() && (()=>{const m=DB.dm_messages.find(x=>x.id===r.message_id);return !!m&&(m.sender_id===me||m.recipient_id===me);})(),
     user_blocks: r => r.blocker_id===me && isApproved() && r.blocker_id!==r.blocked_id,
     listening_answer_reactions: r => isTeacher() && r.user_id===me,
+    listening_note_reactions: r => r.user_id===me && isApproved() && DB.listening_assignments.some(a=>a.id===r.assignment_id && a.student_id===me && String((a.review_notes||{})[r.note_key]||'').trim()),
     notifications: () => false,
     homework_tasks: () => isTeacher(),
     payments_plans: () => isTeacher(),
@@ -223,6 +227,7 @@
     homework_tasks: r => r.title && String(r.title).trim().length>=1 && String(r.title).length<=200 && (!r.details || r.details.length<=1500),
     payments_records: r => /^\d{4}-\d{2}-01$/.test(r.period) && ['monthly','class'].includes(r.kind) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes==null || (r.classes>=1 && r.classes<=30)),
     payments_plans: r => ['monthly','per_class','free'].includes(r.mode) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes_per_payment==null || (r.classes_per_payment>=1 && r.classes_per_payment<=30)),
+    listening_note_reactions: r => ['_','highlights','likes','dislikes','learned','would_use','would_never_use'].includes(r.note_key) && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
     listening_answer_reactions: r => ['highlights','likes','dislikes','learned','would_use','would_never_use'].includes(r.question) && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
     listening_folders: r => r.name && String(r.name).trim().length>=1 && String(r.name).length<=60 && !DB.listening_folders.some(f=>f.id!==r.id && f.name.trim().toLowerCase()===String(r.name).trim().toLowerCase()),
     listening_genres: r => r.name && String(r.name).trim().length>=1 && String(r.name).length<=60
@@ -233,7 +238,7 @@
     reactions: r => ['like','love','laugh','wow','sad','angry'].includes(r.emoji) && ['board_post','feed_post','feed_comment','listening_comment','listening_item'].includes(r.target_type)
   };
   const typeOf = {stories:'story',board_posts:'board_post',feed_posts:'feed_post',feed_comments:'feed_comment',listening_comments:'listening_comment',listening_items:'listening_item'};
-  const pk = { story_views:['story_id','user_id'], story_reactions:['story_id','user_id'], board_reads:['post_id','student_id'], board_recipients:['post_id','student_id'], reactions:['target_type','target_id','user_id','emoji'], user_blocks:['blocker_id','blocked_id'], dm_reactions:['message_id','user_id'], listening_answer_reactions:['assignment_id','question','user_id'], listening_item_genres:['item_id','genre_id'], payments_plans:['student_id'], lessons_students:['student_id'], goals_stages:['stage'] };
+  const pk = { story_views:['story_id','user_id'], story_reactions:['story_id','user_id'], board_reads:['post_id','student_id'], board_recipients:['post_id','student_id'], reactions:['target_type','target_id','user_id','emoji'], user_blocks:['blocker_id','blocked_id'], dm_reactions:['message_id','user_id'], listening_answer_reactions:['assignment_id','question','user_id'], listening_note_reactions:['assignment_id','note_key','user_id'], listening_item_genres:['item_id','genre_id'], payments_plans:['student_id'], lessons_students:['student_id'], goals_stages:['stage'] };
 
   // ---- Notificaciones: imitan los triggers notify_trg del SQL ----
   function notify(user, kind, actor, target, extra){
@@ -265,6 +270,7 @@
     if(table==='listening_comments') approvedIds(mentionIds(row.body)).filter(u=>!reps.includes(u)&&!blockedBy(u,row.author_id)&&canSeeItem(u,row.item_id)).forEach(u=>notify(u,'mention_listening',row.author_id,row.item_id,mentionPlain(row.body).slice(0,120)));
     if(table==='listening_assignments'){ const it=DB.listening_items.find(i=>i.id===row.item_id)||{}; notify(row.student_id,'assignment',null,row.item_id,it.title); }
     if(table==='listening_answer_reactions') feedbackNotify(row.assignment_id,row.user_id);
+    if(table==='listening_note_reactions') noteRxNotify(row);
     if(table==='dm_messages') notify(row.recipient_id,'dm',row.sender_id,row.sender_id,null);
     if(table==='feed_comments'){ const fp=DB.feed_posts.find(p=>p.id===row.post_id)||{}; if(!reps.includes(fp.author_id)) notify(fp.author_id,'comment',row.author_id,row.post_id,mentionPlain(row.body).slice(0,80)); }
     if(table==='reactions' && row.target_type==='feed_post'){ const fp=DB.feed_posts.find(p=>p.id===row.target_id)||{}; notify(fp.author_id,'reaction',row.user_id,row.target_id,row.emoji); }
@@ -279,6 +285,9 @@
   }
 
   // Imita listening_feedback_notify: un aviso por escucha mientras el alumno no lo lea
+  function noteRxNotify(r){ const a=DB.listening_assignments.find(x=>x.id===r.assignment_id); if(!a) return;
+    const it=DB.listening_items.find(i=>i.id===a.item_id)||{};
+    DB.profiles.filter(p=>p.role==='teacher').forEach(t=>notify(t.id,'note_reaction',r.user_id,a.item_id,r.emoji+' '+(it.title||''))); }
   function feedbackNotify(aid,actor){ const a=DB.listening_assignments.find(x=>x.id===aid); if(!a) return;
     const it=DB.listening_items.find(i=>i.id===a.item_id)||{}; notify(a.student_id,'listening_feedback',actor,a.item_id,it.title); }
   // Imita listening_assignments_notify (FOR EACH STATEMENT): una sola escucha = aviso normal; varias = un aviso con los títulos
@@ -325,7 +334,7 @@
     if(table==='listening_items'){ const cs=removeRows('listening_comments',c=>ids.has(c.item_id)); cleanup('listening_comments',cs); const as=removeRows('listening_assignments',a=>ids.has(a.item_id)); cascade('listening_assignments',as); }
     if(table==='stories'){ removeRows('story_views',v=>ids.has(v.story_id)); removeRows('story_reactions',v=>ids.has(v.story_id)); }
     if(table==='goals_items') removeRows('goals_done',d=>ids.has(d.goal_id));
-    if(table==='listening_assignments') removeRows('listening_answer_reactions',x=>ids.has(x.assignment_id));
+    if(table==='listening_assignments') { removeRows('listening_answer_reactions',x=>ids.has(x.assignment_id)); removeRows('listening_note_reactions',x=>ids.has(x.assignment_id)); }
     if(table==='board_posts'){ removeRows('board_recipients',r=>ids.has(r.post_id)); removeRows('board_reads',r=>ids.has(r.post_id)); }
     cleanup(table,rows);
   }
@@ -462,7 +471,7 @@
           if(checks[table] && !checks[table](row)) return finish([], 'new row for relation "'+table+'" violates check constraint');
           if(!canInsert[table](row)) return finish([], 'new row violates row-level security policy for table "'+table+'"');
           if(pk[table] && DB[table].some(e=>pk[table].every(k=>e[k]===row[k]))){ if(st.op==='upsert'&&st.opts.ignoreDuplicates) continue;
-            if(st.op==='upsert'){ const e=DB[table].find(e=>pk[table].every(k=>e[k]===row[k])); const changed=e.emoji!==x.emoji; if(table==='story_reactions'&&!canWriteRow[table]('update',e)) return finish([],'new row violates row-level security policy'); if(table==='story_reactions'&&changed){ Object.assign(e,x); made.push(e); emit(table,'UPDATE',e); notifyFor(table,e); continue; } Object.assign(e,x); made.push(e); emit(table,'UPDATE',e); if(table==='listening_answer_reactions'&&changed) feedbackNotify(e.assignment_id,e.user_id); continue; }
+            if(st.op==='upsert'){ const e=DB[table].find(e=>pk[table].every(k=>e[k]===row[k])); const changed=e.emoji!==x.emoji; if(table==='story_reactions'&&!canWriteRow[table]('update',e)) return finish([],'new row violates row-level security policy'); if(table==='story_reactions'&&changed){ Object.assign(e,x); made.push(e); emit(table,'UPDATE',e); notifyFor(table,e); continue; } Object.assign(e,x); made.push(e); emit(table,'UPDATE',e); if(table==='listening_answer_reactions'&&changed) feedbackNotify(e.assignment_id,e.user_id); if(table==='listening_note_reactions'&&changed) noteRxNotify(e); continue; }
             return finish([],'duplicate key value violates unique constraint'); }
           if(table==='moderation_reports' && DB[table].some(e=>e.reporter_id===row.reporter_id&&e.target_type===row.target_type&&e.target_id===row.target_id)) return finish([],'duplicate key value violates unique constraint');
           if(table==='listening_assignments' && DB[table].some(e=>e.item_id===row.item_id&&e.student_id===row.student_id)) return finish([],'duplicate key value');

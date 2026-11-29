@@ -794,6 +794,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .ans-note svg{width:15px;height:15px;flex:none;margin-top:2px;color:var(--bad)}
 .ans-note b{display:block;font-size:.85em;color:var(--bad);margin-bottom:1px;white-space:normal}
 .ans-note.gen{margin:4px 0 12px}
+.ans-note-w.gen{margin-bottom:12px}.ans-note-w.gen .ans-note{margin-bottom:2px}
+.ans-note .an-body{flex:1;min-width:0}
+.ans-note .an-rxbtn{width:28px;height:28px;margin:-4px -6px -4px 0;color:var(--bad)}
+.an-foot{display:flex;align-items:center;gap:8px}
+.an-foot:empty{display:none}
+.an-foot .ans-rx .msg-rx{margin-top:-9px;margin-inline:12px}
+.an-foot .an-dm{margin-left:auto;font-size:.8em;opacity:.75}
+.an-foot .an-dm:hover{opacity:1}
 .callout.ans-redo{white-space:normal;border-color:rgba(var(--bad-rgb),.4);background:rgba(var(--bad-rgb),.08)}
 .callout.ans-redo b{display:block;font-size:inherit;letter-spacing:0;text-transform:none;color:var(--bad)}
 .callout.ans-redo .sub{display:block;margin-top:4px}
@@ -2973,7 +2981,7 @@ function dropTargetLocal(type, id) { // limpia en memoria lo que la base de dato
 /* ===================== TIEMPO REAL (Supabase Realtime) =====================
    La base de datos avisa al momento de cada cambio, respetando las mismas reglas RLS:
    nadie recibe en directo lo que no podría ver. Los borrados solo traen la clave. */
-const RT_TABLES = ['dm_reactions', 'listening_answer_reactions', 'feed_posts', 'feed_comments', 'listening_comments', 'reactions', 'board_posts', 'board_recipients',
+const RT_TABLES = ['dm_reactions', 'listening_answer_reactions', 'listening_note_reactions', 'feed_posts', 'feed_comments', 'listening_comments', 'reactions', 'board_posts', 'board_recipients',
   'board_reads', 'listening_items', 'listening_assignments', 'profiles', 'moderation_reports', 'dm_messages', 'notifications', 'homework_tasks', 'classmates', 'goals_items', 'goals_done',
   'listening_folders', 'listening_genres', 'listening_item_genres', 'stories', 'story_views', 'story_reactions'];
 const RT_LIST = { listening_folders: 'folders', listening_genres: 'genres', listening_item_genres: 'itemGenres', board_posts: 'posts', board_recipients: 'recipients', board_reads: 'reads', listening_items: 'items', listening_assignments: 'assigns', moderation_reports: 'reports', homework_tasks: 'homework', goals_items: 'goalItems', goals_done: 'goalDone' };
@@ -3113,6 +3121,12 @@ async function rtHandle(t, p) {
     S.ansRx = S.ansRx.filter(r => k(r) !== key);
     if (ev !== 'DELETE') S.ansRx.push(row);
     return updateAnsRx(src.assignment_id, src.question);
+  }
+  if (t === 'listening_note_reactions') { // reacciones del alumno a los comentarios del profe
+    const k = r => r.assignment_id + '|' + r.note_key + '|' + r.user_id, src = ev === 'DELETE' ? old : row, key = k(src);
+    S.noteRx = (S.noteRx || []).filter(r => k(r) !== key);
+    if (ev !== 'DELETE') S.noteRx.push(row);
+    return updateNoteRx(src.assignment_id, src.note_key);
   }
   if (t === 'dm_reactions') { // una por persona y mensaje
     const k = r => r.message_id + ':' + r.user_id, key = k(ev === 'DELETE' ? old : row);
@@ -4651,6 +4665,8 @@ async function loadData(quiet = false) {
     try { await loadLessons(); } catch (e) { console.warn('Agenda:', e.message || e); S.lessons = []; }
     try { const { data, error } = await sb.from('listening_answer_reactions').select('*'); if (error) throw error; S.ansRx = data || []; }
     catch (e) { console.warn('Reacciones a respuestas:', e.message || e); S.ansRx = []; }
+    try { const { data, error } = await sb.from('listening_note_reactions').select('*'); if (error) throw error; S.noteRx = data || []; }
+    catch (e) { console.warn('Reacciones a comentarios:', e.message || e); S.noteRx = []; }
     try { await loadLibrary(); } catch (e) { console.warn('Carpetas y géneros:', e.message || e); S.folders = []; S.genres = []; S.itemGenres = []; }
     try { await loadGoals(); } catch (e) { console.warn('Objetivos:', e.message || e); S.goalStages = []; S.goalItems = []; S.goalDone = []; }
     try { const { data, error } = await sb.rpc('listening_catalog_points'); if (error) throw error; S.catalogPts = data || 0; }
@@ -6315,8 +6331,49 @@ function answersHtml(a) {
 const teacherName = () => { const t = Object.values(S.dir).find(d => d.role === 'teacher'); return t ? t.public_name : 'Tu profesor'; };
 function ansNoteInner(a, qk) {
   const v = ((a.review_notes || {})[qk] || '').trim(); if (!v) return '';
-  const who = isTeacher() ? 'Tu comentario' : teacherName();
-  return `<div class="ans-note ${qk === '_' ? 'gen' : ''}">${ic('comment')}<div><b>${esc(who)}</b>${esc(v)}</div></div>`;
+  const who = isTeacher() ? 'Tu comentario' : teacherName(), stu = !isTeacher();
+  // El alumno reacciona con un emoji (Yuri: sin respuestas escritas, que serían un hilo sin fin; para hablarlo, el privado)
+  return `<div class="ans-note-w ${qk === '_' ? 'gen' : ''}"><div class="ans-note ${qk === '_' ? 'gen' : ''}">${ic('comment')}<div class="an-body"><b>${esc(who)}</b>${esc(v)}</div>${stu
+      ? `<button type="button" class="ans-rxbtn an-rxbtn" data-nrx-open="${a.id}" data-q="${qk}" title="Reaccionar a este comentario" aria-label="Reaccionar a este comentario">${EMOJI_ICON}</button>` : ''}</div>
+    <div class="an-foot"><span class="ans-rx" data-noterx="${a.id}|${qk}">${noteRxInner(a.id, qk)}</span>${stu
+      ? `<button type="button" class="linkbtn an-dm" data-action="note-dm" data-id="${a.id}" data-q="${qk}">Hablarlo por privado</button>` : ''}</div></div>`;
+}
+/* ---- Reacciones del alumno a los comentarios de revisión (2026-11-29, Yuri) ----
+   S.noteRx = filas de listening_note_reactions (una por comentario y persona; solo las pone el alumno de esa escucha).
+   Las ven ese alumno y el profesor. Misma burbuja que las reacciones del profe (#dmRxBox, dmRxFor = 'nrx|aid|clave'). */
+const noteRxOf = (aid, k) => (S.noteRx || []).filter(r => r.assignment_id === aid && r.note_key === k);
+function noteRxInner(aid, k) {
+  const rows = noteRxOf(aid, k); if (!rows.length) return '';
+  const emojis = rows.map(r => esc(r.emoji)).join('');
+  if (isTeacher()) return `<span class="msg-rx static" title="${esc('Reacción de ' + rows.map(r => whoName(r.user_id)).join(', '))}">${emojis}</span>`;
+  return `<button type="button" class="msg-rx" data-nrx-open="${aid}" data-q="${k}" title="Tu reacción — pulsa para cambiarla o quitarla">${emojis}</button>`;
+}
+function updateNoteRx(aid, k) { $$(`[data-noterx="${aid}|${k}"]`).forEach(el => { el.innerHTML = noteRxInner(aid, k); }); }
+async function noteReact(aid, k, emoji) {
+  const mine = noteRxOf(aid, k).find(r => r.user_id === S.user.id), prev = (S.noteRx || []).slice();
+  emojiRemember(emoji);
+  if (mine && mine.emoji === emoji) { // la misma: se quita
+    S.noteRx = prev.filter(r => r !== mine); updateNoteRx(aid, k);
+    const { error } = await sb.from('listening_note_reactions').delete().eq('assignment_id', aid).eq('note_key', k).eq('user_id', S.user.id);
+    if (error) { S.noteRx = prev; updateNoteRx(aid, k); toast(errEs(error), 'bad'); }
+    return;
+  }
+  const row = { assignment_id: aid, note_key: k, user_id: S.user.id, emoji, created_at: new Date().toISOString() };
+  S.noteRx = [...prev.filter(r => r !== mine), row]; updateNoteRx(aid, k);
+  const { error } = await sb.from('listening_note_reactions').upsert({ assignment_id: aid, note_key: k, user_id: S.user.id, emoji }, { onConflict: 'assignment_id,note_key,user_id' });
+  if (error) { S.noteRx = prev; updateNoteRx(aid, k); toast(errEs(error), 'bad'); }
+}
+// "Hablarlo por privado": abre el chat con el profesor con el comentario citado en la caja (sin enviarlo)
+async function noteToDm(aid, k) {
+  const a = S.assigns.find(x => x.id === aid), t = Object.values(S.dir).find(d => d.role === 'teacher'); if (!a || !t) return;
+  const it = S.items.find(i => i.id === a.item_id) || a.item || { title: 'Escucha' }, q = QUESTIONS.find(x => x.k === k);
+  const note = ((a.review_notes || {})[k] || '').trim();
+  const head = `Sobre tu comentario en «${it.title}»${q ? ` (${q.q})` : ''}:`;
+  const text = `${head}\n${note.split('\n').map(l => '> ' + l).join('\n')}\n\n`.slice(0, 1900);
+  await openDm(t.id);
+  const ta = $('#dmForm textarea'); if (!ta) return;
+  ta.value = text; ta.dispatchEvent(new Event('input', { bubbles: true }));
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 const REDO_ICON = '<span class="redo-ic" aria-hidden="true">↺</span>';
 /* ---- Escucha analítica: reacciones del profesor a cada respuesta y marca de "leído" ----
@@ -6405,11 +6462,11 @@ async function rnSubmit(f) {
   toast(redo ? `${studentName(a.student_id)} recibirá un aviso para revisarla` : 'Comentarios guardados', 'ok');
   rnReturn();
 }
-function arxOpen(aid, qk, anchor) {
+function arxOpen(aid, qk, anchor, kind = 'arx') { // 'arx' = el profe a una respuesta · 'nrx' = el alumno a un comentario
   dmRxClose(true); emojiClose(true);
-  if (!isTeacher()) return;
-  dmRxFor = 'arx|' + aid + '|' + qk;
-  const mine = (ansRxOf(aid, qk).find(r => r.user_id === S.user.id) || {}).emoji;
+  if (kind === 'arx' ? !isTeacher() : isTeacher()) return;
+  dmRxFor = kind + '|' + aid + '|' + qk;
+  const mine = ((kind === 'arx' ? ansRxOf(aid, qk) : noteRxOf(aid, qk)).find(r => r.user_id === S.user.id) || {}).emoji;
   const box = document.createElement('div'); box.id = 'dmRxBox'; box.className = 'dmrx'; box.setAttribute('role', 'menu');
   box.innerHTML = REACTIONS.map(r => `<button type="button" role="menuitem" data-arx-pick="${esc(r.e)}" class="${mine === r.e ? 'mine' : ''}" aria-label="${esc(r.e)}">${r.e}</button>`).join('')
     + `<button type="button" class="more" data-arx-more title="Más emojis" aria-label="Más emojis">+</button>`;
@@ -6914,14 +6971,17 @@ document.addEventListener('click', e => {
   if (!e.target.closest) return;
   const ao = e.target.closest('[data-arx-open]'); // reacciones a respuestas de Escucha analítica
   if (ao) { e.stopPropagation(); e.preventDefault(); return dmRxFor === 'arx|' + ao.dataset.arxOpen + '|' + ao.dataset.q ? dmRxClose() : arxOpen(ao.dataset.arxOpen, ao.dataset.q, ao); }
+  const no = e.target.closest('[data-nrx-open]'); // el alumno reacciona a un comentario del profe
+  if (no) { e.stopPropagation(); e.preventDefault(); return dmRxFor === 'nrx|' + no.dataset.nrxOpen + '|' + no.dataset.q ? dmRxClose() : arxOpen(no.dataset.nrxOpen, no.dataset.q, no, 'nrx'); }
+  const rxKind = String(dmRxFor).split('|')[0], rxFn = rxKind === 'arx' ? ansReact : rxKind === 'nrx' ? noteReact : null;
   const ap = e.target.closest('[data-arx-pick]');
-  if (ap && String(dmRxFor).startsWith('arx|')) { const [, aid, qk] = dmRxFor.split('|'); dmRxClose(); return ansReact(aid, qk, ap.dataset.arxPick); }
+  if (ap && rxFn) { const [, aid, qk] = dmRxFor.split('|'); dmRxClose(); return rxFn(aid, qk, ap.dataset.arxPick); }
   const am = e.target.closest('[data-arx-more]');
-  if (am && String(dmRxFor).startsWith('arx|')) {
+  if (am && rxFn) {
     e.stopPropagation();
-    const [, aid, qk] = dmRxFor.split('|'), anchor = $(`[data-arx-open="${aid}"][data-q="${qk}"]`) || am;
+    const [, aid, qk] = dmRxFor.split('|'), anchor = $(`[data-${rxKind}-open="${aid}"][data-q="${qk}"]`) || am;
     dmRxClose(true);
-    setTimeout(() => { ex = { btn: anchor, onPick: em => ansReact(aid, qk, em) }; emojiDraw(); }, 0);
+    setTimeout(() => { ex = { btn: anchor, onPick: em => rxFn(aid, qk, em) }; emojiDraw(); }, 0);
     return;
   }
   const open = e.target.closest('[data-dmrx-open]');
@@ -7055,6 +7115,8 @@ function notifText(n) {
     case 'listening_feedback': return `${who} ha revisado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'listening_redo': return `${who} te pide que revises tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'listening_resubmit': return `${who} ha revisado sus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
+    case 'note_reaction': { const x = String(n.extra || ''), i = x.indexOf(' '), em = i > 0 ? x.slice(0, i) : x, t = i > 0 ? x.slice(i + 1) : '';
+      return `${who} ha reaccionado ${esc(em)} a tu comentario en <b>${esc(t || 'una escucha')}</b>`; }
     case 'report': return 'Hay una denuncia nueva para revisar';
     case 'homework': return `Deberes nuevos: <b>${esc(n.extra || '')}</b>`;
     case 'lesson': return `🎸 Tienes clase <b>${esc(n.extra || '')}</b>`;
@@ -7071,7 +7133,7 @@ function notifText(n) {
     default: return 'Novedad';
   }
 }
-function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_redo: 'listening', listening_resubmit: 'listening', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
+function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_redo: 'listening', listening_resubmit: 'listening', note_reaction: 'heart', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
 // Desplegable bajo la campanita, como en Facebook (Yuri, 2026-11-28; antes era una ventana en el centro).
 // Va suelto en <body> (#notifBox) para que repintar la barra de arriba no lo cierre ni pierda el desplazamiento.
 // Se cierra con la campanita, tocando fuera, Esc o Atrás (entrada `pop: 1` en el historial).
@@ -7164,7 +7226,7 @@ async function openNotif(n) {
   switch (n.kind) {
     case 'board_post': case 'mention_board': goPost(n.target_id); break;
     case 'mention_listening': case 'listening_feedback': case 'listening_redo': openMentionItem(n.target_id); break;
-    case 'listening_resubmit': { const a = S.assigns.find(x => x.item_id === n.target_id && x.student_id === n.actor_id);
+    case 'listening_resubmit': case 'note_reaction': { const a = S.assigns.find(x => x.item_id === n.target_id && x.student_id === n.actor_id);
       if (a && isTeacher()) { S.modQueue = [a.id]; ansReviewModal(a.id); } else openMentionItem(n.target_id); break; }
     case 'reply_listening': openMentionItem(n.target_id); cmFocusReply('listening', n.target_id, n.actor_id); break;
     case 'reply_feed': S.section = 'feed'; render(); if (S.fposts.some(p => p.id === n.target_id)) { feedPostModal(n.target_id); cmFocusReply('feed', n.target_id, n.actor_id); } break;
@@ -7214,6 +7276,7 @@ const actions = {
   },
   filter(el) { S.filter = el.dataset.f; render(); },
   'open-assign'(el) { studentModal(el.dataset.id); },
+  'note-dm'(el) { noteToDm(el.dataset.id, el.dataset.q); },
   'save-now'() { if (cur) { cur.dirty = true; saveNow(); } },
   'me-menu'() { // PC: abre o cierra el menú de la cuenta. Móvil: la foto lleva directa al Perfil (como en Instagram)
     if (matchMedia('(max-width:760px)').matches) return actions.section({ dataset: { s: 'profile' } });
@@ -8448,7 +8511,7 @@ async function downloadBackup(btn) { // solo profesor: todo lo que él puede lee
   try {
     const tables = {
       profiles: 'id, display_name, nickname, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, bio, instrument, level, favorites, gear, app_installed_at',
-      listening_items: '*', listening_folders: '*', listening_genres: '*', listening_item_genres: '*', listening_assignments: '*', listening_comments: '*', listening_answer_reactions: '*', listening_streak_awards: '*',
+      listening_items: '*', listening_folders: '*', listening_genres: '*', listening_item_genres: '*', listening_assignments: '*', listening_comments: '*', listening_answer_reactions: '*', listening_note_reactions: '*', listening_streak_awards: '*',
       board_posts: '*', board_recipients: '*', board_reads: '*',
       feed_posts: '*', feed_comments: '*', reactions: '*', moderation_reports: '*', stories: '*', story_views: '*', story_reactions: '*',
       homework_tasks: '*', payments_plans: '*', payments_records: '*', lessons: '*', lessons_students: '*',
@@ -9655,6 +9718,7 @@ async function enterPreview() {
     assigns, folders: S.folders.filter(f => items.some(i => i.folder_id === f.id)), genres: S.genres.slice(), itemGenres: S.itemGenres.filter(g => itemIds.has(g.item_id)),
     lcomments: S.lcomments.filter(c => itemIds.has(c.item_id)),
     ansRx: readA ? [{ assignment_id: readA.id, question: 'highlights', user_id: teacherId, emoji: '🔥', created_at: readA.teacher_read_at }] : [],
+    noteRx: [],
     posts, reads: posts.slice(1).map(p => ({ post_id: p.id, student_id: PREVIEW_ID, read_at: iso(-DAY) })),
     fposts: S.fposts.slice(), fcomments: S.fcomments.slice(), reactions: S.reactions.slice(), dir,
     stories: S.stories.filter(storyLive), storyViews: [], storyRx: [],
@@ -9701,7 +9765,7 @@ async function exitPreview() {
     // setTimeout: evita llamar a supabase dentro del propio callback (puede bloquearse)
     setTimeout(() => {
       if (event === 'PASSWORD_RECOVERY') { recovering = true; viewRecovery(); }
-      else if (event === 'SIGNED_OUT') { rtStop(); S.feedQueue = []; S.user = null; S.profile = null; S.items = []; S.assigns = []; S.students = []; S.posts = []; S.recipients = []; S.reads = []; S.fposts = []; S.fcomments = []; S.lcomments = []; S.reactions = []; S.reports = []; S.dir = {}; S.dms = []; S.dmRx = []; S.ansRx = []; S.blocks = []; S.dmContacts = []; S.dmCan = {}; S.dmWith = null; S.notifs = []; S.homework = []; S.payPlans = []; S.payRecords = []; S.payMonth = null; S.goalStages = []; S.goalItems = []; S.goalDone = []; S.streakAwards = []; S.lessons = []; S.lessonNames = []; S.lessonSync = null; S.agendaWeek = null; S.section = 'feed'; if (S.closingAccount) { S.closingAccount = false; viewDeleted(); } else viewAuth(); }
+      else if (event === 'SIGNED_OUT') { rtStop(); S.feedQueue = []; S.user = null; S.profile = null; S.items = []; S.assigns = []; S.students = []; S.posts = []; S.recipients = []; S.reads = []; S.fposts = []; S.fcomments = []; S.lcomments = []; S.reactions = []; S.reports = []; S.dir = {}; S.dms = []; S.dmRx = []; S.ansRx = []; S.noteRx = []; S.blocks = []; S.dmContacts = []; S.dmCan = {}; S.dmWith = null; S.notifs = []; S.homework = []; S.payPlans = []; S.payRecords = []; S.payMonth = null; S.goalStages = []; S.goalItems = []; S.goalDone = []; S.streakAwards = []; S.lessons = []; S.lessonNames = []; S.lessonSync = null; S.agendaWeek = null; S.section = 'feed'; if (S.closingAccount) { S.closingAccount = false; viewDeleted(); } else viewAuth(); }
       else if (event === 'SIGNED_IN' && !recovering && (!S.user || S.user.id !== (session && session.user.id))) route();
     }, 0);
   });
