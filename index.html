@@ -6382,16 +6382,11 @@ function reviewNotesModal(aid, mode) {
     </form>`);
   const m = $('.modal'); if (m) m.scrollTop = 0;
 }
-function rnReturn(done) { // done = acaba de pedir corrección (en la revisión rápida, pasa a la siguiente)
+function rnReturn() { // vuelve a la misma ventana desde la que se abrió (Yuri: seguir moderando con la escucha a la vista)
   const b = S.rnBack; S.rnBack = null;
   const a = b && S.assigns.find(x => x.id === b.aid);
   if (!b || !a) return closeModal();
-  if (b.to === 'rv') {
-    const q = S.modQueue || [], next = done ? q[q.indexOf(a.id) + 1] : null;
-    if (next) return ansReviewModal(next);
-    if (done) return closeModal();
-    return ansReviewModal(a.id);
-  }
+  if (b.to === 'rv') return ansReviewModal(a.id);
   if (b.to === 'item') return itemModal(a.item_id);
   return closeModal();
 }
@@ -6408,7 +6403,7 @@ async function rnSubmit(f) {
   if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
   Object.assign(a, data[0]); updateAnsRead(a.id);
   toast(redo ? `${studentName(a.student_id)} recibirá un aviso para revisarla` : 'Comentarios guardados', 'ok');
-  rnReturn(redo);
+  rnReturn();
 }
 function arxOpen(aid, qk, anchor) {
   dmRxClose(true); emojiClose(true);
@@ -7385,7 +7380,7 @@ const actions = {
   },
   'ans-redo'(el) { reviewNotesModal(el.dataset.id, 'redo'); },
   'ans-notes'(el) { reviewNotesModal(el.dataset.id, 'notes'); },
-  'rn-cancel'() { rnReturn(false); },
+  'rn-cancel'() { rnReturn(); },
   async 'redo-send'(el) { // el alumno reenvía sus respuestas revisadas
     const a = S.assigns.find(x => x.id === el.dataset.id); if (!a) return;
     const chk = $('#chkListened'), full = QUESTIONS.every(q => { const t = $(`[data-q="${q.k}"]`); return (t ? t.value : ((a.answers || {})[q.k] || '')).trim(); });
@@ -7805,6 +7800,7 @@ document.addEventListener('submit', async e => {
       else if (!data.session) viewAuth('login', { type: 'ok', text: 'Cuenta creada. Revisa tu email para confirmarla y después entra.' });
     }
   } else if (f.id === 'rnForm') {
+    e.preventDefault(); // sin esto el navegador envía el formulario y recarga la página (acababa en el Inicio)
     await rnSubmit(f);
   } else if (f.id === 'recForm') {
     e.preventDefault();
