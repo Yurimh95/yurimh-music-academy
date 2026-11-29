@@ -3826,3 +3826,122 @@ end;
 $$;
 revoke execute on function public.get_listening_badge(uuid) from public, anon;
 grant execute on function public.get_listening_badge(uuid) to authenticated;
+
+-- =====================================================================
+-- Revisión de respuestas: aprobar o pedir corrección (2026-11-29, Yuri)
+--   · teacher_read_at pasa a significar "aprobada" (antes "leído").
+--   · redo_at: el profesor pide que la repita. Vuelve a sus pendientes, se quita la aprobación
+--     y los puntos de esa escucha quedan en pausa (null) hasta que la corrija. completed_at no cambia
+--     (la racha no se toca) y al reenviarla los puntos se recalculan con esa misma fecha, así que
+--     corregir no la hace "tarde".
+--   · El alumno solo puede quitar redo_at (botón "Enviar corrección") y solo con la escucha
+--     marcada y las 6 respuestas. Así el profesor no recibe respuestas a medias.
+--   · redo_count: cuántas veces se ha pedido corrección.
+--   · review_notes: comentarios del profesor, {"_": general, "<pregunta>": texto}. Solo los escribe
+--     el profesor; los lee el alumno (su propia fila) y nadie más.
+--   · Avisos: 'listening_redo' al alumno y 'listening_resubmit' al profesor.
+-- =====================================================================
+alter table public.listening_assignments add column if not exists redo_at timestamptz;
+alter table public.listening_assignments add column if not exists redo_count smallint not null default 0;
+alter table public.listening_assignments add column if not exists review_notes jsonb not null default '{}'::jsonb;
+
+create or replace function public.listening_review_notes_ok(n jsonb)
+returns boolean language sql immutable set search_path = public as $$
+  select jsonb_typeof(n) = 'object'
+     and not exists (select 1 from jsonb_each(n) e
+                     where e.key not in ('_', 'highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')
+                        or jsonb_typeof(e.value) <> 'string' or length(e.value #>> '{}') > 2000);
+$$;
+
+create or replace function public.listening_assignments_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not public.is_teacher() then
+    if new.item_id     is distinct from old.item_id
+    or new.student_id  is distinct from old.student_id
+    or new.note        is distinct from old.note
+    or new.due_date    is distinct from old.due_date
+    or new.assigned_at is distinct from old.assigned_at
+    or new.review_notes is distinct from old.review_notes
+    or new.redo_count  is distinct from old.redo_count then
+      raise exception 'Solo el profesor puede modificar esos campos';
+    end if;
+    -- La aprobación solo la pone el profesor; si el alumno cambia sus respuestas, deja de estar aprobada
+    new.teacher_read_at := case when new.answers is distinct from old.answers then null else old.teacher_read_at end;
+    -- Corrección pedida: el alumno solo puede darla por enviada, y con todo hecho
+    if old.redo_at is null then new.redo_at := null;
+    elsif new.redo_at is distinct from old.redo_at then
+      if new.redo_at is not null then new.redo_at := old.redo_at;
+      elsif not (new.listened and public.listening_answers_full(new.answers)) then
+        raise exception 'redo_incomplete';
+      else
+        new.teacher_read_at := null;
+      end if;
+    end if;
+  elsif auth.uid() is not null then -- profesor
+    if not public.listening_review_notes_ok(coalesce(new.review_notes, '{}'::jsonb)) then
+      raise exception 'Comentarios de revisión no válidos';
+    end if;
+    new.review_notes := coalesce(new.review_notes, '{}'::jsonb);
+    if new.redo_at is not null and old.redo_at is null then      -- pide corrección
+      new.teacher_read_at := null;
+      new.redo_count := old.redo_count + 1;
+    elsif new.teacher_read_at is not null and old.teacher_read_at is null then -- aprueba
+      new.redo_at := null;
+      new.redo_count := old.redo_count;
+    else
+      new.redo_count := old.redo_count;
+    end if;
+  end if;
+  if new.answers is distinct from old.answers or new.listened is distinct from old.listened then
+    new.updated_at = now();
+  end if;
+  -- El alumno reenvía corregida: cuenta como respuesta nueva en la cola del profesor
+  if old.redo_at is not null and new.redo_at is null and new.teacher_read_at is null then
+    new.updated_at = now();
+  end if;
+  if auth.uid() is not null then new.mult := old.mult; end if;
+  new.completed_at := case when old.completed_at is not null then old.completed_at
+                           when auth.uid() is null and new.completed_at is not null then new.completed_at
+                           when new.listened and public.listening_answers_full(new.answers) then now()
+                           else null end;
+  -- Puntos: una vez, al quedar terminada. Con una corrección pendiente quedan en pausa (null) y al
+  -- reenviarla se recalculan con la fecha en que se terminó la primera vez.
+  new.points := case when auth.uid() is null then new.points
+                     when new.redo_at is not null or new.completed_at is null then null
+                     when old.points is not null then old.points
+                     else public.listening_points_for(new.item_id, new.mult, new.due_date, new.assigned_at, new.completed_at) end;
+  return new;
+end;
+$$;
+
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('board_post', 'assignment', 'dm', 'comment', 'reaction', 'signup', 'report', 'homework',
+                  'mention_feed', 'mention_board', 'mention_listening', 'lesson',
+                  'classmate_request', 'classmate_accept', 'account_deleted', 'goal', 'listening_feedback',
+                  'story_reaction', 'video_quota', 'mention_story', 'reply_feed', 'reply_listening', 'streak', 'rank',
+                  'listening_redo', 'listening_resubmit'));
+
+create or replace function public.listening_redo_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare t text; teacher uuid;
+begin
+  select title into t from public.listening_items where id = new.item_id;
+  if new.redo_at is not null and old.redo_at is null then
+    perform public.notify(new.student_id, 'listening_redo', auth.uid(), new.item_id, t);
+  elsif new.redo_at is null and old.redo_at is not null and auth.uid() = new.student_id then
+    for teacher in select id from public.profiles where role = 'teacher' loop
+      perform public.notify(teacher, 'listening_resubmit', new.student_id, new.item_id, t);
+    end loop;
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function public.listening_redo_notify() from public, anon, authenticated;
+create or replace trigger listening_assignments_redo_notify_trg after update of redo_at on public.listening_assignments
+  for each row when (old.redo_at is distinct from new.redo_at)
+  execute function public.listening_redo_notify();

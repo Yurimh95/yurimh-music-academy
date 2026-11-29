@@ -1,0 +1,134 @@
+// Escucha analítica: el profesor aprueba las respuestas o pide que las corrija, con comentarios por respuesta
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const errors = []; let fails = 0;
+  const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
+  const open = async (me, db, viewport = { width: 1100, height: 900 }) => {
+    const page = await (await browser.newContext({ viewport })).newPage();
+    page.on('pageerror', e => errors.push(me + ' pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(me + ' console: ' + m.text()); });
+    page.on('dialog', d => d.accept());
+    await page.addInitScript(`window.__ME=${JSON.stringify(me)};${db ? `window.__DB_OVERRIDE=${JSON.stringify(db)};` : ''}`);
+    await page.goto(require('url').pathToFileURL(path.join(__dirname, 'test.html')).href);
+    await page.waitForTimeout(400);
+    return page;
+  };
+  const shot = (p, n) => p.screenshot({ path: path.join(__dirname, 'shots', n + '.png') });
+  const row = (p, id = 'a2') => p.evaluate(id => JSON.parse(JSON.stringify(__DB.listening_assignments.find(a => a.id === id))), id);
+  const FULL = { highlights: 'El solo de trompeta', likes: 'El bajo', dislikes: 'Nada', learned: 'Modos', would_use: 'Los silencios', would_never_use: 'Nada' };
+
+  // Partimos de que Luis (a2) ha terminado la escucha con las 6 respuestas
+  const t0 = await open('t1');
+  const db0 = await t0.evaluate(full => { const a = __DB.listening_assignments.find(a => a.id === 'a2');
+    Object.assign(a, { listened: true, listened_at: new Date().toISOString(), answers: full, completed_at: new Date().toISOString(), points: 60, teacher_read_at: null });
+    return JSON.parse(JSON.stringify(__DB)); }, FULL);
+  await t0.close();
+
+  // ---------- Profesor: revisión rápida desde Moderación ----------
+  const t = await open('t1', db0);
+  await t.evaluate(() => { S.section = 'mod'; render(); }); await t.waitForTimeout(150);
+  await t.click('.mrow[data-id=a2]'); await t.waitForTimeout(150);
+  ok(await t.locator('.modal .rv-nav [data-action=ans-redo]').count() === 1, 'Revisión: botón "Pedir corrección"');
+  ok((await t.locator('.modal .rv-nav [data-action=rv-read-next]').textContent()).includes('Aprobar'), 'Revisión: botón "Aprobar"');
+  ok(!(await t.locator('.modal .rv-ans .rv-dec').isVisible()), 'En la revisión, los botones de decidir no se repiten arriba');
+  await shot(t, 'corregir-1-revision');
+
+  await t.click('.modal .rv-nav [data-action=ans-redo]'); await t.waitForTimeout(150);
+  ok(await t.locator('.modal #rnForm[data-mode=redo]').count() === 1, 'Se abre la ventana de pedir corrección');
+  ok(await t.locator('.modal #rnForm textarea[data-rn]').count() === 7, 'Mensaje general + un comentario por respuesta');
+  await t.fill('#rnForm textarea[data-rn="_"]', 'Profundiza más, por favor');
+  await t.fill('#rnForm textarea[data-rn=learned]', '¿Qué modo? Pon un ejemplo concreto');
+  await shot(t, 'corregir-2-ventana');
+  await t.click('#rnForm [type=submit]'); await t.waitForTimeout(250);
+  let r = await row(t);
+  ok(!!r.redo_at && r.redo_count === 1, 'Se guarda la petición de corrección (redo_at, redo_count = 1)');
+  ok(r.review_notes._ === 'Profundiza más, por favor' && r.review_notes.learned.startsWith('¿Qué modo?') && !('likes' in r.review_notes), 'Se guardan solo los comentarios escritos');
+  ok(r.points === null && !!r.completed_at, 'Los puntos quedan en pausa; la fecha de terminada se conserva (no rompe la racha)');
+  ok(!r.teacher_read_at, 'No queda aprobada');
+  const nr = await t.evaluate(() => __DB.notifications.filter(n => n.user_id === 's2' && n.kind === 'listening_redo'));
+  ok(nr.length === 1 && nr[0].target_id === 'i1' && nr[0].extra === 'Kind of Blue', 'Luis recibe el aviso "listening_redo"');
+  ok(await t.locator('.modal').count() === 0 || !(await t.locator('.modal #rnForm').count()), 'Tras pedirla, la ventana se cierra o pasa a la siguiente');
+  ok(await t.evaluate(() => modAnswers('unread').every(a => a.id !== 'a2')), 'Ya no sale en "Sin leer" de Moderación');
+
+  // En la escucha completa: estado "Corrección pedida" y el comentario a la vista
+  await t.evaluate(() => { closeModal(); S.section = 'listening'; render(); itemModal('i1'); }); await t.waitForTimeout(150);
+  ok((await t.locator('.modal [data-readchip=a2] .chip').textContent()).includes('En revisión'), 'Chip "En revisión" (devuelta, para el profesor)');
+  await t.click('.modal .arow[data-aid=a2] details summary');
+  ok((await t.locator('.modal [data-anote="a2|learned"] .ans-note').textContent()).includes('Tu comentario'), 'El profesor ve su comentario bajo la respuesta');
+  const col = await t.locator('.modal [data-anote="a2|learned"] .ans-note').evaluate(e => getComputedStyle(e).color);
+  const bad = await t.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bad-rgb').trim().split(',').map(Number));
+  ok(col === `rgb(${bad.join(', ')})`, 'Los comentarios de corrección van en rojo (' + col + ')');
+  const db1 = await t.evaluate(() => JSON.parse(JSON.stringify(__DB)));
+
+  // ---------- Luis (alumno) ----------
+  const s = await open('s2', db1);
+  ok(await s.evaluate(() => S.assigns.some(a => a.id === 'a2' && !lDone(a))), 'La escucha vuelve a sus pendientes');
+  await s.evaluate(() => { S.section = 'listening'; S.filter = 'pend'; render(); }); await s.waitForTimeout(100);
+  ok(await s.locator('.track[data-id=a2] .tredo').count() === 1, 'En la lista sale con la flecha de corregir');
+  await s.evaluate(() => studentModal('a2')); await s.waitForTimeout(150);
+  ok((await s.locator('.modal .ans-redo').textContent()).includes('te pide que revises'), 'Aviso arriba: Para revisar');
+  ok((await s.locator('.modal [data-anote="a2|_"]').textContent()).includes('Profundiza más'), 'Ve el mensaje general');
+  ok((await s.locator('.modal [data-anote="a2|learned"]').textContent()).includes('¿Qué modo?'), 'Ve el comentario bajo su respuesta');
+  ok(await s.locator('.modal [data-anote="a2|likes"] .ans-note').count() === 0, 'Sin comentario donde no lo hay');
+  await shot(s, 'corregir-3-alumno');
+
+  // Seguridad: no puede quitar la corrección con respuestas a medias, ni tocar comentarios
+  const forgeNotes = await s.evaluate(async () => (await sb.from('listening_assignments').update({ review_notes: {} }).eq('id', 'a2').select()).error);
+  ok(!!forgeNotes, 'El alumno no puede cambiar los comentarios del profesor');
+  const forgeCount = await s.evaluate(async () => (await sb.from('listening_assignments').update({ redo_count: 0 }).eq('id', 'a2').select()).error);
+  ok(!!forgeCount, 'Ni el contador de correcciones');
+  await s.fill('.modal textarea[data-q=learned]', ''); await s.waitForTimeout(1300);
+  await s.click('.modal [data-action=redo-send]'); await s.waitForTimeout(250);
+  ok(!!(await row(s)).redo_at, 'Con una respuesta vacía, "Enviar corrección" no la envía');
+  const forgeHalf = await s.evaluate(async () => (await sb.from('listening_assignments').update({ redo_at: null }).eq('id', 'a2').select()).error);
+  ok(!!forgeHalf && /redo_incomplete/.test(forgeHalf.message), 'La base de datos también lo impide (redo_incomplete)');
+  ok(await s.evaluate(() => errEs({ message: 'redo_incomplete' })).then(m => m.includes('6 preguntas')), 'Error traducido');
+  // Arregla y envía
+  await s.fill('.modal textarea[data-q=learned]', 'El modo dórico en So What: la escala de re sin alteraciones');
+  await s.click('.modal [data-action=redo-send]'); await s.waitForTimeout(300);
+  r = await row(s);
+  ok(!r.redo_at && !r.teacher_read_at, 'Corrección enviada: queda sin redo_at y por revisar');
+  ok(r.answers.learned.startsWith('El modo dórico'), 'Con la respuesta nueva guardada');
+  ok(r.points === 60 || r.points > 0, 'Recupera los puntos (' + r.points + ')');
+  ok(r.redo_count === 1, 'El contador se mantiene');
+  ok((await s.locator('.modal .ans-seen').textContent()).includes('Revisada y enviada'), 'El alumno ve "Revisada y enviada"');
+  ok(await s.evaluate(() => S.assigns.some(a => a.id === 'a2' && lDone(a))), 'Sale de pendientes');
+  const resub = await s.evaluate(() => __DB.notifications.filter(n => n.user_id === 't1' && n.kind === 'listening_resubmit'));
+  ok(resub.length === 1 && resub[0].actor_id === 's2', 'El profesor recibe "listening_resubmit"');
+  const db2 = await s.evaluate(() => JSON.parse(JSON.stringify(__DB)));
+
+  // ---------- Profesor: aprueba ----------
+  const t2 = await open('t1', db2);
+  ok(await t2.evaluate(() => modAnswers('unread').some(a => a.id === 'a2')), 'Vuelve a la cola "Sin leer"');
+  const txt = await t2.evaluate(() => notifText(S.notifs.find(n => n.kind === 'listening_resubmit')).replace(/<[^>]+>/g, ''));
+  ok(txt.includes('ha revisado sus respuestas de Kind of Blue'), 'Texto del aviso: ' + txt);
+  await t2.evaluate(() => openNotif(S.notifs.find(n => n.kind === 'listening_resubmit'))); await t2.waitForTimeout(250);
+  ok(await t2.locator('.modal .rv-nav').count() === 1, 'El aviso abre la revisión de esas respuestas');
+  ok((await t2.locator('.modal [data-readchip=a2] .chip').textContent()).includes('2ª vez'), 'Chip "Sin leer · 2ª vez"');
+  await t2.click('.modal .rv-nav [data-action=rv-read-next]'); await t2.waitForTimeout(250);
+  r = await row(t2);
+  ok(!!r.teacher_read_at && !r.redo_at, 'Aprobada');
+  ok(r.review_notes.learned, 'Los comentarios se conservan como historial');
+
+  // Comentar sin decidir (desde la ficha del alumno)
+  await t2.evaluate(() => { S.section = 'students'; render(); studentDetailModal('s2'); }); await t2.waitForTimeout(150);
+  await t2.evaluate(() => { document.querySelectorAll('.stu-page details').forEach(d => { d.open = true; }); });
+  await t2.click('.stu-page [data-ansread=a2] [data-action=ans-notes]'); await t2.waitForTimeout(150);
+  ok(await t2.locator('.modal #rnForm[data-mode=notes]').count() === 1, 'Comentar abre la ventana en modo comentarios');
+  await t2.fill('#rnForm textarea[data-rn=likes]', 'Muy buena observación');
+  await t2.click('#rnForm [type=submit]'); await t2.waitForTimeout(250);
+  r = await row(t2);
+  ok(r.review_notes.likes === 'Muy buena observación' && !!r.teacher_read_at && !r.redo_at, 'Comentario guardado sin cambiar el estado');
+  ok(await t2.locator('.modal').count() === 0 && await t2.locator('.stu-page').count() === 1, 'Vuelve a la ficha del alumno');
+
+  // ---------- Marta no ve nada de Luis ----------
+  const m = await open('s1', await t2.evaluate(() => JSON.parse(JSON.stringify(__DB))));
+  ok(await m.evaluate(() => !S.assigns.some(a => a.id === 'a2')), 'Marta no recibe la fila (ni los comentarios) de Luis');
+
+  console.log(errors.length ? 'ERRORES DE CONSOLA/PÁGINA:\n' + errors.join('\n') : 'ERRORES DE CONSOLA/PÁGINA: ninguno');
+  console.log(fails ? `\n${fails} FALLOS` : '\nTODO OK');
+  await browser.close();
+  process.exit(fails ? 1 : 0);
+})();

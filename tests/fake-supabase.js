@@ -348,13 +348,28 @@
     if (table==='profiles' && nw.avatar_lg!=null && !(nw.avatar_lg.length<=160000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_lg))) throw new Error('violates check constraint avatar_lg');
     if (table==='profiles' && nw.avatar_src!=null && !(nw.avatar_src.length<=120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_src))) throw new Error('violates check constraint avatar_src');
     if (table==='listening_assignments' && !isTeacher()) {
-      if (nw.item_id!==old.item_id||nw.student_id!==old.student_id||nw.note!==old.note||nw.due_date!==old.due_date) throw new Error('Solo el profesor puede modificar esos campos');
+      if (nw.item_id!==old.item_id||nw.student_id!==old.student_id||nw.note!==old.note||nw.due_date!==old.due_date
+          ||JSON.stringify(nw.review_notes||{})!==JSON.stringify(old.review_notes||{})||(nw.redo_count||0)!==(old.redo_count||0)) throw new Error('Solo el profesor puede modificar esos campos');
       nw.teacher_read_at = JSON.stringify(nw.answers)!==JSON.stringify(old.answers) ? null : (old.teacher_read_at||null);
+      // Corrección pedida: el alumno solo puede darla por enviada, y con todo hecho
+      if (!old.redo_at) nw.redo_at=null;
+      else if ((nw.redo_at||null)!==old.redo_at) {
+        if (nw.redo_at) nw.redo_at=old.redo_at;
+        else if (!(nw.listened && answersFull(nw.answers))) throw new Error('redo_incomplete');
+        else nw.teacher_read_at=null;
+      }
+    } else if (table==='listening_assignments') { // profesor
+      nw.review_notes = nw.review_notes||{};
+      const keys=['_','highlights','likes','dislikes','learned','would_use','would_never_use'];
+      if (typeof nw.review_notes!=='object'||Object.entries(nw.review_notes).some(([k,v])=>!keys.includes(k)||typeof v!=='string'||v.length>2000)) throw new Error('Comentarios de revisión no válidos');
+      if (nw.redo_at && !old.redo_at){ nw.teacher_read_at=null; nw.redo_count=(old.redo_count||0)+1; }
+      else { if (nw.teacher_read_at && !old.teacher_read_at) nw.redo_at=null; nw.redo_count=old.redo_count||0; }
     }
+    if (table==='listening_assignments' && old.redo_at && !nw.redo_at && !nw.teacher_read_at) nw.updated_at=new Date().toISOString();
     if (table==='listening_assignments' && (JSON.stringify(nw.answers)!==JSON.stringify(old.answers)||nw.listened!==old.listened)) nw.updated_at=new Date().toISOString();
     if (table==='listening_assignments') { nw.completed_at = old.completed_at ? old.completed_at : (nw.listened && answersFull(nw.answers) ? new Date().toISOString() : null);
       nw.mult = old.mult || 1;
-      nw.points = old.completed_at ? (old.points ?? null) : (nw.completed_at ? pointsCalc(nw) : null); }
+      nw.points = (nw.redo_at || !nw.completed_at) ? null : (old.points != null ? old.points : pointsCalc(nw)); }
     if (table==='listening_streak_awards' && (nw.student_id!==old.student_id||nw.days!==old.days||nw.reached_at!==old.reached_at)) throw new Error('Solo se puede marcar como vista');
     if (table==='board_posts'){ nw.updated_at=new Date().toISOString(); if(!checks.board_posts(nw)) throw new Error('new row for relation "board_posts" violates check constraint'); }
     if (table==='feed_posts'){ // feed_posts_guard: solo cambian texto y enlace; edited_at lo pone la base de datos
@@ -412,9 +427,11 @@
       }
       if(st.op==='update'){
         const rows=DB[table].filter(canRead[table]).filter(match).filter(r=>canWriteRow[table]('update',r));
-        try{ const done=rows.map(r=>{ const nw={...r,...st.payload}; guard(table,r,nw); return [r,nw]; }); done.forEach(([r,nw])=>{ const was=r.status, oldBody=r.body, wasRead=r.teacher_read_at, wasDone=r.completed_at; Object.assign(r,nw); emit(table,'UPDATE',r);
+        try{ const done=rows.map(r=>{ const nw={...r,...st.payload}; guard(table,r,nw); return [r,nw]; }); done.forEach(([r,nw])=>{ const was=r.status, oldBody=r.body, wasRead=r.teacher_read_at, wasRedo=r.redo_at||null, wasDone=r.completed_at; Object.assign(r,nw); emit(table,'UPDATE',r);
           if(table==='feed_posts' && r.body!==oldBody){ const before=mentionIds(oldBody); mentionIds(r.body).filter(u=>!before.includes(u)&&DB.profiles.some(p=>p.id===u&&p.approved)&&!blockedBy(u,r.author_id)).forEach(u=>notify(u,'mention_feed',r.author_id,r.id,mentionPlain(r.body).slice(0,120))); }
           if(table==='listening_assignments' && nw.teacher_read_at && !wasRead) feedbackNotify(r.id,me);
+          if(table==='listening_assignments' && nw.redo_at && !wasRedo) notify(r.student_id,'listening_redo',me,r.item_id,(DB.listening_items.find(i=>i.id===r.item_id)||{}).title);
+          if(table==='listening_assignments' && !nw.redo_at && wasRedo && me===r.student_id) DB.profiles.filter(p=>p.role==='teacher').forEach(t=>notify(t.id,'listening_resubmit',me,r.item_id,(DB.listening_items.find(i=>i.id===r.item_id)||{}).title));
           if(table==='listening_assignments' && r.completed_at && !wasDone) rankNotify(r);
           if(table==='classmates' && was==='pending' && r.status==='accepted') notify(r.requester_id,'classmate_accept',r.addressee_id,r.addressee_id,null); }); }catch(e){ return finish([],e.message); }
         return st.sel?finish(rows):{data:null,error:null};

@@ -784,7 +784,25 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .rv-item{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;margin:4px 0 6px}
 .rv-item .tmain{flex:1;min-width:0}
 .rv-nav{position:sticky;bottom:-1px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px -4px 0;padding:10px 4px;background:var(--panel);border-top:1px solid var(--line)}
-.rv-ans .ans-read .btn.primary,.rv-ans .ans-read .btn.primary+.sub{display:none} /* en la revisión, el botón va abajo */
+.rv-ans .ans-read .rv-dec{display:none} /* en la revisión, los botones van abajo */
+.rv-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btn.warn{background:rgba(var(--warn-rgb),.14);border-color:rgba(var(--warn-rgb),.45);color:var(--warn)}
+.btn.warn:hover{background:rgba(var(--warn-rgb),.22)}
+.redo-ic{font-weight:800;display:inline-block}
+.rv-dec{display:inline-flex;gap:8px;flex-wrap:wrap}
+.ans-note{display:flex;gap:8px;align-items:flex-start;margin:6px 0 2px;padding:8px 11px;border-radius:10px;background:rgba(var(--bad-rgb),.08);border-left:3px solid var(--bad);color:var(--bad);font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere}
+.ans-note svg{width:15px;height:15px;flex:none;margin-top:2px;color:var(--bad)}
+.ans-note b{display:block;font-size:.85em;color:var(--bad);margin-bottom:1px;white-space:normal}
+.ans-note.gen{margin:4px 0 12px}
+.callout.ans-redo{white-space:normal;border-color:rgba(var(--bad-rgb),.4);background:rgba(var(--bad-rgb),.08)}
+.callout.ans-redo b{display:block;font-size:inherit;letter-spacing:0;text-transform:none;color:var(--bad)}
+.callout.ans-redo .sub{display:block;margin-top:4px}
+.rn-q{padding:10px 0;border-top:1px solid var(--line)}
+.rn-q .q{font-weight:600;margin-bottom:4px}
+.rn-q .ans{font-size:.92em;color:var(--muted);white-space:pre-wrap;margin-bottom:6px;overflow-wrap:anywhere}
+.rn-q .ans.none{font-style:italic;color:var(--faint)}
+.rn-q textarea{width:100%}
+.track .tredo{color:var(--warn);font-weight:800;font-size:1.1em}
 .rv-foot{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px}
 @media (max-width:980px){ .mod-grid{grid-template-columns:minmax(0,1fr)} }
 @media (max-width:560px){ .mod-stats{grid-template-columns:1fr 1fr;gap:8px} .mod-stats .stat{padding:10px} .stat-ic{width:34px;height:34px} .mod-stats .stat b{font-size:20px} .stat-tx span{font-size:12px}
@@ -1915,6 +1933,7 @@ const ERR_CODES = {
 };
 const ERR_TEXTS = [
   [/bad_parent/, 'Ese comentario ya no existe. No se puede responder.'],
+  [/redo_incomplete/, 'Antes de enviarla, marca «Ya lo he escuchado» y responde las 6 preguntas.'],
   [/email rate limit|rate limit exceeded.*email/i, ERR_CODES.over_email_send_rate_limit],
   [/rate limit|too many requests/i, ERR_CODES.over_request_rate_limit],
   [/for security purposes, you can only request this after (\d+) seconds?/i, m => `Por seguridad, espera ${m[1]} segundos antes de volver a intentarlo.`],
@@ -1972,18 +1991,20 @@ function daysDiff(iso) {
 function dueInfo(a) {
   if (!a.due_date) return { cls: '', text: 'Sin fecha límite' };
   const n = daysDiff(a.due_date);
-  if (a.listened) return { cls: 'ok', text: 'Límite: ' + fmtDate(a.due_date) };
+  if (lDone(a)) return { cls: 'ok', text: 'Límite: ' + fmtDate(a.due_date) };
   if (n < 0) return { cls: 'bad', text: `Vencido (${fmtDate(a.due_date)})` };
   if (n === 0) return { cls: 'warn', text: 'Vence hoy' };
   if (n <= 2) return { cls: 'warn', text: `Vence en ${n} día${n > 1 ? 's' : ''} (${fmtDate(a.due_date)})` };
   return { cls: '', text: 'Límite: ' + fmtDate(a.due_date) };
 }
-const isOverdue = a => !a.listened && a.due_date && daysDiff(a.due_date) < 0;
+// Hecha = escuchada y sin una corrección pedida por el profesor (redo_at). Con corrección vuelve a pendientes.
+const lDone = a => !!a.listened && !a.redo_at;
+const isOverdue = a => !lDone(a) && a.due_date && daysDiff(a.due_date) < 0;
 const answeredCount = a => QUESTIONS.filter(q => ((a.answers || {})[q.k] || '').trim()).length;
 const slug = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 60) || 'respuestas';
 const studentName = id => (S.students.find(s => s.id === id) || {}).display_name || 'Alumno';
 const dueSort = (a, b) => {
-  if (a.listened !== b.listened) return a.listened ? 1 : -1;
+  if (lDone(a) !== lDone(b)) return lDone(a) ? 1 : -1;
   if (a.due_date && b.due_date) return a.due_date.localeCompare(b.due_date);
   if (a.due_date) return -1;
   if (b.due_date) return 1;
@@ -4803,7 +4824,7 @@ function forYou() {
   if (isTeacher()) return '';
   const rs = myReadSet();
   const unread = S.posts.filter(p => !rs.has(p.id)).sort(postSort);
-  const next = S.assigns.filter(a => !a.listened).sort(dueSort)[0];
+  const next = S.assigns.filter(a => !lDone(a)).sort(dueSort)[0];
   const hw = hwPending().sort(hwSort), hwOver = hw.filter(hwOverdue).length;
   const l = nextLesson(S.user.id), out = [], chip = fyChip;
   if (l) { const w = lessonWhen(l.starts_at); out.push(chip('', 'data-action="section" data-s="homework"', 'calendar', w.main, `Tu próxima clase · ${w.rel}`)); }
@@ -4891,7 +4912,7 @@ function homeRail() {
    Cada respuesta se abre en ansReviewModal, que deja pasar a la siguiente sin volver a la lista. */
 const MOD_PAGE = 20;
 const modState = () => S.mod || (S.mod = { tab: 'unread', stu: '', lim: MOD_PAGE });
-const ansUnread = a => answeredCount(a) > 0 && !a.teacher_read_at;
+const ansUnread = a => answeredCount(a) > 0 && !a.teacher_read_at && !a.redo_at; // por revisar: ni aprobada ni devuelta
 const modActive = () => new Set(S.students.filter(s => s.approved).map(s => s.id));
 function modAnswers(tab) { // respuestas según la pestaña y el alumno elegidos, de la más reciente a la más antigua
   const m = modState(), ok = modActive(), t = tab || m.tab;
@@ -4977,7 +4998,7 @@ function ansReviewModal(aid) {
     <div class="rv-nav">
       <button type="button" class="btn sm ghost" data-action="mod-review" data-id="${prev || ''}" ${prev ? '' : 'disabled'}>← Anterior</button>
       <span class="sub">${q.length > 1 ? `${i + 1} de ${q.length}` : ''}</span>
-      ${ansUnread(a) ? `<button type="button" class="btn sm primary" data-action="rv-read-next" data-id="${a.id}">${SEEN_ICON} ${next ? 'Leído y siguiente' : 'Marcar como leído'}</button>`
+      ${ansUnread(a) ? `<span class="rv-btns"><button type="button" class="btn sm warn" data-action="ans-redo" data-id="${a.id}">${REDO_ICON} Para revisar</button><button type="button" class="btn sm primary" data-action="rv-read-next" data-id="${a.id}">${SEEN_ICON} ${next ? 'Aprobar y siguiente' : 'Aprobar'}</button></span>`
         : `<button type="button" class="btn sm" data-action="mod-review" data-id="${next || ''}" ${next ? '' : 'disabled'}>Siguiente →</button>`}
     </div>
     <div class="rv-foot"><button type="button" class="linkbtn" data-action="mod-open-item" data-id="${it.id}">Abrir la escucha completa</button><button type="button" class="linkbtn" data-action="open-student" data-id="${a.student_id}">Ficha de ${esc(studentName(a.student_id))}</button></div>`,
@@ -5644,7 +5665,7 @@ function slState() { return S.sl || (S.sl = { q: '', folder: '', genre: '', kind
 const slActive = () => { const c = slState(); return !!(c.q.trim() || c.folder || c.genre || c.kind); };
 function studentListList() {
   const all = S.assigns, c = slState(), q = amNorm(c.q.trim()), act = slActive();
-  const tab = S.filter === 'pend' ? all.filter(a => !a.listened) : S.filter === 'done' ? all.filter(a => a.listened) : all;
+  const tab = S.filter === 'pend' ? all.filter(a => !lDone(a)) : S.filter === 'done' ? all.filter(lDone) : all;
   const list = tab.filter(a => (!q || itemHay(a.item).includes(q))
     && (!c.folder || (c.folder === NO_FOLDER ? !folderName(a.item.folder_id) : a.item.folder_id === c.folder))
     && (!c.genre || itemHasGenre(a.item_id, c.genre))
@@ -5685,7 +5706,7 @@ function slRefresh() { // repinta la lista y los filtros (por el botón "Quitar 
 }
 function studentListening() {
   const all = S.assigns;
-  const pend = all.filter(a => !a.listened), done = all.filter(a => a.listened);
+  const pend = all.filter(a => !lDone(a)), done = all.filter(lDone);
   return `${rankCard()}<div class="tabs">
       <button class="tab ${S.filter === 'pend' ? 'on' : ''}" data-action="filter" data-f="pend">Pendientes<span class="n">${pend.length}</span></button>
       <button class="tab ${S.filter === 'done' ? 'on' : ''}" data-action="filter" data-f="done">Escuchados<span class="n">${done.length}</span></button>
@@ -5703,8 +5724,8 @@ function itemMetaHtml(it) {
 // Fila tipo "tracklist": número, portada, título con icono de tipo, progreso, fecha y botón ▶
 function studentCard(a, i = 0) {
   const it = a.item, d = dueInfo(a), n = answeredCount(a);
-  return `<article class="track ${a.listened ? 'done' : ''}" data-action="open-assign" data-id="${a.id}">
-    <span class="tnum">${a.listened ? `<span class="tdone" title="Escuchado">${ic('check')}</span>` : i + 1}</span>
+  return `<article class="track ${lDone(a) ? 'done' : ''} ${a.redo_at ? 'redo' : ''}" data-action="open-assign" data-id="${a.id}">
+    <span class="tnum">${a.redo_at ? `<span class="tredo" title="Para revisar: tu profesor te pide que la revises">↺</span>` : lDone(a) ? `<span class="tdone" title="Escuchado">${ic('check')}</span>` : i + 1}</span>
     ${coverHtml(it)}
     <div class="tmain"><b>${esc(it.title)}</b><span class="tsub">${watchTag(it)}${kindIcon(it.kind)}${durHtml(it)}${artistHtml(it)}${genreChips(it.id)}<span class="tbrief">${it.brief ? esc(it.brief) : esc(KIND[it.kind] || '')}</span></span></div>
     <span class="tans">${answersMeter(n)}</span>
@@ -5730,10 +5751,11 @@ function studentModal(id) {
     ${a.note ? `<div class="callout"><b>Nota para ti</b>${esc(a.note)}</div>` : ''}
     <div style="margin:14px 0"><label class="chk"><input type="checkbox" id="chkListened" ${a.listened ? 'checked' : ''}> Ya lo he escuchado</label></div>
     <div data-ansread="${a.id}">${ansReadInner(a)}</div>
+    <div data-anote="${a.id}|_">${ansNoteInner(a, '_')}</div>
     ${QUESTIONS.map(q => `<label class="f qblock" style="color:inherit;margin:14px 0 4px">
         <span class="q" style="display:block">${esc(q.q)}</span>
         <textarea data-q="${q.k}" rows="3" placeholder="Escribe aquí…">${esc((a.answers || {})[q.k] || '')}</textarea>
-      </label><span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span>`).join('')}
+      </label><span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div>`).join('')}
     <div class="savebar">
       <span class="save-state" id="saveState">Los cambios se guardan solos</span>
       <button class="btn sm" data-action="save-now">Guardar ahora</button>
@@ -5972,8 +5994,8 @@ function catFiltered() {
       const a = catAssign(it.id, c.student);
       if (c.status === 'none') return !a;
       if (!a) return false;
-      if (c.status === 'pend') return !a.listened;
-      if (c.status === 'done') return a.listened;
+      if (c.status === 'pend') return !lDone(a);
+      if (c.status === 'done') return lDone(a);
       if (c.status === 'over') return isOverdue(a);
       return true;
     }
@@ -6002,11 +6024,11 @@ function catRow(it, i) {
   let ans, due;
   if (sid) { // estado de ESE alumno
     const a = catAssign(it.id, sid), d = a && dueInfo(a);
-    ans = a ? `<span class="chip ${a.listened ? 'ok' : isOverdue(a) ? 'bad' : ''}">${a.listened ? '✔ Escuchada' : isOverdue(a) ? 'Vencida' : '○ Pendiente'}</span>`
+    ans = a ? (a.redo_at ? '<span class="chip warn">↺ En revisión</span>' : `<span class="chip ${a.listened ? 'ok' : isOverdue(a) ? 'bad' : ''}">${a.listened ? '✔ Escuchada' : isOverdue(a) ? 'Vencida' : '○ Pendiente'}</span>`)
       : `<button type="button" class="btn sm" data-action="cat-assign" data-id="${it.id}" title="Asignársela a ${esc(studentName(sid))}">+ Asignar</button>`;
     due = a ? (a.due_date ? `<span class="${d.cls}">${esc(fmtDate(a.due_date))}</span>` : `${answeredCount(a)}/6 respuestas`) : '<span class="sub">No la tiene</span>';
   } else {
-    const li = as.filter(a => a.listened).length, ov = as.filter(isOverdue).length, n = as.filter(a => answeredCount(a) > 0).length;
+    const li = as.filter(lDone).length, ov = as.filter(isOverdue).length, n = as.filter(a => answeredCount(a) > 0).length;
     ans = `<span title="${as.length} asignado${as.length === 1 ? '' : 's'} · ${li} escuchado${li === 1 ? '' : 's'} · ${n} con respuestas">${ic('students')} ${as.length} · ${ic('check')} ${li}</span>`;
     due = ov ? `<span class="chip bad">${ov} vencido${ov > 1 ? 's' : ''}</span>` : n ? `<span class="chip acc">${n} con respuestas</span>` : '—';
   }
@@ -6110,7 +6132,7 @@ function stuInfo(id) {
   const as = S.assigns.filter(a => a.student_id === id), hw = S.homework.filter(h => h.student_id === id && !h.done_at);
   const pl = planOf(id), pack = !!(pl && pl.mode === 'monthly' && calSynced()), ps = pack ? packState(id) : null;
   const lOver = as.filter(isOverdue).length, hOver = hw.filter(hwOverdue).length;
-  return { as, lPend: as.filter(a => !a.listened).length, lOver, hwN: hw.length, hOver, nl: nextLesson(id), pl, pack, ps,
+  return { as, lPend: as.filter(a => !lDone(a)).length, lOver, hwN: hw.length, hOver, nl: nextLesson(id), pl, pack, ps,
     unread: as.filter(ansUnread).length, st: streakOf(id), rk: rankOf(pointsOf(id)),
     alert: lOver || hOver ? 'bad' : pack && ps && ps.dueNow ? 'warn' : '' };
 }
@@ -6278,13 +6300,25 @@ async function blockAdd(kind, pattern) { // inserta y devuelve la fila; si ya es
 }
 
 function answersHtml(a) {
-  return QUESTIONS.map((q, i) => {
+  return `<div data-anote="${a.id}|_">${ansNoteInner(a, '_')}</div>` + QUESTIONS.map((q, i) => {
     const v = ((a.answers || {})[q.k] || '').trim();
     return `<div class="qblock"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="ans-line"><div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${v
       ? `<button type="button" class="ans-rxbtn" data-arx-open="${a.id}" data-q="${q.k}" title="Reaccionar a esta respuesta" aria-label="Reaccionar a esta respuesta">${EMOJI_ICON}</button>` : ''}</div>
-      <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span></div>`;
+      <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div></div>`;
   }).join('') + `<div class="ans-read" data-ansread="${a.id}">${ansReadInner(a)}</div>`;
 }
+/* ---- Revisión de las respuestas (2026-11-29, Yuri): "Aprobar" o "Para revisar" ----
+   teacher_read_at = aprobada · redo_at = el profesor pide que la corrija (vuelve a pendientes, los puntos
+   quedan en pausa) · redo_count = veces que se ha pedido · review_notes = {"_": general, "<pregunta>": comentario}.
+   Los comentarios los escribe solo el profesor y los ve solo ese alumno. El alumno reenvía con "Enviar revisada"
+   (redo-send), que exige la escucha marcada y las 6 respuestas (lo comprueba también el guard: 'redo_incomplete'). */
+const teacherName = () => { const t = Object.values(S.dir).find(d => d.role === 'teacher'); return t ? t.public_name : 'Tu profesor'; };
+function ansNoteInner(a, qk) {
+  const v = ((a.review_notes || {})[qk] || '').trim(); if (!v) return '';
+  const who = isTeacher() ? 'Tu comentario' : teacherName();
+  return `<div class="ans-note ${qk === '_' ? 'gen' : ''}">${ic('comment')}<div><b>${esc(who)}</b>${esc(v)}</div></div>`;
+}
+const REDO_ICON = '<span class="redo-ic" aria-hidden="true">↺</span>';
 /* ---- Escucha analítica: reacciones del profesor a cada respuesta y marca de "leído" ----
    S.ansRx = filas de listening_answer_reactions (una por respuesta, cualquier emoji; solo las pone el profesor).
    listening_assignments.teacher_read_at = el profesor ha leído las respuestas (se quita sola si el alumno las cambia).
@@ -6299,23 +6333,82 @@ function ansRxInner(aid, qk) {
     : `<span class="msg-rx static" title="${esc('Reacción de ' + names)}">${emojis}</span>`;
 }
 function ansReadInner(a) {
-  const n = answeredCount(a);
+  const n = answeredCount(a), hasNotes = Object.values(a.review_notes || {}).some(v => (v || '').trim());
   if (isTeacher()) {
     if (!n) return '';
-    return a.teacher_read_at
-      ? `<span class="chip ok">${SEEN_ICON} Leído ${esc(timeAgo(a.teacher_read_at))}</span><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}" data-off="1">Desmarcar</button>`
-      : `<button type="button" class="btn sm primary" data-action="ans-read" data-id="${a.id}">${SEEN_ICON} Marcar como leído</button><span class="sub">El alumno verá que has leído sus respuestas.</span>`;
+    const comment = `<button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">${hasNotes ? 'Editar comentarios' : 'Comentar sin decidir'}</button>`;
+    if (a.redo_at) return `<span class="chip warn">${REDO_ICON} En revisión · ${esc(timeAgo(a.redo_at))}</span><span class="sub">Se la has devuelto; esperando a que la corrija.</span>
+      <button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">Editar comentarios</button><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}">Aprobar igualmente</button>`;
+    if (a.teacher_read_at) return `<span class="chip ok">${SEEN_ICON} Aprobada ${esc(timeAgo(a.teacher_read_at))}</span><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}" data-off="1">Quitar aprobación</button>${comment}`;
+    return `<span class="rv-dec"><button type="button" class="btn sm primary" data-action="ans-read" data-id="${a.id}">${SEEN_ICON} Aprobar</button><button type="button" class="btn sm warn" data-action="ans-redo" data-id="${a.id}">${REDO_ICON} Para revisar</button></span>${comment}
+      ${a.redo_count ? `<span class="sub">La ha revisado ${a.redo_count === 1 ? 'tras devolvérsela' : `tras devolvérsela ${a.redo_count} veces`}.</span>` : ''}`;
   }
-  if (!a.teacher_read_at) return '';
-  const t = Object.values(S.dir).find(d => d.role === 'teacher');
-  return `<div class="callout ok ans-seen">${SEEN_ICON} <b>${esc(t ? t.public_name : 'Tu profesor')} ha leído tus respuestas</b> · ${esc(timeAgo(a.teacher_read_at))}</div>`;
+  const who = esc(teacherName());
+  if (a.redo_at) return `<div class="callout warn ans-redo"><b>${REDO_ICON} Para revisar · ${who} te pide que revises tus respuestas</b><span class="sub">${esc(timeAgo(a.redo_at))}. Mira sus comentarios, cambia lo que haga falta y pulsa «Enviar revisada».</span>
+      <div class="actions" style="margin-top:10px"><button type="button" class="btn sm primary" data-action="redo-send" data-id="${a.id}">Enviar revisada</button></div></div>`;
+  if (a.teacher_read_at) return `<div class="callout ok ans-seen">${SEEN_ICON} <b>Aprobada</b> · ${who} ha dado por buenas tus respuestas ${esc(timeAgo(a.teacher_read_at))}</div>`;
+  if (a.redo_count && n) return `<div class="callout ans-seen">${SEEN_ICON} <b>Revisada y enviada</b> · ${who} la leerá.</div>`;
+  return '';
 }
-const ansReadChip = a => !answeredCount(a) ? '' : a.teacher_read_at ? `<span class="chip ok">${SEEN_ICON} Leído</span>` : '<span class="chip acc">Sin leer</span>';
+const ansReadChip = a => !answeredCount(a) ? '' : a.redo_at ? `<span class="chip warn">${REDO_ICON} En revisión</span>`
+  : a.teacher_read_at ? `<span class="chip ok">${SEEN_ICON} Aprobada</span>` : `<span class="chip acc">Sin leer${a.redo_count ? ` · ${a.redo_count + 1}ª vez` : ''}</span>`;
 function updateAnsRx(aid, qk) { $$(`[data-ansrx="${aid}|${qk}"]`).forEach(el => { el.innerHTML = ansRxInner(aid, qk); }); }
 function updateAnsRead(aid) {
   const a = S.assigns.find(x => x.id === aid); if (!a) return;
   $$(`[data-ansread="${aid}"]`).forEach(el => { el.innerHTML = ansReadInner(a); });
   $$(`[data-readchip="${aid}"]`).forEach(el => { el.innerHTML = ansReadChip(a); });
+  $$(`[data-anote^="${aid}|"]`).forEach(el => { el.innerHTML = ansNoteInner(a, el.dataset.anote.split('|')[1]); });
+}
+// Ventana del profesor para pedir corrección (mode 'redo') o solo dejar comentarios ('notes').
+// Al acabar vuelve a donde estaba: la revisión rápida, la ventana de la escucha o la ficha del alumno.
+function reviewNotesModal(aid, mode) {
+  const a = S.assigns.find(x => x.id === aid); if (!a) return;
+  const it = S.items.find(i => i.id === a.item_id) || { title: 'Escucha' }, rn = a.review_notes || {}, name = studentName(a.student_id);
+  S.rnBack = { to: $('.rv-nav') ? 'rv' : $('#modalRoot').firstChild ? 'item' : 'page', aid };
+  const redo = mode === 'redo';
+  openModal(`
+    <div class="modal-head"><div><h2>${redo ? `Devolver a ${esc(name)} para revisar` : `Comentar las respuestas de ${esc(name)}`}</h2><div class="sub">${esc(it.title)}</div></div>
+      <button class="x" data-action="close" aria-label="Cerrar">×</button></div>
+    <p class="sub" style="margin:0 0 12px">${redo
+      ? `Le llega un aviso y la escucha vuelve a sus pendientes. Los puntos de esta escucha quedan en pausa hasta que la revise y te la envíe. Los comentarios son opcionales, pero le ayudan a saber qué mejorar.`
+      : `Solo los ve ${esc(name)}. No cambia el estado de la escucha.`}</p>
+    <form id="rnForm" class="stack" data-id="${a.id}" data-mode="${redo ? 'redo' : 'notes'}">
+      <label class="f">Mensaje general<textarea data-rn="_" rows="3" maxlength="2000" placeholder="${redo ? 'Qué tiene que mejorar en conjunto…' : 'Un comentario sobre el conjunto…'}">${esc(rn._ || '')}</textarea></label>
+      ${QUESTIONS.map((q, i) => { const v = ((a.answers || {})[q.k] || '').trim();
+        return `<div class="rn-q"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>
+          <textarea data-rn="${q.k}" rows="2" maxlength="2000" placeholder="Comentario a esta respuesta (opcional)" aria-label="Comentario a la respuesta ${i + 1}">${esc(rn[q.k] || '')}</textarea></div>`; }).join('')}
+      <div class="actions" style="justify-content:flex-end"><button type="button" class="btn ghost" data-action="rn-cancel">Cancelar</button>
+        <button type="submit" class="btn ${redo ? 'warn' : 'primary'}">${redo ? `${REDO_ICON} Para revisar` : 'Guardar comentarios'}</button></div>
+    </form>`);
+  const m = $('.modal'); if (m) m.scrollTop = 0;
+}
+function rnReturn(done) { // done = acaba de pedir corrección (en la revisión rápida, pasa a la siguiente)
+  const b = S.rnBack; S.rnBack = null;
+  const a = b && S.assigns.find(x => x.id === b.aid);
+  if (!b || !a) return closeModal();
+  if (b.to === 'rv') {
+    const q = S.modQueue || [], next = done ? q[q.indexOf(a.id) + 1] : null;
+    if (next) return ansReviewModal(next);
+    if (done) return closeModal();
+    return ansReviewModal(a.id);
+  }
+  if (b.to === 'item') return itemModal(a.item_id);
+  return closeModal();
+}
+async function rnSubmit(f) {
+  const a = S.assigns.find(x => x.id === f.dataset.id); if (!a) return;
+  const notes = {};
+  $$('[data-rn]', f).forEach(t => { const v = t.value.trim(); if (v) notes[t.dataset.rn] = v.slice(0, 2000); });
+  const redo = f.dataset.mode === 'redo', btn = $('[type=submit]', f);
+  const payload = { review_notes: notes };
+  if (redo) payload.redo_at = new Date().toISOString();
+  if (btn) btn.disabled = true;
+  const { data, error } = await sb.from('listening_assignments').update(payload).eq('id', a.id).select();
+  if (btn) btn.disabled = false;
+  if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
+  Object.assign(a, data[0]); updateAnsRead(a.id);
+  toast(redo ? `${studentName(a.student_id)} recibirá un aviso para revisarla` : 'Comentarios guardados', 'ok');
+  rnReturn(redo);
 }
 function arxOpen(aid, qk, anchor) {
   dmRxClose(true); emojiClose(true);
@@ -6965,6 +7058,8 @@ function notifText(n) {
     case 'streak': return `🔥 ${who} lleva <b>${esc(n.extra || '')} días seguidos</b> terminando escuchas`;
     case 'rank': return `🛡️ ${who} ha ascendido a <b>${esc(n.extra || '')}</b> en Escucha analítica`;
     case 'listening_feedback': return `${who} ha revisado tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
+    case 'listening_redo': return `${who} te pide que revises tus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
+    case 'listening_resubmit': return `${who} ha revisado sus respuestas de <b>${esc(n.extra || 'una escucha')}</b>`;
     case 'report': return 'Hay una denuncia nueva para revisar';
     case 'homework': return `Deberes nuevos: <b>${esc(n.extra || '')}</b>`;
     case 'lesson': return `🎸 Tienes clase <b>${esc(n.extra || '')}</b>`;
@@ -6981,7 +7076,7 @@ function notifText(n) {
     default: return 'Novedad';
   }
 }
-function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
+function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_redo: 'listening', listening_resubmit: 'listening', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
 // Desplegable bajo la campanita, como en Facebook (Yuri, 2026-11-28; antes era una ventana en el centro).
 // Va suelto en <body> (#notifBox) para que repintar la barra de arriba no lo cierre ni pierda el desplazamiento.
 // Se cierra con la campanita, tocando fuera, Esc o Atrás (entrada `pop: 1` en el historial).
@@ -7073,7 +7168,9 @@ async function openNotif(n) {
   await closeModal();
   switch (n.kind) {
     case 'board_post': case 'mention_board': goPost(n.target_id); break;
-    case 'mention_listening': case 'listening_feedback': openMentionItem(n.target_id); break;
+    case 'mention_listening': case 'listening_feedback': case 'listening_redo': openMentionItem(n.target_id); break;
+    case 'listening_resubmit': { const a = S.assigns.find(x => x.item_id === n.target_id && x.student_id === n.actor_id);
+      if (a && isTeacher()) { S.modQueue = [a.id]; ansReviewModal(a.id); } else openMentionItem(n.target_id); break; }
     case 'reply_listening': openMentionItem(n.target_id); cmFocusReply('listening', n.target_id, n.actor_id); break;
     case 'reply_feed': S.section = 'feed'; render(); if (S.fposts.some(p => p.id === n.target_id)) { feedPostModal(n.target_id); cmFocusReply('feed', n.target_id, n.actor_id); } break;
     case 'assignment': S.section = 'listening'; render(); break;
@@ -7284,7 +7381,22 @@ const actions = {
     if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
     Object.assign(a, data[0]); updateAnsRead(a.id);
     if ($('.rv-nav')) ansReviewModal(a.id); // en la revisión rápida, el botón de abajo cambia a "Siguiente"
-    if (value) toast(`${studentName(a.student_id)} verá que has leído sus respuestas`, 'ok');
+    if (value) toast(`${studentName(a.student_id)} verá que has aprobado sus respuestas`, 'ok');
+  },
+  'ans-redo'(el) { reviewNotesModal(el.dataset.id, 'redo'); },
+  'ans-notes'(el) { reviewNotesModal(el.dataset.id, 'notes'); },
+  'rn-cancel'() { rnReturn(false); },
+  async 'redo-send'(el) { // el alumno reenvía sus respuestas revisadas
+    const a = S.assigns.find(x => x.id === el.dataset.id); if (!a) return;
+    const chk = $('#chkListened'), full = QUESTIONS.every(q => { const t = $(`[data-q="${q.k}"]`); return (t ? t.value : ((a.answers || {})[q.k] || '')).trim(); });
+    if ((chk && !chk.checked) || !full) return toast('Antes de enviarla, marca «Ya lo he escuchado» y responde las 6 preguntas', 'warn');
+    el.disabled = true;
+    if (cur && cur.id === a.id) { clearTimeout(cur.timer); while (cur.saving) await new Promise(r => setTimeout(r, 80)); cur.dirty = true; await saveNow(); }
+    const { data, error } = await sb.from('listening_assignments').update({ redo_at: null }).eq('id', a.id).select();
+    el.disabled = false;
+    if (error || !data || !data.length) return toast('No se pudo enviar' + (error ? ': ' + errEs(error) : ''), 'bad');
+    Object.assign(a, data[0]); updateAnsRead(a.id);
+    toast(`Enviada. ${teacherName()} recibirá un aviso`, 'ok');
   },
   async 'del-assign'(el) {
     const a = S.assigns.find(x => x.id === el.dataset.id);
@@ -7415,7 +7527,7 @@ const actions = {
     const q = S.modQueue || [], next = q[q.indexOf(a.id) + 1];
     if (next) return ansReviewModal(next);
     const stu = modState().stu; closeModal();
-    toast(modAnswers('unread').length ? 'Marcada como leída' : stu ? `Al día con ${studentName(stu)}` : 'Estás al día: todo leído', 'ok');
+    toast(modAnswers('unread').length ? 'Aprobada' : stu ? `Al día con ${studentName(stu)}` : 'Estás al día: todo revisado', 'ok');
   },
   'mod-open-item'(el) { S.modQueue = null; uiStale = true; itemModal(el.dataset.id); }, // al cerrarla, la Moderación se pone al día
   'home-open-post'(el) { goPost(el.dataset.id); },
@@ -7692,6 +7804,8 @@ document.addEventListener('submit', async e => {
       if (error) viewAuth('register', { type: 'bad', text: await errEsAuth(error) });
       else if (!data.session) viewAuth('login', { type: 'ok', text: 'Cuenta creada. Revisa tu email para confirmarla y después entra.' });
     }
+  } else if (f.id === 'rnForm') {
+    await rnSubmit(f);
   } else if (f.id === 'recForm') {
     e.preventDefault();
     const { error } = await sb.auth.updateUser({ password: f.password.value });
@@ -8185,7 +8299,7 @@ function agendaDues(key) {
   const itemTitle = a => (S.items.find(i => i.id === a.item_id) || {}).title || 'Escucha';
   return {
     hw: S.homework.filter(h => !h.done_at && h.due_date === key && ok.has(h.student_id)).map(h => ({ sid: h.student_id, title: h.title })),
-    ls: S.assigns.filter(a => !a.listened && a.due_date === key && ok.has(a.student_id)).map(a => ({ sid: a.student_id, title: itemTitle(a) }))
+    ls: S.assigns.filter(a => !lDone(a) && a.due_date === key && ok.has(a.student_id)).map(a => ({ sid: a.student_id, title: itemTitle(a) }))
   };
 }
 function agendaDueCell(d) {
@@ -9522,10 +9636,11 @@ async function enterPreview() {
     { listened: true, listened_at: iso(-5 * DAY), answers: fullAns, teacher_read_at: iso(-4 * DAY), completed_at: iso(-DAY), points: 1320 },
     { due_date: date(-3) },
     { listened: true, listened_at: iso(-DAY), answers: { highlights: fullAns.highlights, likes: fullAns.likes } },
-    {},
+    { listened: true, listened_at: iso(-3 * DAY), answers: fullAns, completed_at: iso(-3 * DAY), points: null, redo_at: iso(-DAY), redo_count: 1,
+      review_notes: { _: 'Vas bien, pero quiero respuestas más concretas.', learned: '¿En qué canción lo has oído? Pon un ejemplo.' } },
     { due_date: date(10) }
   ];
-  const assigns = items.map((it, i) => ({ id: fid(), item_id: it.id, student_id: PREVIEW_ID, item: it, note: null, due_date: null, assigned_at: iso(-(i + 2) * DAY), listened: false, listened_at: null, answers: {}, updated_at: iso(-DAY), teacher_read_at: null, ...states[i] }));
+  const assigns = items.map((it, i) => ({ id: fid(), item_id: it.id, student_id: PREVIEW_ID, item: it, note: null, due_date: null, assigned_at: iso(-(i + 2) * DAY), listened: false, listened_at: null, answers: {}, updated_at: iso(-DAY), teacher_read_at: null, redo_at: null, redo_count: 0, review_notes: {}, ...states[i] }));
   const itemIds = new Set(items.map(i => i.id));
   const readA = assigns.find(a => a.teacher_read_at);
   // Avisos: los que son para todos (reales). Todos leídos menos el más reciente.
