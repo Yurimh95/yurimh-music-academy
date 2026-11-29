@@ -54,15 +54,17 @@
 }
 html[data-theme="light"]{
   color-scheme:light;
-  --bg:#f3f6fc; --bg2:#e7eef9;
+  /* 2026-11-29 (Yuri: "cuesta leerlo"): fondo más oscuro para que los paneles blancos se despeguen, textos más
+     oscuros y --faint con contraste ≥4,5:1 (antes 3,2:1, por debajo del mínimo para texto pequeño). */
+  --bg:#e9eef7; --bg2:#dfe6f2;
   --halo:radial-gradient(900px 520px at 12% -12%, rgba(37,99,235,.10), transparent 60%);
-  --panel:#ffffff; --panel2:#f4f7fd; --field:#f7f9fe; --hover:#eef3fd;
-  --line:rgba(30,60,140,.11); --line-strong:rgba(30,60,140,.22);
-  --text:#22304f; --strong:#0f1a33; --muted:#53648a; --faint:#8090ae;
+  --panel:#ffffff; --panel2:#f4f7fd; --field:#f5f7fc; --hover:#eef3fd;
+  --line:rgba(30,60,140,.15); --line-strong:rgba(30,60,140,.28);
+  --text:#18233d; --strong:#0f1a33; --muted:#44526f; --faint:#5c6a86;
   --accent:#2563eb; --accent-rgb:37,99,235; --accent-hi:#1d4ed8; --on-accent:#fff;
   --neon:#0ea5e9; --neon-rgb:14,165,233;
   --violet:#5b54d6; --violet-rgb:91,84,214;
-  --note:#7c3aed; --note-rgb:124,58,237; --muted-rgb:83,100,138; /* en claro, violeta intenso: el cian se lee mal sobre blanco */
+  --note:#7c3aed; --note-rgb:124,58,237; --muted-rgb:68,82,111; /* en claro, violeta intenso: el cian se lee mal sobre blanco */
   --ok:#0b8a52; --ok-rgb:11,138,82;
   --warn:#a86500; --warn-rgb:168,101,0;
   --bad:#c4243f; --bad-rgb:196,36,63;
@@ -1684,7 +1686,7 @@ code{background:var(--panel2);border:1px solid var(--line);border-radius:6px;pad
    Paneles planos: radio 12, sin sombra ni brillo, borde muy suave. Los posts van por zonas, como en Evenant:
    cabecera + contenido + reacciones arriba y, abajo, una franja algo más oscura con los comentarios. */
 :root,html[data-theme="dark"]{--pline:rgba(98,150,255,.10);--pfoot:#08112a;--bubble:#122045}
-html[data-theme="light"]{--pline:rgba(30,60,140,.10);--pfoot:#f6f8fd;--bubble:#eef2fa}
+html[data-theme="light"]{--pline:rgba(30,60,140,.13);--pfoot:#f3f6fb;--bubble:#e8edf6}
 .panel,.card,.dcard,.fpost{border-radius:12px}
 html[data-theme="dark"] :is(.panel,.card,.dcard,.fpost){box-shadow:none;border-color:var(--pline)}
 html[data-theme="light"] :is(.panel,.card,.dcard,.fpost){box-shadow:0 1px 2px rgba(20,33,61,.05);border-color:var(--pline)}
