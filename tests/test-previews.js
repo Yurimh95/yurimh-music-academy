@@ -23,7 +23,7 @@ const navTo = async (p, s) => {
     // Respuestas simuladas: título por oEmbed y duración por la Edge Function
     await page.addInitScript(`window.__ME=${JSON.stringify(me)};
       window.__META_CALLS = 0;
-      window.__META_STUB = async u => { window.__META_CALLS++; await new Promise(r => setTimeout(r, 80)); const m = { title: /spotify/.test(u) ? 'Kind of Blue' : 'Last Train Home', thumb: null }; metaCache[u] = m; return m; };
+      window.__META_STUB = async u => { window.__META_CALLS++; await new Promise(r => setTimeout(r, 80)); const m = { title: /spotify/.test(u) ? 'Kind of Blue' : 'Last Train Home', thumb: /spotify/.test(u) ? 'https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e02387a29c90de3b2398c29c34f' : null }; metaCache[u] = m; return m; };
       window.__DUR_STUB = async u => { const d = /spotify/.test(u) ? { duration_sec: 2756, track_count: 5, partial: false } : { duration_sec: 341, track_count: null, partial: false }; durCache[u] = d; return d; };`);
     await page.goto(require('url').pathToFileURL(require('path').join(__dirname, 'test.html')).href);
     await page.waitForTimeout(400);
@@ -42,9 +42,14 @@ const navTo = async (p, s) => {
   ok(await card.count() === 1, 'Inicio: el enlace de Spotify sale como preview');
   ok((await card.locator('.lk').textContent()) === 'Kind of Blue', 'Inicio: la preview lleva el título');
   ok((await card.locator('.tdur').textContent()) === '5 temas · 46 min', 'Inicio: y los temas y la duración');
-  ok(await card.locator('.cover.k-album').count() === 1, 'Inicio: portada con el tipo (álbum)');
+  ok(await card.locator('.lbig.sp.k-album .lsq img').count() === 1, 'Inicio: portada grande con el tipo (álbum)');
+  await card.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await card.screenshot({ path: require('path').join(__dirname, 'shots', 'pv0-spotify-grande.png') });
+  ok(/ab67616d0000b273/.test(await card.locator('.lsq img').getAttribute('src')), 'Inicio: portada de 640 px');
+  ok((await p.locator('.fpost').first().locator('.fbody').textContent()).trim() === 'Mirad este disco', 'Inicio: el enlace de Spotify no se repite en el texto');
   ok(await card.getAttribute('data-lp') === null, 'Una vez cargada no se vuelve a pedir');
-  ok(await card.evaluate(n => !n.classList.contains('big')), 'Inicio: Spotify sigue en tarjeta pequeña');
+  ok(await card.evaluate(n => n.classList.contains('big')), 'Inicio: Spotify también sale en grande');
+  const sb0 = await card.locator('.lbig').boundingBox();
+  ok(sb0 && sb0.width > 400 && Math.abs(sb0.width / sb0.height - 16 / 9) < 0.05, 'Inicio: Spotify en el mismo marco 16:9');
 
   // YouTube en el Inicio: miniatura grande 16:9
   await p.fill('#feedForm [name=body]', 'Mirad este vídeo ' + YT);
@@ -60,8 +65,9 @@ const navTo = async (p, s) => {
   ok((await fb.textContent()).trim() === 'Mirad este vídeo', 'Inicio grande: el enlace no se repite en el texto');
   ok(await p.evaluate(() => S.fposts[0].body.includes('youtube.com')), 'Inicio grande: el enlace sigue guardado en el post');
   ok(await p.evaluate(() => feedBody({ body: 'Mira youtu.be/YCNUd1yRo2E, qué bueno', link_url: 'https://youtu.be/YCNUd1yRo2E' })) === 'Mira , qué bueno'
-    && await p.evaluate(() => feedBody({ body: 'Disco https://open.spotify.com/album/x', link_url: 'https://open.spotify.com/album/x' })) === 'Disco https://open.spotify.com/album/x',
-    'feedBody: quita solo el enlace de YouTube (con su puntuación) y deja Spotify');
+    && await p.evaluate(() => feedBody({ body: 'Disco https://open.spotify.com/album/x', link_url: 'https://open.spotify.com/album/x' })) === 'Disco'
+    && await p.evaluate(() => feedBody({ body: 'Web https://example.com', link_url: 'https://example.com/' })) === 'Web https://example.com',
+    'feedBody: quita el enlace de YouTube o Spotify (con su puntuación) y deja los demás');
   await shot(p, 'pv0-youtube-grande.png');
 
   // Comentario con YouTube
@@ -114,6 +120,7 @@ const navTo = async (p, s) => {
   const mb = await m.locator('.fpost').first().locator('.linkcard.big').boundingBox();
   ok(mb && mb.x >= 0 && mb.x + mb.width <= 375 && mb.width > 300, 'Móvil: la miniatura grande de YouTube ocupa el ancho y cabe');
   await shot(m, 'pv4-movil-youtube.png');
+  ok(await m.locator('.fpost').first().locator('.fbody').count() === 0, 'Móvil: post solo con el enlace = solo la tarjeta');
   await shot(m, 'pv3-movil.png');
 
   ok(errors.length === 0, 'Sin errores en consola' + (errors.length ? ': ' + errors.join(' | ') : ''));

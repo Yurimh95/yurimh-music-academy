@@ -997,6 +997,15 @@ ol.rt-list li::marker{font-weight:600}
 .linkcard.big .lplay svg{width:26px;height:26px}
 .linkcard.big:hover .lplay{transform:translate(-50%,-50%) scale(1.08);background:#ff0000}
 .linkcard.big .ldur{position:absolute;right:8px;bottom:8px;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;font-weight:700}
+.linkcard.big .lbig.sp{overflow:hidden;background:linear-gradient(135deg,#0b3d22,#121212)}
+.linkcard.big .lbig.sp.k-album{background:linear-gradient(135deg,#3b1d73,#10224a)}
+.linkcard.big .lbig.sp.k-playlist{background:linear-gradient(135deg,#123a7a,#0b4a44)}
+.linkcard.big .lblur{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(28px) brightness(.55) saturate(1.3)}
+.linkcard.big .lsq{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:78%;aspect-ratio:1;border-radius:8px;overflow:hidden;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#1ed760,#0b7a35);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.linkcard.big .lsq svg{width:34%;height:34%;opacity:.9}
+.linkcard.big .lsq img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.linkcard.big .lbig.sp .lplay{left:auto;top:auto;right:12px;bottom:12px;transform:none;width:52px;height:52px;border-radius:50%;background:#1ed760;color:#000}
+.linkcard.big.sp:hover .lplay{transform:scale(1.08);background:#3be477}
 .linkcard.big .lbar{display:flex;align-items:center;gap:12px;padding:10px 12px}
 .linkcard.big .lk{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .factions{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
@@ -2959,6 +2968,19 @@ function mediaCard(url, sv, big) {
       <span class="lplay">${ic('play')}</span>${d ? `<span class="ldur">${esc(d)}</span>` : ''}</span>
     <span class="lbar"><span class="lt"><span class="lk">${esc(meta.title || 'Ver en YouTube')}</span>
       <span class="tsub">${kindIcon(kind)}<span class="lsvc yt">YouTube</span></span></span>${ic('ext', 'i go')}</span></a>`;
+  }
+  // Spotify en grande: la portada es cuadrada, así que va centrada sobre ella misma desenfocada (mismo marco 16:9).
+  // La duración va en la franja de abajo ("5 temas · 46 min" no cabe junto a la portada en el móvil).
+  // La de 300 px del oEmbed se cambia por la de 640 px cuando es una portada de álbum (ab67616d00001e02 → ab67616d0000b273).
+  if (big && sv === 'sp') {
+    const th = safeThumb(meta.thumb), lg = th && th.replace('ab67616d00001e02', 'ab67616d0000b273');
+    const img = th ? `<img src="${esc(lg)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${esc(th)}'">` : '';
+    return `<a class="linkcard media sp big" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer"${lp}>
+    <span class="lbig sp k-${esc(kind)}">${th ? `<span class="lblur" style="background-image:url('${esc(th)}')"></span>` : ''}
+      <span class="lsq">${ic(kind in KIND ? kind : 'song')}${img}</span>
+      <span class="lplay">${ic('play')}</span></span>
+    <span class="lbar"><span class="lt"><span class="lk">${esc(meta.title || 'Escuchar en Spotify')}</span>
+      <span class="tsub">${kindIcon(kind)}${durHtml(it)}<span class="lsvc sp">Spotify</span></span></span>${ic('ext', 'i go')}</span></a>`;
   }
   return `<a class="linkcard media ${sv}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer"${lp}>
     ${coverHtml(it, 64)}
@@ -5122,11 +5144,11 @@ function firstLink(text) {
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
   try { return u.length <= 500 ? new URL(u).href : null; } catch { return null; }
 }
-// Posts del Inicio con YouTube: la miniatura grande ya enseña el vídeo, así que el enlace no se repite en el texto.
+// Posts del Inicio con YouTube o Spotify: la tarjeta grande ya enseña el enlace, así que no se repite en el texto.
 // Solo se quita al pintar (en la base de datos y al editar sigue estando).
 function feedBody(p) {
-  const body = String(p.body || ''), u = p.link_url;
-  if (!u || linkService(u) !== 'yt' || !ytId(u)) return body;
+  const body = String(p.body || ''), u = p.link_url, sv = u && linkService(u);
+  if (!u || !(sv === 'sp' || (sv === 'yt' && ytId(u)))) return body;
   const re = /https?:\/\/[^\s<]+|\b(?:www\.|open\.spotify\.com\/|spotify\.link\/|youtu\.be\/|(?:m\.|music\.)?youtube\.com\/)[^\s<]*/gi;
   let done = false;
   const out = body.replace(re, m => {
