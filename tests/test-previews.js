@@ -56,6 +56,12 @@ const navTo = async (p, s) => {
   const yb = await yc.locator('.lbig').boundingBox();
   ok(yb && yb.width > 400 && Math.abs(yb.width / yb.height - 16 / 9) < 0.05, 'Inicio grande: miniatura ancha en 16:9');
   ok(/youtube\.com/.test(await yc.getAttribute('href')), 'Inicio grande: abre YouTube');
+  const fb = p.locator('.fpost').first().locator('.fbody');
+  ok((await fb.textContent()).trim() === 'Mirad este vídeo', 'Inicio grande: el enlace no se repite en el texto');
+  ok(await p.evaluate(() => S.fposts[0].body.includes('youtube.com')), 'Inicio grande: el enlace sigue guardado en el post');
+  ok(await p.evaluate(() => feedBody({ body: 'Mira youtu.be/YCNUd1yRo2E, qué bueno', link_url: 'https://youtu.be/YCNUd1yRo2E' })) === 'Mira , qué bueno'
+    && await p.evaluate(() => feedBody({ body: 'Disco https://open.spotify.com/album/x', link_url: 'https://open.spotify.com/album/x' })) === 'Disco https://open.spotify.com/album/x',
+    'feedBody: quita solo el enlace de YouTube (con su puntuación) y deja Spotify');
   await shot(p, 'pv0-youtube-grande.png');
 
   // Comentario con YouTube

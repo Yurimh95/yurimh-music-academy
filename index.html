@@ -5122,6 +5122,19 @@ function firstLink(text) {
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
   try { return u.length <= 500 ? new URL(u).href : null; } catch { return null; }
 }
+// Posts del Inicio con YouTube: la miniatura grande ya enseña el vídeo, así que el enlace no se repite en el texto.
+// Solo se quita al pintar (en la base de datos y al editar sigue estando).
+function feedBody(p) {
+  const body = String(p.body || ''), u = p.link_url;
+  if (!u || linkService(u) !== 'yt' || !ytId(u)) return body;
+  const re = /https?:\/\/[^\s<]+|\b(?:www\.|open\.spotify\.com\/|spotify\.link\/|youtu\.be\/|(?:m\.|music\.)?youtube\.com\/)[^\s<]*/gi;
+  let done = false;
+  const out = body.replace(re, m => {
+    if (done || firstLink(m) !== u) return m;
+    done = true; return m.match(/[.,;:!?)\]]+$/)?.[0] || '';
+  });
+  return done ? out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : body;
+}
 
 // Botón "↑ N publicaciones nuevas" (no mete los posts de golpe para que la página no salte mientras lees)
 function newPill() {
@@ -5136,7 +5149,7 @@ function feedCard(p) {
   return `<article class="fpost ${isTeacherId(p.author_id) ? 'by-teacher' : ''}" data-fpost="${p.id}">
     <div class="fhead">${whoLink(p.author_id, avatarHtml(p.author_id, 42))}<div>${whoLink(p.author_id, `<b>${esc(whoName(p.author_id))}</b>`)}${teacherTag(p.author_id)}<div class="sub">${timeAgo(p.created_at)}${editedTag(p)}</div></div>
       <div class="ftools">${mine ? `<button class="ftool" data-action="feed-edit" data-id="${p.id}" title="Editar" aria-label="Editar">${ic('edit')}</button>` : ''}${(!mine && !t) ? (reported ? `<span class="ftool done" title="Ya lo has denunciado">${ic('flag')}</span>` : `<button class="ftool" data-action="report" data-type="feed_post" data-id="${p.id}" title="Denunciar" aria-label="Denunciar">${ic('flag')}</button>`) : ''}${(mine || t) ? `<button class="ftool del" data-action="feed-delete" data-id="${p.id}" title="Eliminar" aria-label="Eliminar">${ic('x')}</button>` : ''}</div></div>
-    ${p.body ? `<div class="fbody">${richText(p.body)}</div>` : ''}
+    ${(b => b ? `<div class="fbody">${richText(b)}</div>` : '')(feedBody(p))}
     ${phOf('feed_post', p)}${feedVideo(p)}
     ${p.link_url ? linkCard(p.link_url, true) : ''}
     <div class="fbar">${rxBar('feed_post', p.id)}<button class="fbar-cm" data-action="open-fpost" data-id="${p.id}" data-focus="1" title="Comentar" aria-label="Comentar">${ic('comment')}</button></div>
@@ -5149,7 +5162,7 @@ function feedPostModal(id) {
   openModal(`
     <div class="modal-head"><div class="fhead">${avatarHtml(p.author_id, 42)}<div><b>${esc(whoName(p.author_id))}</b>${teacherTag(p.author_id)}<div class="sub">${timeAgo(p.created_at)}${editedTag(p)}</div></div></div>
       <button class="x" data-action="close" aria-label="Cerrar">×</button></div>
-    ${p.body ? `<div class="fbody">${richText(p.body)}</div>` : ''}
+    ${(b => b ? `<div class="fbody">${richText(b)}</div>` : '')(feedBody(p))}
     ${phOf('feed_post', p)}${feedVideo(p)}
     ${p.link_url ? linkCard(p.link_url, true) : ''}
     <div style="margin:12px 0">${rxBar('feed_post', p.id)}</div>
