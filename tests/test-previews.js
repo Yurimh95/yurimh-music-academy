@@ -44,6 +44,19 @@ const navTo = async (p, s) => {
   ok((await card.locator('.tdur').textContent()) === '5 temas · 46 min', 'Inicio: y los temas y la duración');
   ok(await card.locator('.cover.k-album').count() === 1, 'Inicio: portada con el tipo (álbum)');
   ok(await card.getAttribute('data-lp') === null, 'Una vez cargada no se vuelve a pedir');
+  ok(await card.evaluate(n => !n.classList.contains('big')), 'Inicio: Spotify sigue en tarjeta pequeña');
+
+  // YouTube en el Inicio: miniatura grande 16:9
+  await p.fill('#feedForm [name=body]', 'Mirad este vídeo ' + YT);
+  await p.click('#feedForm button[type=submit]'); await p.waitForTimeout(400);
+  const yc = p.locator('.fpost').first().locator('.linkcard.media.big');
+  ok(await yc.count() === 1, 'Inicio: YouTube sale con la miniatura grande');
+  ok((await yc.locator('.lk').textContent()) === 'Last Train Home', 'Inicio grande: con su título');
+  ok((await yc.locator('.ldur').textContent()) === '5:41', 'Inicio grande: duración sobre la miniatura');
+  const yb = await yc.locator('.lbig').boundingBox();
+  ok(yb && yb.width > 400 && Math.abs(yb.width / yb.height - 16 / 9) < 0.05, 'Inicio grande: miniatura ancha en 16:9');
+  ok(/youtube\.com/.test(await yc.getAttribute('href')), 'Inicio grande: abre YouTube');
+  await shot(p, 'pv0-youtube-grande.png');
 
   // Comentario con YouTube
   await p.locator('.fpost').first().locator('[data-action=open-fpost]').click(); await p.waitForTimeout(200);
@@ -90,6 +103,11 @@ const navTo = async (p, s) => {
   await m.click('#feedForm button[type=submit]'); await m.waitForTimeout(400);
   const box = await m.locator('.fpost').first().locator('.linkcard.media').boundingBox();
   ok(box && box.x >= 0 && box.x + box.width <= 375, 'Móvil: la preview cabe en la pantalla');
+  await m.fill('#feedForm [name=body]', YT);
+  await m.click('#feedForm button[type=submit]'); await m.waitForTimeout(400);
+  const mb = await m.locator('.fpost').first().locator('.linkcard.big').boundingBox();
+  ok(mb && mb.x >= 0 && mb.x + mb.width <= 375 && mb.width > 300, 'Móvil: la miniatura grande de YouTube ocupa el ancho y cabe');
+  await shot(m, 'pv4-movil-youtube.png');
   await shot(m, 'pv3-movil.png');
 
   ok(errors.length === 0, 'Sin errores en consola' + (errors.length ? ': ' + errors.join(' | ') : ''));

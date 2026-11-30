@@ -989,6 +989,16 @@ ol.rt-list li::marker{font-weight:600}
 .linkcard .lsvc{font-weight:700;font-size:12px}
 .linkcard .lsvc.sp{color:#1db954}.linkcard .lsvc.yt{color:#ff4e45}
 .cmt-main .linkcard.media{margin:6px 0 2px}
+/* YouTube grande en los posts del Inicio */
+.linkcard.media.big{display:block;padding:0;overflow:hidden;max-width:640px;margin:10px 0}
+.linkcard.big .lbig{position:relative;display:block;aspect-ratio:16/9;background:#000}
+.linkcard.big .lbig img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.linkcard.big .lplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:68px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(255,0,0,.88);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.45);transition:transform .15s,background .15s}
+.linkcard.big .lplay svg{width:26px;height:26px}
+.linkcard.big:hover .lplay{transform:translate(-50%,-50%) scale(1.08);background:#ff0000}
+.linkcard.big .ldur{position:absolute;right:8px;bottom:8px;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;font-weight:700}
+.linkcard.big .lbar{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.linkcard.big .lk{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .factions{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
 .linkbtn.mute{color:var(--faint);font-size:13px}
 .rx{display:flex;flex-direction:column;gap:6px}
@@ -2932,13 +2942,25 @@ const updateCmPeek = pid => $$(`[data-cmpeek="${pid}"]`).forEach(n => { n.innerH
 // Spotify y YouTube salen como en Escucha analítica: portada, título, tipo y duración.
 // La tarjeta se pinta al momento con lo que haya en caché y linkPreviewFill() la completa en segundo plano.
 const linkPreviewDone = new Set(), linkPreviewBusy = new Set();
-function mediaCard(url, sv) {
+function mediaCard(url, sv, big) {
   const meta = metaCache[url] || {}, dur = durCache[url] || {};
   const kind = guessKind(url) || 'song';
   const it = { kind, thumb_url: meta.thumb || (ytId(url) ? `https://i.ytimg.com/vi/${ytId(url)}/mqdefault.jpg` : null),
     duration_sec: dur.duration_sec, track_count: dur.track_count, duration_partial: dur.partial };
   const svc = sv === 'sp' ? 'Spotify' : 'YouTube';
-  return `<a class="linkcard media ${sv}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer"${linkPreviewDone.has(url) ? '' : ` data-lp="${esc(url)}"`}>
+  const lp = linkPreviewDone.has(url) ? '' : ` data-lp="${esc(url)}"`;
+  // Posts del Inicio: los vídeos de YouTube salen con la miniatura a lo ancho (16:9) para que llamen la atención.
+  // maxresdefault no existe en todos los vídeos: si falla, se cae a hqdefault.
+  const yid = big && sv === 'yt' && ytId(url);
+  if (yid) {
+    const d = durText(it), hq = `https://i.ytimg.com/vi/${yid}/hqdefault.jpg`;
+    return `<a class="linkcard media yt big" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer"${lp}>
+    <span class="lbig"><img src="https://i.ytimg.com/vi/${esc(yid)}/maxresdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<200)this.src='${esc(hq)}'" onerror="this.onerror=null;this.src='${esc(hq)}'">
+      <span class="lplay">${ic('play')}</span>${d ? `<span class="ldur">${esc(d)}</span>` : ''}</span>
+    <span class="lbar"><span class="lt"><span class="lk">${esc(meta.title || 'Ver en YouTube')}</span>
+      <span class="tsub">${kindIcon(kind)}<span class="lsvc yt">YouTube</span></span></span>${ic('ext', 'i go')}</span></a>`;
+  }
+  return `<a class="linkcard media ${sv}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer"${lp}>
     ${coverHtml(it, 64)}
     <span class="lt"><span class="lk">${esc(meta.title || (sv === 'sp' ? 'Escuchar en Spotify' : 'Ver en YouTube'))}</span>
       <span class="tsub">${kindIcon(kind)}${durHtml(it)}<span class="lsvc ${sv}">${svc}</span></span></span>${ic('ext', 'i go')}</a>`;
@@ -2951,7 +2973,7 @@ async function linkPreviewFill() {
     (async () => {
       await Promise.all([fetchMeta(url), fetchDuration(url)]); // las dos se guardan en caché por enlace
       linkPreviewBusy.delete(url); linkPreviewDone.add(url);
-      $$('.linkcard[data-lp]').filter(n => n.getAttribute('data-lp') === url).forEach(n => { n.outerHTML = linkCard(url); });
+      $$('.linkcard[data-lp]').filter(n => n.getAttribute('data-lp') === url).forEach(n => { n.outerHTML = linkCard(url, n.classList.contains('big')); });
     })();
   }
 }
@@ -2960,10 +2982,10 @@ new MutationObserver(() => { if (!linkPreviewQueued) { linkPreviewQueued = true;
   .observe(document.body, { childList: true, subtree: true });
 // Tarjeta solo para enlaces de Spotify/YouTube (avisos y comentarios: otros enlaces se quedan en el texto)
 const mediaLinkCard = text => { const u = firstLink(text); return u && linkService(u) ? linkCard(u) : ''; };
-function linkCard(url) {
+function linkCard(url, big = false) {
   let host = url; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { }
   const sp = /spotify\.com$/.test(host), yt = /(^|\.)youtu(\.be|be\.com)$/.test(host);
-  if (sp || yt) return mediaCard(url, sp ? 'sp' : 'yt');
+  if (sp || yt) return mediaCard(url, sp ? 'sp' : 'yt', big);
   const label = sp ? 'Escuchar en Spotify' : yt ? 'Ver en YouTube' : host;
   return `<a class="linkcard" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">
     <span class="lart ${sp ? 'sp' : yt ? 'yt' : ''}">${ic(sp ? 'note' : yt ? 'play' : 'link')}</span>
@@ -5116,7 +5138,7 @@ function feedCard(p) {
       <div class="ftools">${mine ? `<button class="ftool" data-action="feed-edit" data-id="${p.id}" title="Editar" aria-label="Editar">${ic('edit')}</button>` : ''}${(!mine && !t) ? (reported ? `<span class="ftool done" title="Ya lo has denunciado">${ic('flag')}</span>` : `<button class="ftool" data-action="report" data-type="feed_post" data-id="${p.id}" title="Denunciar" aria-label="Denunciar">${ic('flag')}</button>`) : ''}${(mine || t) ? `<button class="ftool del" data-action="feed-delete" data-id="${p.id}" title="Eliminar" aria-label="Eliminar">${ic('x')}</button>` : ''}</div></div>
     ${p.body ? `<div class="fbody">${richText(p.body)}</div>` : ''}
     ${phOf('feed_post', p)}${feedVideo(p)}
-    ${p.link_url ? linkCard(p.link_url) : ''}
+    ${p.link_url ? linkCard(p.link_url, true) : ''}
     <div class="fbar">${rxBar('feed_post', p.id)}<button class="fbar-cm" data-action="open-fpost" data-id="${p.id}" data-focus="1" title="Comentar" aria-label="Comentar">${ic('comment')}</button></div>
     <div class="cm-peek" data-cmpeek="${p.id}">${cmPeekInner(p.id)}</div></article>`;
 }
@@ -5129,7 +5151,7 @@ function feedPostModal(id) {
       <button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     ${p.body ? `<div class="fbody">${richText(p.body)}</div>` : ''}
     ${phOf('feed_post', p)}${feedVideo(p)}
-    ${p.link_url ? linkCard(p.link_url) : ''}
+    ${p.link_url ? linkCard(p.link_url, true) : ''}
     <div style="margin:12px 0">${rxBar('feed_post', p.id)}</div>
     <h2 class="h2">Comentarios</h2>
     ${commentsBlock('feed', p.id)}`);
