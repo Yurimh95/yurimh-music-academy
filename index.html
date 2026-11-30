@@ -6566,9 +6566,11 @@ async function rnSubmit(f) {
   const notes = {};
   $$('[data-rn]', f).forEach(t => { const v = t.value.trim(); if (v) notes[t.dataset.rn] = v.slice(0, 2000); });
   const redo = f.dataset.mode === 'redo', btn = $('[type=submit]', f);
-  // Tipo: el comentario que no cambia conserva el suyo; el nuevo o cambiado toma el del botón pulsado
+  // Tipo: el comentario que no cambia conserva el suyo. "Para revisar" marca en rojo lo nuevo o cambiado;
+  // "Guardar comentarios" solo da tipo 'note' a lo nuevo: corregir una errata no le quita el rojo (Yuri, 2026-11-30)
   const old = a.review_notes || {}, kinds = {};
-  Object.keys(notes).forEach(k => { kinds[k] = notes[k] === (old[k] || '').trim() && (a.review_kinds || {})[k] ? a.review_kinds[k] : redo ? 'redo' : 'note'; });
+  Object.keys(notes).forEach(k => { const had = (old[k] || '').trim();
+    kinds[k] = had && (notes[k] === had || !redo) ? noteKind(a, k) : redo ? 'redo' : 'note'; });
   const payload = { review_notes: notes, review_kinds: kinds };
   if (redo) payload.redo_at = new Date().toISOString();
   if (btn) btn.disabled = true;

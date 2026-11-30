@@ -143,6 +143,11 @@ const path = require('path');
   await shot(t2, 'corregir-5-tipos');
   const nk = await t2.evaluate(() => __DB.notifications.filter(n => n.user_id === 's2' && n.target_id === 'i1' && !n.read_at).map(n => n.kind).sort().join(','));
   ok(nk.includes('listening_note') && nk.includes('listening_approved') && !nk.includes('listening_redo'), 'Avisos de Luis: "aprobado" y "comentado"; el de revisar sin leer se quitó al aprobar (' + nk + ')');
+  // Corregir una errata con "Guardar comentarios" no cambia el tipo (Yuri, 2026-11-30)
+  const kTypo = await t2.evaluate(async () => { const a = S.assigns.find(x => x.id === 'a2');
+    reviewNotesModal('a2', 'notes'); const ta = document.querySelector('#rnForm textarea[data-rn=learned]'); ta.value = ta.value + ' (errata)';
+    await rnSubmit(document.querySelector('#rnForm')); return a.review_kinds; });
+  ok(kTypo.learned === 'fixed' && kTypo.likes === 'note', 'Editar un comentario con "Guardar comentarios" conserva su tipo (' + JSON.stringify(kTypo) + ')');
   // Editar sin cambiar el texto no cambia el tipo; cambiarlo con "Para revisar" lo vuelve rojo
   const kinds2 = await t2.evaluate(async () => { const a = S.assigns.find(x => x.id === 'a2');
     reviewNotesModal('a2', 'redo'); document.querySelector('#rnForm textarea[data-rn=likes]').value = 'Esto también tienes que mirarlo';
