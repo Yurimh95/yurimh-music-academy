@@ -20,7 +20,10 @@ webpush.setVapidDetails(APP_URL, VAPID_PUBLIC_KEY, Deno.env.get("VAPID_PRIVATE_K
 
 const EMOJI: Record<string, string> = { like: "👍🏼", love: "❤️", laugh: "😂", wow: "😮", sad: "😢", angry: "😡" };
 
-function texts(kind: string, actor: string, extra: string | null, target: string | null): { title: string; body: string } {
+const fmtDay = (iso: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso ?? ""); };
+
+// mine = el aviso no tiene a otra persona detrás (p. ej., el fin de acceso que le llega al propio miembro)
+function texts(kind: string, actor: string, extra: string | null, target: string | null, mine = false): { title: string; body: string } {
   switch (kind) {
     case "board_post": return { title: "📣 Nuevo aviso", body: extra ?? "Tienes un aviso nuevo" };
     case "assignment": return target // sin target = varias escuchas asignadas de golpe (extra = sus títulos)
@@ -39,6 +42,13 @@ function texts(kind: string, actor: string, extra: string | null, target: string
     case "listening_feedback": return { title: `🎧 ${actor} ha reaccionado a tus respuestas`, body: extra ?? "Mira sus reacciones en Escucha analítica" }; // extra = título de la escucha
     case "listening_approved": return { title: `✅ ${actor} ha aprobado tus respuestas`, body: extra ?? "En Escucha analítica" }; // varias sin leer: se juntan abajo
     case "listening_note": return { title: `💬 ${actor} ha comentado tus respuestas`, body: extra ?? "Mira sus comentarios en Escucha analítica" };
+    case "member_expiring": return mine // extra = último día con acceso (AAAA-MM-DD)
+      ? { title: "⭐ Tu acceso de miembro acaba pronto", body: `Acaba el ${fmtDay(extra)}. Para seguir, habla con tu profesor` }
+      : { title: `⭐ A ${actor} se le acaba el acceso`, body: `Su último día es el ${fmtDay(extra)}` };
+    case "member_last_day": return mine
+      ? { title: "⭐ Hoy es tu último día", body: "Tu acceso de miembro acaba hoy. Para seguir, habla con tu profesor" }
+      : { title: `⭐ Último día de ${actor}`, body: "Hoy se le acaba el acceso de miembro" };
+    case "member_archived": return { title: `${actor} se ha quedado sin acceso`, body: "Su cuenta de miembro se ha archivado sola. Si te paga, apúntalo en Pagos y vuelve" };
     case "account_deleted":return { title: "Cuenta borrada", body: `${extra ?? "Un alumno"} ha borrado su cuenta` };
     case "report": return { title: "Denuncia nueva", body: "Hay contenido denunciado para revisar" };
     case "mention_feed": return { title: `${actor} te ha mencionado`, body: extra ?? "" };
@@ -112,7 +122,7 @@ Deno.serve(async (req) => {
     const { data: p } = await supa.from("profiles").select("display_name, nickname").eq("id", n.actor_id).maybeSingle();
     if (p) actor = (p.nickname && p.nickname.trim()) || p.display_name;
   }
-  let { title, body } = texts(n.kind, actor, n.extra, n.target_id);
+  let { title, body } = texts(n.kind, actor, n.extra, n.target_id, !n.actor_id);
   let tag = `${n.kind}-${n.target_id ?? n.id}`;
   const by = MERGE[n.kind];
   if (by) { // avisos parecidos sin leer: uno solo que sustituye al anterior, igual que en la campanita (Yuri, 2026-11-29)

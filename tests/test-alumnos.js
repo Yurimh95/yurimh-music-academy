@@ -24,7 +24,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ✓ ' + m); } else { fail
   await p.click('.nav [data-s=students]'); await w(p);
   ok(await p.locator('.stu-md .stl').count() === 2 && await p.locator('.stu-sum .sts-head').count() === 1, 'PC: lista de alumnos a la izquierda y resumen a la derecha');
   ok((await p.locator('.stl').first().textContent()).includes('Marta') && await p.locator('.stl').first().locator('.stu-dot.bad').count() === 1, 'Primero quien tiene algo vencido, con punto rojo');
-  ok(await p.locator('.stu-pend [data-action=approve]').count() === 1, 'Los pendientes de aprobar salen en la franja de arriba con "Aprobar"');
+  ok(await p.locator('.stu-pend .splitbtn').count() === 1 && await p.locator('.stu-pend .sb-main[data-as=class]').count() === 1, 'Los pendientes salen arriba con el botón "Aprobar como alumno" (lo que pidió) y su desplegable');
   await p.click('.stl:has-text("Luis")'); await w(p);
   ok((await p.textContent('.stu-sum h2')).includes('Luis') && await p.locator('.modal').count() === 0, 'Pulsar un alumno de la lista cambia el resumen (sin abrir nada)');
   ok((await p.textContent('.stu-sum')).includes('Gratis'), 'El resumen enseña su trato de pago');

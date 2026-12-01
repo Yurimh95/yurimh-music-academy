@@ -305,6 +305,28 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .gcat-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .gcat-head input{flex:1;font-weight:650}
 .modal.wide{max-width:760px}
+.splitbtn{position:relative;display:inline-flex}
+.splitbtn .sb-main{border-top-right-radius:0;border-bottom-right-radius:0}
+.splitbtn .sb-arrow{border-top-left-radius:0;border-bottom-left-radius:0;padding-left:7px;padding-right:7px;margin-left:1px}
+.splitbtn .sb-arrow svg{width:12px;height:12px;transition:transform .15s}.splitbtn.open .sb-arrow svg{transform:rotate(180deg)}
+.sb-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:250px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.sb-menu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;color:var(--text);cursor:pointer;font:inherit}
+.sb-menu button:hover,.sb-menu button:focus-visible{background:rgba(var(--accent-rgb),.12)}
+.sb-menu b{display:block;font-size:13.5px;color:var(--strong)}.sb-menu small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+/* Miembros (2026-12-01): elegir al registrarse, chip en Alumnos y escaparate de Deberes y Objetivos */
+.join-pick{display:grid;gap:8px;margin-top:6px}
+.join-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field);cursor:pointer;font-weight:400}
+.join-opt:has(input:checked){border-color:var(--accent);background:rgba(var(--accent-rgb),.1)}
+.join-opt input{margin-top:3px;accent-color:var(--accent)}
+.join-opt b{display:block;color:var(--strong)}.join-opt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+.chip.member{border-color:rgba(var(--accent-rgb),.5);color:var(--accent)}
+.stu-pb .chip{align-self:flex-start;width:max-content;margin-top:3px}
+.showcase{position:relative}
+.showcase .sc-lock{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:16px;border:1px solid rgba(var(--accent-rgb),.45);border-radius:12px;background:rgba(var(--accent-rgb),.08);margin:0 0 14px}
+.showcase .sc-lock .sc-t{flex:1;min-width:220px}.showcase .sc-lock b{display:block;color:var(--strong);font-size:16px;margin-bottom:3px}
+.showcase .sc-fade{max-height:560px;overflow:hidden;pointer-events:none;user-select:none;opacity:.55;filter:saturate(.6);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.mem-box{padding:10px 12px;border-radius:10px;background:var(--panel2);margin:0 0 8px}
+.mem-box.warn{background:rgba(var(--warn-rgb),.1)}.mem-box.bad{background:rgba(var(--bad-rgb),.1)}
 /* Alumnos v2 (2026-11-28): lista + resumen o tabla en el PC, filas cortas en el móvil y la ficha como pantalla */
 .stu-pend{background:rgba(var(--warn-rgb),.07);border:1px solid rgba(var(--warn-rgb),.35);border-radius:12px;padding:8px 10px;margin:0 0 14px}
 .stu-pend-h{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--warn);padding:2px 4px 6px}
@@ -4606,10 +4628,14 @@ function viewAuth(mode = 'login', msg = null) {
   $('#app').innerHTML = `
   <div class="auth">${authBrand()}<div class="panel">
     <h1>${reg ? 'Crear cuenta' : 'Entrar'}</h1>
-    <p class="lead">${reg ? 'Crea tu cuenta de alumno. Tu profesor tendrá que aprobarla antes de que veas nada.' : 'Entra con tu cuenta.'}</p>
+    <p class="lead">${reg ? 'Crea tu cuenta. Tu profesor tendrá que aprobarla antes de que veas nada.' : 'Entra con tu cuenta.'}</p>
     ${msg ? `<div class="msg ${msg.type}">${esc(msg.text)}</div>` : ''}
     <form id="authForm" data-mode="${mode}" class="stack" autocomplete="on">
-      ${reg ? `<label class="f">Nombre<input type="text" name="name" required maxlength="60" autocomplete="name" placeholder="Cómo quieres que te vea tu profesor"></label>
+      ${reg ? `<div class="f">Qué buscas<div class="join-pick" role="radiogroup">
+        <label class="join-opt"><input type="radio" name="join" value="class" checked><span><b>🎸 Clases particulares</b><small>Clases conmigo y la app completa: escuchas, deberes, objetivos y comunidad.</small></span></label>
+        <label class="join-opt"><input type="radio" name="join" value="member"><span><b>⭐ Ser miembro de la comunidad</b><small>Sin clases: escuchas analíticas con mi feedback y la comunidad. Primer mes gratis. Solo mayores de 18.</small></span></label>
+      </div></div>
+      <label class="f">Nombre<input type="text" name="name" required maxlength="60" autocomplete="name" placeholder="Cómo quieres que te vea tu profesor"></label>
       <label class="f">Fecha de nacimiento<input type="date" name="birth" required min="1920-01-02" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday">
         <span class="sub" style="display:block;margin-top:5px">Solo la veis tú y tu profesor. Si tienes menos de 14 años, necesitas el permiso de tu madre, padre o tutor para registrarte.</span></label>` : ''}
       <label class="f">Email<input type="email" name="email" required autocomplete="email"></label>
@@ -4642,7 +4668,9 @@ function viewArchived() {
   $('#app').innerHTML = `
   <div class="auth">${authBrand()}<div class="panel center">
     <h1>Cuenta archivada</h1>
-    <p class="lead" style="margin-top:8px">Hola, ${esc(S.profile.display_name)}. Tu profesor ha archivado tu cuenta, normalmente porque has dejado las clases. Tus datos siguen guardados, pero ocultos. Si vuelves, pídele que la reactive.</p>
+    <p class="lead" style="margin-top:8px">${isMember(S.profile)
+      ? `Hola, ${esc(S.profile.display_name)}. Tu acceso de miembro ${S.profile.member_until ? `acabó el ${fmtDate(S.profile.member_until)}` : 'ha terminado'}. Tus datos siguen guardados, pero ocultos. Para volver, habla con tu profesor: en cuanto apunte tu pago, entrarás tal cual lo dejaste.`
+      : `Hola, ${esc(S.profile.display_name)}. Tu profesor ha archivado tu cuenta, normalmente porque has dejado las clases. Tus datos siguen guardados, pero ocultos. Si vuelves, pídele que la reactive.`}</p>
     <div class="actions" style="justify-content:center">
       <button class="btn" data-action="recheck">Comprobar de nuevo</button>
       <button class="btn ghost" data-action="logout">Salir</button>
@@ -4758,7 +4786,7 @@ async function loadData(quiet = false) {
         sb.from('listening_items').select('*').order('created_at', { ascending: false }),
         sb.from('listening_assignments').select('*'),
         // sin avatar_src (la copia grande de la foto): no hace falta y pesa. Al añadir campos al perfil, añádelos aquí.
-        sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at').eq('role', 'student').order('display_name'),
+        sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at, membership, member_since, member_until').eq('role', 'student').order('display_name'),
         sb.from('board_posts').select('*'),
         sb.from('board_recipients').select('*'),
         sb.from('board_reads').select('*'),
@@ -4935,7 +4963,7 @@ function topRight(secs) {
     <button class="iconbtn tb" data-action="theme" data-t="${th === 'light' ? 'dark' : 'light'}" title="${th === 'light' ? 'Modo oscuro' : 'Modo claro'}" aria-label="Cambiar a modo ${th === 'light' ? 'oscuro' : 'claro'}">${ic(th === 'light' ? 'moon' : 'sun')}</button>
     ${bellHtml()}
     <div class="me-wrap">
-      <button class="avbtn${S.meOpen ? ' open' : ''}${on('profile', 'settings')}" data-action="me-menu" title="Tu cuenta" aria-label="Tu cuenta" aria-haspopup="menu" aria-expanded="${!!S.meOpen}">${avatarHtml(S.user.id, 32, false)}<span class="av-meta"><b>${esc(S.profile.display_name)}</b><small>${t ? 'Profesor' : 'Alumno'}</small></span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${prof.n ? '<i class="dotn mini"></i>' : ''}</button>
+      <button class="avbtn${S.meOpen ? ' open' : ''}${on('profile', 'settings')}" data-action="me-menu" title="Tu cuenta" aria-label="Tu cuenta" aria-haspopup="menu" aria-expanded="${!!S.meOpen}">${avatarHtml(S.user.id, 32, false)}<span class="av-meta"><b>${esc(S.profile.display_name)}</b><small>${t ? 'Profesor' : meMember() ? 'Miembro' : 'Alumno'}</small></span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${prof.n ? '<i class="dotn mini"></i>' : ''}</button>
       ${S.meOpen ? meMenu(prof) : ''}
     </div>
   </div>`;
@@ -4944,7 +4972,7 @@ function meMenu(prof) {
   const t = isTeacher();
   const item = (attrs, icon, label, extra = '') => `<button type="button" role="menuitem" ${attrs}>${ic(icon)}<span>${label}</span>${extra}</button>`;
   return `<div class="memenu" role="menu">
-    <div class="mm-head">${avatarHtml(S.user.id, 40, false)}<div class="mm-who"><b>${esc(S.profile.display_name)}</b><small>${t ? 'Profesor' : 'Alumno'}</small></div></div>
+    <div class="mm-head">${avatarHtml(S.user.id, 40, false)}<div class="mm-who"><b>${esc(S.profile.display_name)}</b><small>${t ? 'Profesor' : meMember() ? 'Miembro' : 'Alumno'}</small></div></div>
     ${item('data-action="section" data-s="profile"', 'profile', 'Tu perfil', prof.badge ? `<span class="nbadge">${prof.badge}</span>` : '')}
     ${item('data-action="section" data-s="settings"', 'gear', 'Ajustes')}
     ${t && !S.preview ? item('data-action="preview-on"', 'eye', 'Ver como alumno', '<small class="mm-note">Solo para mirar</small>') : ''}
@@ -5468,6 +5496,8 @@ function settingsView() {
       <div class="panel">
         <h2 class="h2" style="margin-top:0">${ic('profile')} Cuenta</h2>
         <p class="sub" style="margin:0 0 12px">Conectado como ${esc(p.email || '')}</p>
+        ${!t && isMember(p) ? (m => `<div class="mem-box ${m ? m.cls : ''}"><b>⭐ Miembro de la comunidad</b><div class="sub">${m ? esc(m.txt) : ''}${p.member_since ? ` · desde el ${fmtDate(p.member_since)}` : ''}</div>
+          <div class="sub" style="margin-top:4px">Para renovar, habla con tu profesor. ¿Te apetece dar el salto? <button class="linkbtn" data-action="want-classes">Quiero clases</button></div></div>`)(memberState(p)) : ''}
         <button class="btn ghost" data-action="logout">${ic('logout')} Cerrar sesión</button>
         ${t ? '' : `<h3 class="h3" style="margin-top:18px">Borrar mi cuenta</h3>
         <p class="sub" style="margin:0 0 10px">Borra para siempre tu cuenta y todo lo tuyo: perfil, publicaciones, comentarios, mensajes, respuestas y deberes. No se puede deshacer.</p>
@@ -6368,11 +6398,13 @@ function stuInfo(id) {
   const as = S.assigns.filter(a => a.student_id === id), hw = S.homework.filter(h => h.student_id === id && !h.done_at);
   const pl = planOf(id), pack = !!(pl && pl.mode === 'monthly' && calSynced()), ps = pack ? packState(id) : null;
   const lOver = as.filter(isOverdue).length, hOver = hw.filter(hwOverdue).length;
-  return { as, lPend: as.filter(a => !lDone(a)).length, lOver, hwN: hw.length, hOver, nl: nextLesson(id), pl, pack, ps,
+  const sx = S.students.find(x => x.id === id), member = isMember(sx), mem = member ? memberState(sx) : null;
+  return { as, lPend: as.filter(a => !lDone(a)).length, lOver, hwN: hw.length, hOver, nl: nextLesson(id), pl, pack, ps, member, mem,
     unread: as.filter(ansUnread).length, st: streakOf(id), rk: rankOf(pointsOf(id)),
     alert: lOver || hOver ? 'bad' : pack && ps && ps.dueNow ? 'warn' : '' };
 }
 function stuPay(i) {
+  if (i.member) return i.mem ? { t: i.mem.short, c: i.mem.cls } : { t: 'Miembro', c: 'mut' }; // miembros: su acceso
   const p = i.pl;
   if (!p) return { t: 'Sin trato', c: 'mut' };
   if (p.mode === 'free') return { t: 'Gratis', c: 'mut' };
@@ -6386,7 +6418,7 @@ const stuListen = i => i.lOver ? { t: `${i.lOver} vencida${i.lOver > 1 ? 's' : '
 const stuHw = i => i.hOver ? { t: `${i.hOver} vencido${i.hOver > 1 ? 's' : ''}`, c: 'bad' } : i.hwN ? { t: `${i.hwN} pendiente${i.hwN > 1 ? 's' : ''}`, c: '' } : { t: 'Al día', c: 'ok' };
 const stuTags = s => [s.birth_date ? `${ageOf(s.birth_date)} años${isMinorProfile(s) ? ' · menor' : ''}` : 'Sin fecha de nacimiento',
   s.app_installed_at ? '📲 Tiene la app' : '🌐 Sin la app', S.pushOn ? (S.pushOn[s.id] ? '🔔 Avisos activados' : '🔕 Sin avisos') : '']
-  .filter(Boolean).map(t => `<span class="chip">${t}</span>`).join('');
+  .filter(Boolean).map(t => `<span class="chip">${t}</span>`).join('') + memberChip(s);
 const stuMedal = tier => `<span class="rk-medal stu-med" aria-hidden="true">${emblemSvg(tier)}</span>`;
 // Orden: "att" (lo que pide atención primero: vencido, luego cobrar, luego por próxima clase) o la columna pulsada en la tabla
 function stuSorted(list) {
@@ -6411,19 +6443,19 @@ function teacherStudents() {
   const view = v => `<button class="${S.stuView === v ? 'on' : ''}" data-action="stu-view" data-v="${v}" aria-pressed="${S.stuView === v}">${ic(v === 'list' ? 'rows' : 'table')} ${v === 'list' ? 'Lista' : 'Tabla'}</button>`;
   return `
     ${pending.length ? `<div class="stu-pend"><div class="stu-pend-h">${pending.length === 1 ? 'Una cuenta nueva quiere entrar' : `${pending.length} cuentas nuevas quieren entrar`}</div>
-      ${pending.map(x => `<div class="stu-prow">${avatarHtml(x.id, 34, false)}<div class="stu-pb"><b>${esc(x.display_name)}</b><span class="sub">${esc(x.email || '')}</span></div>
+      ${pending.map(x => `<div class="stu-prow">${avatarHtml(x.id, 34, false)}<div class="stu-pb"><b>${esc(x.display_name)}</b><span class="sub">${esc(x.email || '')}${x.birth_date ? ' · ' + ageOf(x.birth_date) + ' años' : ''}</span>${isMember(x) ? '<span class="chip member">⭐ Quiere ser miembro</span>' : '<span class="chip">🎸 Quiere clases</span>'}</div>
         <div class="chips"><button class="linkbtn stu-blk" data-action="block-pending" data-id="${x.id}">Bloquear</button>
           <button class="btn sm danger" data-action="reject" data-id="${x.id}">Rechazar</button>
-          <button class="btn sm primary" data-action="approve" data-id="${x.id}">Aprobar</button></div></div>`).join('')}</div>` : ''}
-    <div class="dhead stu-bar"><span class="sub">${ok.length} alumno${ok.length === 1 ? '' : 's'}</span>
+          ${approveBtn(x)}</div></div>`).join('')}</div>` : ''}
+    <div class="dhead stu-bar"><span class="sub">${ok.length} alumno${ok.length === 1 ? '' : 's'}${ok.some(isMember) ? ` · ${ok.filter(isMember).length} miembro${ok.filter(isMember).length === 1 ? '' : 's'}` : ''}</span>
       ${!mob && ok.length ? `<div class="stu-seg" role="group" aria-label="Cómo ver la lista">${view('list')}${view('table')}</div>` : ''}
 </div>
     ${!ok.length ? `<div class="empty">Aún no hay alumnos aprobados.</div>` : mob ? stuMobileList(ok, I) : S.stuView === 'table' ? stuTable(ok, I) : stuListView(ok, I)}
     ${arch.length ? `<details class="archived"><summary>Archivados (${arch.length})</summary>
       <p class="sub" style="margin:8px 0 10px">No pueden entrar y lo que publicaron está oculto. Al reactivarlos vuelve todo tal cual estaba.</p>
       <div class="list">${arch.map(x => `
-      <div class="row"><div class="arow-who">${avatarHtml(x.id, 40)}<div><strong>${esc(x.display_name)}</strong><div class="sub">Archivado el ${fmtDate(x.archived_at.slice(0, 10))}</div></div></div>
-        <div class="chips"><button class="btn sm" data-action="unarchive" data-id="${x.id}">Reactivar</button>
+      <div class="row"><div class="arow-who">${avatarHtml(x.id, 40)}<div><strong>${esc(x.display_name)}</strong><div class="sub">Archivado el ${fmtDate(x.archived_at.slice(0, 10))}${isMember(x) ? ` · ⭐ miembro${x.member_until ? `, su acceso acabó el ${fmtDate(x.member_until)}` : ''}` : ''}</div></div></div>
+        <div class="chips">${isMember(x) ? `<button class="btn sm primary" data-action="pay-sub" data-id="${x.id}" title="Si te ha vuelto a pagar: al apuntarlo vuelve a entrar">Apuntar pago</button>` : ''}<button class="btn sm" data-action="unarchive" data-id="${x.id}">Reactivar</button>
         <button class="btn sm danger" data-action="delete-student" data-id="${x.id}">Borrar definitivamente</button></div></div>`).join('')}</div></details>` : ''}`;
 }
 // PC · Lista: alumnos a la izquierda (punto rojo = algo vencido, amarillo = toca cobrar) y el resumen del elegido a la derecha
@@ -6431,7 +6463,7 @@ function stuListView(ok, I) {
   const sel = S.students.find(x => x.id === S.stuSel);
   return `<div class="stu-md"><aside class="stu-side">${ok.map(x => { const i = I[x.id];
     return `<button class="stl ${x.id === S.stuSel ? 'on' : ''}" data-action="stu-sel" data-id="${x.id}">${avatarHtml(x.id, 34, false)}
-      <span class="stl-n">${esc(whoName(x.id))}<small>${i.nl ? esc(stuDay(i.nl.starts_at)) : 'Sin clases próximas'}</small></span>
+      <span class="stl-n">${esc(whoName(x.id))}<small>${i.nl ? esc(stuDay(i.nl.starts_at)) : isMember(x) ? '⭐ ' + esc((memberState(x) || { short: 'Miembro' }).short) : 'Sin clases próximas'}</small></span>
       ${i.alert ? `<span class="stu-dot ${i.alert}" title="${i.alert === 'bad' ? 'Tiene algo vencido' : 'Toca cobrar'}"></span>` : ''}</button>`; }).join('')}</aside>
     <section class="stu-sum">${sel ? stuSummary(sel, I[sel.id]) : ''}</section></div>`;
 }
@@ -6443,12 +6475,13 @@ function stuSummary(x, i) {
       <div class="sts-act"><button class="btn sm" data-action="student-profile" data-id="${x.id}">Ver perfil</button>
         <button class="btn sm primary sts-open" data-action="open-student" data-id="${x.id}">Abrir ficha completa</button></div></div>
     <div class="sts-grid">
-      ${box('data', 'Próxima clase', i.nl ? esc(stuDay(i.nl.starts_at)) : calSynced() ? 'Sin clases próximas' : 'Calendario sin conectar', '', i.nl ? '' : 'mut')}
-      ${box('data', 'Pago', esc(pay.t), i.pack && i.pl.amount != null ? `Bono de ${packN(null, i.pl)} clases · ${money(i.pl.amount)}` : '', pay.c)}
+      ${i.member ? box('data', '⭐ Miembro', i.mem ? esc(i.mem.txt) : 'Sin empezar', subPays(x.id)[0] ? `Último pago: ${shortDay(subPays(x.id)[0].paid_on)}` : 'Aún no ha pagado', i.mem ? i.mem.cls : '')
+      : `${box('data', 'Próxima clase', i.nl ? esc(stuDay(i.nl.starts_at)) : calSynced() ? 'Sin clases próximas' : 'Calendario sin conectar', '', i.nl ? '' : 'mut')}
+      ${box('data', 'Pago', esc(pay.t), i.pack && i.pl.amount != null ? `Bono de ${packN(null, i.pl)} clases · ${money(i.pl.amount)}` : '', pay.c)}`}
       ${box('listen', esc(MODULE_LISTENING), esc(li.t), i.as.length ? `${i.as.length} asignada${i.as.length > 1 ? 's' : ''}${i.unread ? ` · ${i.unread} con respuestas sin leer` : ''}` : '', li.c)}
-      ${box('hw', esc(MODULE_HOMEWORK), esc(hw.t), pr.done ? `${pr.done} practicado${pr.done > 1 ? 's' : ''} desde su última clase` : '', hw.c)}
+      ${i.member ? '' : box('hw', esc(MODULE_HOMEWORK), esc(hw.t), pr.done ? `${pr.done} practicado${pr.done > 1 ? 's' : ''} desde su última clase` : '', hw.c)}
       ${box('rank', 'Rango y racha', `${stuMedal(i.rk.tier)}${esc(i.rk.name)}`, `${nfmt(i.rk.points)} puntos · racha de ${daysTxt(i.st.cur)} (récord ${daysTxt(i.st.best)})`)}
-      ${gs ? box('goals', '🎯 ' + esc(MODULE_GOALS), `${gs.n} de ${gs.total}`, gs.cur ? `Etapa ${esc(gs.cur.num)} · ${esc(gs.cur.title)}` : '') : ''}
+      ${gs && !i.member ? box('goals', '🎯 ' + esc(MODULE_GOALS), `${gs.n} de ${gs.total}`, gs.cur ? `Etapa ${esc(gs.cur.num)} · ${esc(gs.cur.title)}` : '') : ''}
     </div>`;
 }
 // PC · Tabla: todo de todos a la vez; se ordena pulsando la cabecera
@@ -6469,7 +6502,7 @@ function stuMobileList(ok, I) {
   const ico = (name, n, c, t) => `<span class="stm-i ${c}" title="${t}" aria-label="${t}">${ic(name)}${n}</span>`;
   return `<div class="stm-list">${ok.map(x => { const i = I[x.id];
     return `<button class="stm ${i.alert}" data-action="open-student" data-id="${x.id}">${avatarHtml(x.id, 40, false)}
-      <span class="stm-b"><b>${esc(whoName(x.id))}</b><small>${i.nl ? esc(stuDay(i.nl.starts_at)) : 'Sin clases próximas'}</small></span>
+      <span class="stm-b"><b>${esc(whoName(x.id))}</b><small>${i.nl ? esc(stuDay(i.nl.starts_at)) : isMember(x) ? '⭐ ' + esc((memberState(x) || { short: 'Miembro' }).short) : 'Sin clases próximas'}</small></span>
       <span class="stm-ics">${i.lOver ? ico('listening', i.lOver, 'bad', 'Escuchas vencidas') : i.lPend ? ico('listening', i.lPend, '', 'Escuchas pendientes') : i.as.length ? ico('listening', '✓', 'ok', 'Escuchas al día') : ''}
         ${i.hOver ? ico('homework', i.hOver, 'bad', 'Deberes vencidos') : i.hwN ? ico('homework', i.hwN, '', 'Deberes pendientes') : ''}
         ${i.alert === 'warn' ? ico('payments', '', 'warn', 'Toca cobrar') : ''}</span></button>`; }).join('')}</div>`;
@@ -6477,6 +6510,104 @@ function stuMobileList(ok, I) {
 // Al girar el móvil o cambiar el tamaño de la ventana, la lista cambia de forma
 matchMedia('(max-width:760px)').addEventListener('change', () => { if (((S.section === 'students' && !S.stuPage) || S.section === 'payments') && !$('#modalRoot').firstChild) render(); });
 const isPending = s => !s.approved && !s.archived_at;
+/* ===== Miembros (2026-12-01, Yuri): cuentas de la comunidad sin clases particulares =====
+   Por dentro son alumnos (role 'student') con profiles.membership = 'member'. Acceso: un mes de prueba desde
+   que el profesor los aprueba (member_since) y un mes más por cada pago de suscripción apuntado en Pagos;
+   member_until (último día con acceso) lo calcula la base de datos. Cada mañana se avisa 3 días antes y el
+   último día, y al pasarse se archiva la cuenta sola. Ven Deberes y Objetivos como escaparate (memberShowcase). */
+const isMember = p => !!p && p.membership === 'member';
+const meMember = () => !isTeacher() && isMember(S.profile);
+const memberOf = id => isMember(S.students.find(x => x.id === id));
+const classStudents = () => S.students.filter(s => s.approved && !isMember(s)); // a quién se le ponen deberes y objetivos
+function addMonthsIso(iso, n) { // como date + interval 'n months' de Postgres: 31 ene + 1 mes = 28/29 feb
+  const [y, m, d] = iso.split('-').map(Number), last = new Date(y, m - 1 + n + 1, 0).getDate();
+  return dayKey(new Date(y, m - 1 + n, Math.min(d, last)));
+}
+function memberState(p) {
+  if (!isMember(p) || !p.member_until) return null;
+  const today = dayKey(new Date()), days = Math.round((new Date(p.member_until + 'T12:00') - new Date(today + 'T12:00')) / 864e5);
+  const trial = !!p.member_since && dayKey(new Date(new Date(addMonthsIso(p.member_since, 1) + 'T12:00') - 864e5)) === p.member_until;
+  const txt = days < 0 ? 'Acceso caducado' : days === 0 ? 'Último día hoy' : days <= 3 ? `Acaba en ${days} día${days > 1 ? 's' : ''} (${shortDay(p.member_until)})` : `Hasta el ${fmtDate(p.member_until)}`;
+  const short = (trial ? 'Prueba' : 'Miembro') + ' · ' + (days < 0 ? 'caducado' : days === 0 ? 'último día' : 'hasta ' + shortDay(p.member_until)); // para listas estrechas
+  return { until: p.member_until, days, trial, short, cls: days <= 0 ? 'bad' : days <= 3 ? 'warn' : '', txt: (trial ? 'Mes de prueba · ' : '') + txt };
+}
+const memberChip = p => { const m = memberState(p); return isMember(p) ? `<span class="chip member ${m && m.cls ? m.cls : ''}">⭐ Miembro${m ? ' · ' + esc(m.txt) : ''}</span>` : ''; };
+// Aprobar (Yuri, 2026-12-01): botón con desplegable. Pulsarlo aprueba lo que pidió al registrarse; la flecha deja elegir.
+const AP_AS = { class: ['Aprobar como alumno', 'Clases particulares: deberes, objetivos y Agenda'], member: ['Aprobar como miembro', 'Comunidad sin clases: empieza su mes de prueba'] };
+function approveBtn(x) {
+  const req = isMember(x) ? 'member' : 'class', open = S.apMenu === x.id;
+  return `<span class="splitbtn${open ? ' open' : ''}"><button class="btn sm primary sb-main" data-action="approve" data-id="${x.id}" data-as="${req}" title="${AP_AS[req][1]}">${AP_AS[req][0]}</button><button class="btn sm primary sb-arrow" data-action="approve-menu" data-id="${x.id}" aria-haspopup="menu" aria-expanded="${open}" aria-label="Elegir cómo aprobar">${ic('chev')}</button>
+    ${open ? `<div class="sb-menu" role="menu">${['member', 'class'].map(k => `<button role="menuitem" data-action="approve" data-id="${x.id}" data-as="${k}"><b>${k === req ? '✓ ' : ''}${AP_AS[k][0]}</b><small>${AP_AS[k][1]}${k === req ? ' · lo que pidió' : ''}</small></button>`).join('')}</div>` : ''}</span>`;
+}
+const subPays = id => S.payRecords.filter(r => r.student_id === id && r.kind === 'subscription').sort((a, b) => b.paid_on.localeCompare(a.paid_on) || (b.created_at || '').localeCompare(a.created_at || ''));
+// Ficha (profesor): su acceso, sus pagos y el cambio a alumno de clases
+function memberFichaHtml(s) {
+  const m = memberState(s), pays = subPays(s.id), pl = planOf(s.id);
+  return `<h3 style="margin-top:16px">⭐ Miembro de la comunidad</h3>
+    <div class="mem-box ${m ? m.cls : ''}"><b>${m ? esc(m.txt) : 'Su mes de prueba empieza al aprobarlo'}</b>
+      <div class="sub">${s.member_since ? `Miembro desde el ${fmtDate(s.member_since)}` : 'Aún sin empezar'}${pl && pl.amount != null ? ` · ${money(pl.amount)} al mes` : ''}</div></div>
+    <div class="chips"><button class="btn sm primary" data-action="pay-sub" data-id="${s.id}">Apuntar pago</button>
+      <button class="chip" style="cursor:pointer" data-action="pay-plan" data-id="${s.id}">💶 ${pl && pl.amount != null ? money(pl.amount) + ' / mes' : 'Poner precio'}</button></div>
+    <p class="sub" style="margin:8px 0 0">${pays.length ? 'Pagos: ' + pays.slice(0, 6).map(r => `${shortDay(r.paid_on)}${r.amount != null ? ' · ' + money(r.amount) : ''}${(r.months || 1) > 1 ? ` (${r.months} meses)` : ''}`).join(' · ') : 'Aún no ha pagado nada.'}</p>
+    <p class="sub" style="margin:10px 0 0">Cada pago le alarga el acceso un mes (o los que pongas) desde el día en que se le acabaría. Si se le acaba, la app os avisa 3 días antes y el último día, y al día siguiente archiva la cuenta sola.
+      <button class="linkbtn" data-action="member-set" data-id="${s.id}" data-v="class">Pasarlo a alumno de clases</button></p>`;
+}
+// Apuntar (o, con rec, corregir) un pago de suscripción
+function paySubModal(id, rec = null) {
+  const s = S.students.find(x => x.id === id); if (!s) return;
+  const pl = planOf(id), m = memberState(s), today = dayKey(new Date()), amt = rec ? rec.amount : pl && pl.amount;
+  openModal(`<div class="modal-head"><h2>${rec ? 'Editar el pago' : 'Pago'} de ${esc(studentName(id))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
+    <form id="paySubForm" data-id="${id}"${rec ? ` data-rid="${rec.id}"` : ''}>
+      ${rec ? '' : `<p class="sub" style="margin:0 0 12px">${m ? `Ahora: <b>${esc(m.txt)}</b>. ` : ''}${s.archived_at ? 'Está archivado: si el pago le cubre hasta hoy, vuelve a entrar al momento.' : 'Los meses se suman desde el día en que se le acabaría el acceso.'}</p>`}
+      <label class="f" style="max-width:220px">Día del pago<input type="date" name="day" max="${today}" value="${rec ? rec.paid_on : today}" required></label>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <label class="f" style="max-width:160px">Meses que paga<input type="number" name="months" min="1" max="12" step="1" inputmode="numeric" value="${rec ? rec.months || 1 : 1}" required></label>
+        <label class="f" style="max-width:160px">Importe (€)<input type="number" name="amount" min="0" max="99999" step="0.01" inputmode="decimal" value="${amt != null ? esc(String(amt)) : ''}"></label>
+      </div>
+      <div class="actions"><button class="btn" type="submit">${rec ? 'Guardar' : 'Apuntar pago'}</button><button class="btn ghost" type="button" data-action="close">Cancelar</button></div>
+    </form>`);
+  $('.modal').classList.add('narrow');
+}
+// Tras un cambio de pagos o de tipo de cuenta: la base de datos recalcula su acceso; lo traemos
+async function memberRefresh(id) {
+  const s = S.students.find(x => x.id === id); if (!s) return;
+  const { data } = await sb.from('profiles').select('id, approved, archived_at, membership, member_since, member_until').eq('id', id).maybeSingle();
+  if (!data) return;
+  const back = s.archived_at && !data.archived_at;
+  Object.assign(s, data);
+  if (back) await loadData(true);
+}
+// Alumno miembro: Deberes y Objetivos como escaparate, con "Quiero clases" (Yuri: el caramelito cerca de la boca)
+const SHOWCASE_HW = [
+  { title: 'Pentatónica de La menor en las 5 posiciones', details: 'Con metrónomo a 70 bpm. Cuando salga limpia, súbelo de 5 en 5.', d: 3 },
+  { title: 'Analiza el solo de la canción que escuchaste esta semana', details: 'Saca las 3 primeras frases de oído y apunta qué notas usa sobre cada acorde.', d: 5 },
+  { title: 'Cambios de acorde Do – Sol – Lam – Fa', details: 'Un minuto seguido sin parar. Cuenta cuántos cambios limpios haces.', d: 6 }];
+function memberShowcase() {
+  const tab = S.hwTab === 'goals' ? 'goals' : 'tasks', now = Date.now();
+  const lock = tab === 'goals'
+    ? ['🎯 Tu camino con la guitarra, paso a paso', 'Con las clases particulares, tu profesor marca cada objetivo que consigues y celebras cada etapa. Así es la lista:']
+    : ['📝 Deberes pensados para ti', 'Con las clases particulares, tu profesor te pone deberes a tu medida, ve lo que practicas y te acerca a tus objetivos. Así se ven:'];
+  const fake = SHOWCASE_HW.map((h, k) => ({ id: 'sc' + k, title: h.title, details: h.details, due_date: dayKey(new Date(now + h.d * 864e5)), done_at: null, created_at: new Date(now - 864e5).toISOString() }));
+  const goals = S.goalItems.some(g => !g.student_id);
+  return `<div class="tabs">
+      <button class="tab ${tab === 'tasks' ? 'on' : ''}" data-action="hw-tab" data-t="tasks">Deberes</button>
+      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">🎯 Objetivos</button></div>
+    <div class="showcase">
+      <div class="sc-lock"><div class="sc-t"><b>${lock[0]}</b><span class="sub">${lock[1]}</span></div>
+        <button class="btn primary" data-action="want-classes">${ic('lock')} Quiero clases</button></div>
+      <div class="sc-fade" aria-hidden="true" inert>${tab === 'goals'
+        ? (goals ? `<div class="gstages">${goalGroupsHtml(S.user.id, false)}</div>` : '<div class="empty">Pronto verás aquí la lista de objetivos.</div>')
+        : `<div class="hwlist hwgrid">${fake.map(hwCard).join('')}</div>`}</div>
+    </div>`;
+}
+async function wantClasses() { // abre el chat con el profesor con el mensaje escrito (no se envía solo)
+  const t = Object.values(S.dir).find(d => d.role === 'teacher'); if (!t) return;
+  await openDm(t.id);
+  const ta = $('#dmForm textarea'); if (!ta) return;
+  ta.value = '¡Hola! Me gustaría empezar clases particulares contigo. ¿Qué horarios tienes y cuánto cuestan?';
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
 
 // ---------- Rechazar alumnos y correos bloqueados ----------
 // Proveedores comunes: bloquear el dominio entero dejaría fuera a casi todo el mundo, así que no se ofrece.
@@ -6905,7 +7036,7 @@ function studentPage(id) {
           <div class="rename"><input type="text" id="renameInput" maxlength="60" value="${esc(s.display_name)}" aria-label="Nombre del alumno"><button class="btn sm" data-action="rename-student" data-id="${id}">Cambiar</button></div>
           <p class="sub" style="margin:4px 0 2px">${s.app_installed_at ? '📲 Tiene la app instalada en el móvil' : '🌐 Aún no ha instalado la app del móvil'}</p>
           ${S.pushOn ? `<p class="sub" style="margin:0" data-pushchip>${S.pushOn[id] ? `🔔 Tiene las notificaciones activadas${S.pushOn[id] > 1 ? ` (en ${S.pushOn[id]} dispositivos)` : ''}` : '🔕 No tiene las notificaciones activadas'}</p>` : ''}
-          <h3 style="margin-top:16px">Clases y pago</h3>
+          ${isMember(s) ? memberFichaHtml(s) : `<h3 style="margin-top:16px">Clases y pago</h3>
           <p class="sub" style="margin:0 0 6px">📅 ${i.nl ? `Próxima clase: <b>${esc(relDay(i.nl.starts_at))}</b> a las ${hhmm(i.nl.starts_at)}` : calSynced() ? 'Sin clases próximas en tu calendario' : 'Calendario sin conectar (Agenda)'}</p>
           <div class="sp-lbl">Nombre en Google Calendar</div>
           <div class="rename"><input type="text" id="calNameInput" maxlength="80" value="${esc(cn)}" placeholder="Si no es &quot;${esc(s.display_name)}&quot;" aria-label="Nombre en Google Calendar"><button class="btn sm" data-action="cal-name" data-id="${id}">Guardar</button></div>
@@ -6913,6 +7044,7 @@ function studentPage(id) {
             <button class="chip" style="cursor:pointer" data-action="pay-plan" data-id="${id}">💶 ${pl ? PAY_MODE[pl.mode] + (pl.mode !== 'free' && pl.amount != null ? ' · ' + money(pl.amount) : '') : 'Sin trato'}</button>
             ${i.pack ? (!i.ps ? '<span class="chip warn">Sin pagos apuntados</span>' : i.ps.dueNow ? `<span class="chip warn">Toca cobrar · clase del ${shortDay(i.ps.due)}</span>`
               : `<span class="chip">${i.ps.used} de ${i.ps.n} clases pagadas${i.ps.due ? ` · le toca el ${shortDay(i.ps.due)}` : ''}</span>`) : ''}</div>
+          <p class="sub" style="margin:10px 0 0">Si deja las clases pero quiere seguir en la comunidad: <button class="linkbtn" data-action="member-set" data-id="${id}" data-v="member">pasarlo a miembro</button>.</p>`}
         </section>
         <section class="sp-card"><h3>Edad y mensajes privados</h3>
           <div class="sub" style="color:var(--text)">${s.birth_date ? `${ageOf(s.birth_date)} años · nacido/a el ${fmtDate(s.birth_date)}` : 'Sin fecha de nacimiento (se trata como menor)'}
@@ -6929,7 +7061,7 @@ function studentPage(id) {
       </div>
       <div class="sp-c2">
         ${rank ? `<section class="sp-card" data-sp="rank">${rank}</section>` : ''}
-        <section class="sp-card" data-sp="goals">${goalsFichaHtml(id)}</section>
+        ${isMember(s) ? '' : `<section class="sp-card" data-sp="goals">${goalsFichaHtml(id)}</section>
         <section class="sp-card" data-sp="hw"><div class="dhead"><h2 class="h2" style="margin:0">${esc(MODULE_HOMEWORK)}
             ${pend.length ? `<span class="chip acc">${pend.length} pendiente${pend.length > 1 ? 's' : ''}</span>` : ''}${pend.some(hwOverdue) ? '<span class="chip bad">Vencidos</span>' : ''}</h2>
             <div class="chips">${l.length ? `<button class="btn sm" data-action="hw-copy-all" data-id="${id}" title="Copiar sus deberes a otros alumnos">${ic('copy')} Copiar</button>` : ''}
@@ -6937,7 +7069,7 @@ function studentPage(id) {
           <div data-sdm-hw="${id}">
             ${pend.length ? `<div class="hwlist">${pend.map(h => hwRow(h, true)).join('')}</div>` : '<p class="sub" style="margin:0">Sin deberes pendientes.</p>'}
             ${done.length ? `<details class="hwdone"><summary>Practicadas (${done.length})</summary><div class="hwlist">${done.slice(0, 20).map(h => hwRow(h, true)).join('')}</div></details>` : ''}
-          </div></section>
+          </div></section>`}
       </div>
       <div class="sp-c3">
         <section class="sp-card" data-sp="listen"><div class="dhead"><h2 class="h2" style="margin:0">${esc(MODULE_LISTENING)}
@@ -7444,6 +7576,9 @@ function notifText(n) {
     case 'reaction': return `${who} ha reaccionado ${RX_EMOJI[n.extra] || ''} a tu publicación`;
     case 'signup': return `<b>${esc(n.extra || 'Alguien')}</b> se ha registrado y espera tu aprobación`;
     case 'account_deleted': return `<b>${esc(n.extra || 'Un alumno')}</b> ha borrado su cuenta`;
+    case 'member_expiring': return n.actor_id ? `A ${who} se le acaba el acceso de miembro el <b>${esc(fmtDate(n.extra || ''))}</b>` : `⭐ Tu acceso de miembro acaba el <b>${esc(fmtDate(n.extra || ''))}</b>. Para seguir, habla con tu profesor`;
+    case 'member_last_day': return n.actor_id ? `Hoy es el último día de acceso de ${who}` : '⭐ <b>Hoy es tu último día</b> de acceso como miembro. Para seguir, habla con tu profesor';
+    case 'member_archived': return `${who} se ha quedado sin acceso de miembro y su cuenta se ha archivado`;
     case 'goal': return `🏆 ¡Objetivo conseguido! <b>${esc(n.extra || '')}</b>`;
     case 'streak': return `🔥 ${who} lleva <b>${esc(n.extra || '')} días seguidos</b> terminando escuchas`;
     case 'rank': return `🛡️ ${who} ha ascendido a <b>${esc(n.extra || '')}</b> en Escucha analítica`;
@@ -7470,7 +7605,7 @@ function notifText(n) {
     default: return 'Novedad';
   }
 }
-function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_approved: 'check', listening_note: 'chat', listening_redo: 'listening', listening_resubmit: 'listening', note_reaction: 'heart', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
+function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', member_expiring: 'payments', member_last_day: 'payments', member_archived: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_approved: 'check', listening_note: 'chat', listening_redo: 'listening', listening_resubmit: 'listening', note_reaction: 'heart', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
 // Desplegable bajo la campanita, como en Facebook (Yuri, 2026-11-28; antes era una ventana en el centro).
 // Va suelto en <body> (#notifBox) para que repintar la barra de arriba no lo cierre ni pierda el desplazamiento.
 // Se cierra con la campanita, tocando fuera, Esc o Atrás (entrada `pop: 1` en el historial).
@@ -7643,7 +7778,11 @@ async function openNotif(n) {
     case 'assignment': S.section = 'listening'; render(); break;
     case 'dm': await openDm(n.actor_id); break;
     case 'comment': case 'reaction': case 'mention_feed': S.section = 'feed'; render(); if (S.fposts.some(p => p.id === n.target_id)) feedPostModal(n.target_id); break;
-    case 'signup': case 'account_deleted': S.section = 'students'; S.stuPage = null; render(); break;
+    case 'signup': case 'account_deleted': case 'member_archived': S.section = 'students'; S.stuPage = null; render(); break;
+    case 'member_expiring': case 'member_last_day':
+      if (!isTeacher()) { S.section = 'settings'; render(); }
+      else if (S.students.some(s => s.id === n.actor_id && s.approved)) { render(); studentDetailModal(n.actor_id); } else { S.section = 'students'; render(); }
+      break;
     case 'streak': case 'rank': render(); if (S.students.some(s => s.id === n.actor_id)) studentDetailModal(n.actor_id); break;
     case 'goal': goGoals(); break;
     case 'report': S.section = 'mod'; render(); break;
@@ -7899,7 +8038,8 @@ const actions = {
     itemModal(el.dataset.id);
     toast(`Asignado a ${payload.length} alumno${payload.length > 1 ? 's' : ''}`, 'ok');
   },
-  async approve(el) { await setApproved(el.dataset.id, true); },
+  async approve(el) { S.apMenu = null; await setApproved(el.dataset.id, true, el.dataset.as); },
+  'approve-menu'(el) { S.apMenu = S.apMenu === el.dataset.id ? null : el.dataset.id; render(); }, // as: "class" | "member" (lo eliges tú al aprobar; viene marcado lo que pidió)
   async archive(el) {
     const s = S.students.find(x => x.id === el.dataset.id);
     if (!s || !confirm(`¿Archivar a ${s.display_name}?\n\nNo podrá entrar en la app y se ocultará lo que haya publicado, comentado o reaccionado. No se borra nada: puedes reactivarlo cuando quieras.`)) return;
@@ -7912,7 +8052,13 @@ const actions = {
   async unarchive(el) {
     const s = S.students.find(x => x.id === el.dataset.id);
     if (!s) return;
-    const { data, error } = await sb.from('profiles').update({ approved: true, archived_at: null }).eq('id', s.id).select('id, approved, archived_at');
+    if (isMember(s) && s.member_until && s.member_until < dayKey(new Date())
+      && !confirm(`El acceso de ${s.display_name} acabó el ${fmtDate(s.member_until)}.
+
+Si no apuntas un pago, mañana por la mañana se volverá a archivar solo. Para que siga, mejor pulsa "Apuntar pago".
+
+¿Reactivarlo igualmente?`)) return;
+    const { data, error } = await sb.from('profiles').update({ approved: true, archived_at: null }).eq('id', s.id).select('id, approved, archived_at, member_since, member_until');
     if (error || !data.length) return toast('No se pudo reactivar' + (error ? ': ' + errEs(error) : ''), 'bad');
     Object.assign(s, data[0]);
     await loadData(true); render();
@@ -8189,14 +8335,20 @@ const actions = {
   ...exportActions
 };
 
-async function setApproved(id, value) {
-  const { data, error } = await sb.from('profiles').update({ approved: value }).eq('id', id).select();
+async function setApproved(id, value, as) {
+  const patch = { approved: value }; if (as) patch.membership = as === 'member' ? 'member' : null;
+  const { data, error } = await sb.from('profiles').update(patch).eq('id', id).select();
   if (error || !data.length) return toast('Error al actualizar' + (error ? ': ' + errEs(error) : ''), 'bad');
-  S.students.find(s => s.id === id).approved = value;
+  const st = S.students.find(s => s.id === id);
+  st.approved = value; ['membership', 'member_since', 'member_until'].forEach(k => { if (k in data[0]) st[k] = data[0][k]; }); // miembros: empieza su mes de prueba
   render();
-  toast(value ? 'Alumno aprobado' : 'Acceso revocado', 'ok');
+  toast(!value ? 'Acceso revocado' : isMember(st) ? `Miembro aprobado: mes de prueba hasta el ${fmtDate(st.member_until)}` : 'Alumno aprobado', 'ok');
 }
 
+document.addEventListener('click', e => { // desplegable de Aprobar: se cierra al pulsar fuera
+  if (S.apMenu && !e.target.closest('.splitbtn')) { S.apMenu = null; render(); }
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.apMenu) { S.apMenu = null; render(); } });
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
@@ -8277,7 +8429,11 @@ document.addEventListener('submit', async e => {
       const name = f.name.value.trim();
       // emailRedirectTo: sin él, Supabase vuelve al dominio sin la ruta /yurimh-music-academy/ (404 de GitHub)
       const birth = f.birth.value; // AAAA-MM-DD; la base de datos la valida al crear el perfil
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name, birth_date: birth }, emailRedirectTo: location.href.split('#')[0] } });
+      // Miembros (2026-12-01): la comunidad sin clases es solo para mayores de edad
+      const member = (f.querySelector('input[name=join]:checked') || {}).value === 'member';
+      if (member && (ageOf(birth) === null || ageOf(birth) < 18)) { btn.disabled = false; return viewAuth('register', { type: 'bad', text: 'Ser miembro de la comunidad es solo para mayores de 18 años. Si eres menor, elige "Clases particulares".' }); }
+      const meta = { display_name: name, birth_date: birth }; if (member) meta.membership = 'member';
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: meta, emailRedirectTo: location.href.split('#')[0] } });
       if (error) viewAuth('register', { type: 'bad', text: await errEsAuth(error) });
       else if (!data.session) viewAuth('login', { type: 'ok', text: 'Cuenta creada. Revisa tu email para confirmarla y después entra.' });
     }
@@ -8595,6 +8751,7 @@ function hwProgressHtml() {
   </div>`;
 }
 function homeworkStudent() {
+  if (meMember()) return memberShowcase();
   const list = S.homework.slice().sort(hwSort), pend = list.filter(h => !h.done_at), done = list.filter(h => h.done_at);
   const hasGoals = goalsFor(S.user.id).length > 0;
   const tab = hasGoals && S.hwTab === 'goals' ? 'goals' : 'tasks';
@@ -8618,7 +8775,7 @@ function hwStuBadge(st) {
   return `<span class="hwcnt ${st.late ? 'bad' : ''}" title="${st.pend.length} pendiente${st.pend.length > 1 ? 's' : ''}${st.late ? ` · ${st.late} vencido${st.late > 1 ? 's' : ''}` : ''}">${st.pend.length}${st.late ? ` · ${st.late} ⚠` : ''}</span>`;
 }
 function homeworkTeacher() {
-  const ok = S.students.filter(s => s.approved);
+  const ok = classStudents();
   if (!ok.length) return '<div class="empty">Aún no tienes alumnos aprobados.</div>';
   // Orden: primero los que tienen algo vencido, luego pendientes, luego el resto; dentro, por nombre
   const rank = s => { const st = hwStu(s.id); return st.late ? 0 : st.pend.length ? 1 : st.l.length ? 2 : 3; };
@@ -8651,7 +8808,7 @@ function homeworkTeacher() {
 }
 function hwFormModal(id, forStudent) {
   const h = id ? S.homework.find(x => x.id === id) : null;
-  const ok = S.students.filter(s => s.approved).sort((x, y) => studentName(x.id).localeCompare(studentName(y.id), 'es'));
+  const ok = classStudents().sort((x, y) => studentName(x.id).localeCompare(studentName(y.id), 'es'));
   // Nuevos (2026-11-28, Yuri): en el PC, dos columnas: a quién a la izquierda y qué a la derecha. Editar sigue estrecho.
   const fields = `<label class="f">Qué tiene que practicar<input type="text" name="title" required maxlength="200" value="${esc(h ? h.title : '')}" placeholder="Ej.: Escala pentatónica de La en las 5 posiciones"></label>
       <label class="f">Detalles (opcional)<textarea name="details" maxlength="1500" rows="${h ? 4 : 7}" placeholder="Tempo, compases, cómo practicarlo, enlaces…">${esc(h ? h.details || '' : '')}</textarea></label>
@@ -8676,7 +8833,7 @@ function hwPickCount() { const n = $('#hwPickN'); if (n) { const c = $$('#hwForm
 const hwKey = t => (t || '').trim().toLowerCase();
 function hwCopyModal(fromId, taskId) {
   const tasks = S.homework.filter(h => h.student_id === fromId).sort(hwSort);
-  const others = S.students.filter(s => s.approved && s.id !== fromId);
+  const others = classStudents().filter(s => s.id !== fromId);
   const row = h => `<label class="chk"><input type="checkbox" name="task" value="${h.id}" ${(taskId ? h.id === taskId : !h.done_at) ? 'checked' : ''}> <span>${esc(h.title)}${h.done_at ? ' <span class="sub">· practicada</span>' : ''}${h.due_date ? ` <span class="sub">· ${esc(fmtDate(h.due_date))}</span>` : ''}</span></label>`;
   openModal(`<div class="modal-head"><h2>Copiar deberes</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <form id="hwCopyForm" data-from="${fromId}">
@@ -8929,7 +9086,7 @@ async function downloadBackup(btn) { // solo profesor: todo lo que él puede lee
   btn.disabled = true; const old = btn.innerHTML; btn.textContent = 'Preparando la copia…';
   try {
     const tables = {
-      profiles: 'id, display_name, nickname, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, bio, instrument, level, favorites, gear, app_installed_at',
+      profiles: 'id, display_name, nickname, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, bio, instrument, level, favorites, gear, app_installed_at, membership, member_since, member_until',
       listening_items: '*', listening_folders: '*', listening_genres: '*', listening_item_genres: '*', listening_assignments: '*', listening_comments: '*', listening_answer_reactions: '*', listening_note_reactions: '*', listening_streak_awards: '*',
       board_posts: '*', board_recipients: '*', board_reads: '*',
       feed_posts: '*', feed_comments: '*', reactions: '*', moderation_reports: '*', stories: '*', story_views: '*', story_reactions: '*',
@@ -8959,7 +9116,7 @@ async function downloadBackup(btn) { // solo profesor: todo lo que él puede lee
 /* ================================= PAGOS ============================== *
    Solo el profesor. payments_plans = el trato de cada alumno; payments_records = cada pago apuntado.
    Cada mes empieza sin pagos marcados ("se desmarca al acabar el mes") y los anteriores quedan de historial. */
-const PAY_MODE = { monthly: 'Mensual', per_class: 'Por clase', free: 'Gratis' };
+const PAY_MODE = { monthly: 'Mensual', per_class: 'Por clase', free: 'Gratis', subscription: 'Suscripción (miembro)' };
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const monthStart = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
 const monthLabel = p => { const [y, m] = p.split('-').map(Number); return `${MONTHS[m - 1]} ${y}`; };
@@ -8970,7 +9127,7 @@ const planOf = id => S.payPlans.find(p => p.student_id === id) || null;
    (3, 6 o 12 meses, S.payRange; pulsar una barra lleva a ese mes); debajo una fila por alumno (.payrow): tabla en el PC,
    filas cortas en el móvil. Las columnas Bono y Próximo cobro dicen cómo está ahora; "Cobrado en <mes>", lo del mes elegido. */
 const PAY_RANGES = [3, 6, 12];
-const payPlanTxt = pl => !pl ? 'Sin trato' : pl.mode === 'free' ? 'Gratis' : pl.mode === 'per_class' ? (pl.amount != null ? `${money(pl.amount)} / clase` : 'Por clase')
+const payPlanTxt = pl => !pl ? 'Sin trato' : pl.mode === 'free' ? 'Gratis' : pl.mode === 'subscription' ? `Suscripción${pl.amount != null ? ' · ' + money(pl.amount) + ' / mes' : ''}` : pl.mode === 'per_class' ? (pl.amount != null ? `${money(pl.amount)} / clase` : 'Por clase')
   : `Bono de ${packN(null, pl)}${pl.amount != null ? ' · ' + money(pl.amount) : ''}`;
 function payDots(ps) { // clases del bono: verdes las ya hechas; amarilla la que toca cobrar
   if (!ps) return '';
@@ -8978,14 +9135,22 @@ function payDots(ps) { // clases del bono: verdes las ya hechas; amarilla la que
   return `<span class="pay-dots" title="${ps.used} de ${ps.n} clases del bono${ps.dueNow ? ' · toca cobrar' : ''}">${Array.from({ length: ps.n }, (_, k) => `<i class="${k < ps.used ? 'f' : ''}"></i>`).join('')}${ps.dueNow ? '<i class="d"></i>' : ''}</span>`;
 }
 function payInfo(s, per, isNow) {
-  const pl = planOf(s.id), mine = S.payRecords.filter(r => r.student_id === s.id && r.period === per);
+  const pl = planOf(s.id) || (isMember(s) ? { mode: 'subscription', amount: null } : null), mine = S.payRecords.filter(r => r.student_id === s.id && r.period === per);
   const monthly = !!(pl && pl.mode === 'monthly'), ps = monthly ? packState(s.id) : null;
   const last = S.payRecords.filter(r => r.student_id === s.id).sort((a, b) => b.paid_on.localeCompare(a.paid_on) || (b.created_at || '').localeCompare(a.created_at || ''))[0] || null;
-  const due = isNow && monthly && (!ps || (calSynced() && ps.dueNow));
-  const paidChip = r => `<span class="chip ok">✓ ${r.amount != null ? money(r.amount) + ' · ' : ''}${fmtDate(r.paid_on)}${r.classes ? ` · ${r.classes} clases` : ''}</span><button class="iconbtn sm" data-action="pay-edit" data-id="${r.id}" title="Editar el pago" aria-label="Editar el pago">✎</button><button class="iconbtn sm" data-action="pay-undo" data-id="${r.id}" title="Desmarcar" aria-label="Desmarcar el pago">×</button>`;
+  const sub = !!(pl && pl.mode === 'subscription'), ms = sub ? memberState(s) : null;
+  const due = isNow && (monthly ? (!ps || (calSynced() && ps.dueNow)) : sub && !!ms && ms.days <= 3);
+  const paidChip = r => `<span class="chip ok">✓ ${r.amount != null ? money(r.amount) + ' · ' : ''}${fmtDate(r.paid_on)}${r.classes ? ` · ${r.classes} clases` : ''}${r.kind === 'subscription' && (r.months || 1) > 1 ? ` · ${r.months} meses` : ''}</span><button class="iconbtn sm" data-action="pay-edit" data-id="${r.id}" title="Editar el pago" aria-label="Editar el pago">✎</button><button class="iconbtn sm" data-action="pay-undo" data-id="${r.id}" title="Desmarcar" aria-label="Desmarcar el pago">×</button>`;
   let state = '', month = '', act = '';
   if (!pl) act = `<button class="btn sm" data-action="pay-plan" data-id="${s.id}">Configurar trato</button>`;
   else if (pl.mode === 'free') state = '<span class="chip">Gratis</span>';
+  else if (sub) { // miembros: suscripción mensual (cada pago alarga el acceso)
+    month = mine.filter(x => x.kind === 'subscription').map(paidChip).join('') || (isNow ? '' : '<span class="sub">Sin pagos este mes</span>');
+    if (isNow) {
+      state = ms ? `<span class="chip ${ms.cls}">${esc(ms.txt)}</span>` : '<span class="sub">Sin miembro</span>';
+      act = `<button class="btn ${due ? 'primary ' : ''}sm" data-action="pay-sub" data-id="${s.id}">Apuntar pago</button>`;
+    }
+  }
   else if (monthly) {
     const paid = mine.filter(x => x.kind === 'monthly');
     month = paid.map(paidChip).join('') || (isNow ? '' : '<span class="sub">Sin pagos este mes</span>');
@@ -9061,11 +9226,11 @@ function paymentsView() {
     <p class="sub" style="margin-top:14px">🔒 Solo lo ves tú. Los mensuales pagan un bono de clases: el aviso sale el día de la clase siguiente a la última pagada (se cuentan con Google Calendar, así que una clase cancelada retrasa el cobro sola). Los puntitos son las clases del bono. Pulsa una barra de la gráfica o usa las flechas para ver lo cobrado cada mes.</p>`;
 }
 function planModal(id) {
-  const pl = planOf(id) || { mode: 'monthly', amount: null, note: '', classes_per_payment: PACK_DEF };
+  const pl = planOf(id) || { mode: memberOf(id) ? 'subscription' : 'monthly', amount: null, note: '', classes_per_payment: PACK_DEF };
   openModal(`<div class="modal-head"><h2>Trato con ${esc(studentName(id))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <form id="planForm" data-id="${id}">
       <div class="f">Cómo paga<div class="radios">${Object.entries(PAY_MODE).map(([k, v]) => `<label class="chk"><input type="radio" name="mode" value="${k}" ${pl.mode === k ? 'checked' : ''}> ${v}</label>`).join('')}</div></div>
-      <label class="f" style="max-width:220px">Precio (€) <span class="sub">${'· por pago mensual o por clase'}</span><input type="number" name="amount" min="0" max="99999" step="0.01" inputmode="decimal" value="${pl.amount != null ? esc(String(pl.amount)) : ''}" placeholder="Ej.: 60"></label>
+      <label class="f" style="max-width:220px">Precio (€) <span class="sub">${'· por pago mensual, por clase o por mes de suscripción'}</span><input type="number" name="amount" min="0" max="99999" step="0.01" inputmode="decimal" value="${pl.amount != null ? esc(String(pl.amount)) : ''}" placeholder="Ej.: 60"></label>
       <label class="f" style="max-width:260px">Clases que cubre cada pago <span class="sub">· solo mensual</span><input type="number" name="classes" min="1" max="30" step="1" inputmode="numeric" value="${esc(String(pl.classes_per_payment || PACK_DEF))}"></label>
       <p class="sub" style="margin:-6px 0 12px">Mensual: te paga al acabar la primera clase y la app te avisa el día de la clase siguiente a la última pagada.</p>
       <label class="f">Nota privada (opcional)<input type="text" name="note" maxlength="300" value="${esc(pl.note || '')}" placeholder="Ej.: paga por Bizum; descuento por hermanos"></label>
@@ -9158,14 +9323,31 @@ Object.assign(actions, {
   'pay-month'(el) { const n = Number(el.dataset.n); S.payMonth = n === 0 ? monthStart() : shiftMonth(S.payMonth || monthStart(), n); render(); },
   'pay-plan'(el) { planModal(el.dataset.id); },
   'pay-mark'(el) { payPackModal(el.dataset.id); },
-  'pay-edit'(el) { const r = S.payRecords.find(x => x.id === el.dataset.id); if (r) payPackModal(r.student_id, r); },
+  'pay-edit'(el) { const r = S.payRecords.find(x => x.id === el.dataset.id); if (r) (r.kind === 'subscription' ? paySubModal : payPackModal)(r.student_id, r); },
+  'pay-sub'(el) { paySubModal(el.dataset.id); },
+  'want-classes'() { wantClasses(); },
+  async 'member-set'(el) {
+    const s = S.students.find(x => x.id === el.dataset.id), member = el.dataset.v === 'member'; if (!s) return;
+    if (!confirm(member ? `¿Pasar a ${s.display_name} a miembro de la comunidad?
+
+Dejará de ver sus deberes y objetivos (no se borran) y empezará un mes de prueba. Después tendrás que apuntar sus pagos de suscripción en Pagos.`
+      : `¿Pasar a ${s.display_name} a alumno de clases?
+
+Volverá a ver Deberes y Objetivos y su acceso ya no caducará.`)) return;
+    const { data, error } = await sb.from('profiles').update({ membership: member ? 'member' : null }).eq('id', s.id).select('id, membership, member_since, member_until');
+    if (error || !data || !data.length) return toast('No se pudo cambiar' + (error ? ': ' + errEs(error) : ''), 'bad');
+    Object.assign(s, data[0]); render();
+    toast(member ? `${s.display_name} es ahora miembro: mes de prueba hasta el ${fmtDate(s.member_until)}` : `${s.display_name} es ahora alumno de clases`, 'ok');
+  },
   'pay-class'(el) { payInsert(el.dataset.id, 'class'); },
   async 'pay-undo'(el) {
     const r = S.payRecords.find(x => x.id === el.dataset.id); if (!r) return;
     if (!confirm(`¿Desmarcar el pago de ${studentName(r.student_id)} del ${fmtDate(r.paid_on)}?`)) return;
     const { error } = await sb.from('payments_records').delete().eq('id', r.id);
     if (error) return toast('No se pudo desmarcar: ' + errEs(error), 'bad');
-    S.payRecords = S.payRecords.filter(x => x !== r); render();
+    S.payRecords = S.payRecords.filter(x => x !== r);
+    if (r.kind === 'subscription') await memberRefresh(r.student_id);
+    render();
   },
   async 'pay-class-undo'(el) {
     const per = S.payMonth || monthStart();
@@ -9838,6 +10020,26 @@ document.addEventListener('submit', async e => {
     if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
     S.payPlans = S.payPlans.filter(p => p.student_id !== id).concat(data[0]);
     await closeModal(); render(); toast('Trato guardado', 'ok');
+  } else if (f.id === 'paySubForm') { // miembros: pago de suscripción (la base de datos alarga su acceso)
+    e.preventDefault();
+    const id = f.dataset.id, day = f.day.value, months = Math.round(Number(f.months.value)), rid = f.dataset.rid;
+    const raw = f.amount.value.trim(), amount = raw === '' ? null : Math.round(Number(raw.replace(',', '.')) * 100) / 100;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return toast('Elige el día del pago', 'bad');
+    if (!(months >= 1 && months <= 12)) return toast('Los meses deben ir de 1 a 12', 'bad');
+    if (amount != null && !(amount >= 0 && amount < 100000)) return toast('El importe no es válido', 'bad');
+    const dup = !rid && S.payRecords.find(r => r.student_id === id && r.kind === 'subscription' && r.paid_on === day);
+    if (dup && !confirm(`${studentName(id)} ya tiene un pago el ${fmtDate(day)}.
+
+¿Apuntar otro? Si querías cambiar ese, cancela y usa el lápiz ✎ junto al pago.`)) return;
+    const row = { period: day.slice(0, 8) + '01', amount, months, paid_on: day };
+    const { data, error } = rid ? await sb.from('payments_records').update(row).eq('id', rid).select()
+      : await sb.from('payments_records').insert({ student_id: id, kind: 'subscription', ...row }).select();
+    if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
+    S.payRecords = S.payRecords.filter(r => r.id !== data[0].id).concat(data[0]);
+    const wasOff = !!(S.students.find(x => x.id === id) || {}).archived_at;
+    await memberRefresh(id); await closeModal(); render();
+    const st = S.students.find(x => x.id === id) || {};
+    toast(`${rid ? 'Pago corregido' : 'Pago apuntado'}${st.member_until ? `. Acceso hasta el ${fmtDate(st.member_until)}` : ''}${wasOff && !st.archived_at ? '. Vuelve a estar activo' : ''}`, 'ok');
   } else if (f.id === 'payPackForm') {
     e.preventDefault();
     const id = f.dataset.id, day = f.day.value, classes = Math.round(Number(f.classes.value));

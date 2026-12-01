@@ -225,8 +225,8 @@
     dm_messages: r => bodyOk(r,2000) && photosOk(r.photos??[],10) && r.sender_id!==r.recipient_id,
     goals_items: r => r.title && String(r.title).trim().length>=1 && String(r.title).length<=200 && (r.student_id || r.stage),
     homework_tasks: r => r.title && String(r.title).trim().length>=1 && String(r.title).length<=200 && (!r.details || r.details.length<=1500),
-    payments_records: r => /^\d{4}-\d{2}-01$/.test(r.period) && ['monthly','class'].includes(r.kind) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes==null || (r.classes>=1 && r.classes<=30)),
-    payments_plans: r => ['monthly','per_class','free'].includes(r.mode) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes_per_payment==null || (r.classes_per_payment>=1 && r.classes_per_payment<=30)),
+    payments_records: r => /^\d{4}-\d{2}-01$/.test(r.period) && ['monthly','class','subscription'].includes(r.kind) && (r.months==null || (r.months>=1 && r.months<=12)) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes==null || (r.classes>=1 && r.classes<=30)),
+    payments_plans: r => ['monthly','per_class','free','subscription'].includes(r.mode) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes_per_payment==null || (r.classes_per_payment>=1 && r.classes_per_payment<=30)),
     listening_note_reactions: r => ['_','highlights','likes','dislikes','learned','would_use','would_never_use'].includes(r.note_key) && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
     listening_answer_reactions: r => ['highlights','likes','dislikes','learned','would_use','would_never_use'].includes(r.question) && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
     listening_folders: r => r.name && String(r.name).trim().length>=1 && String(r.name).length<=60 && !DB.listening_folders.some(f=>f.id!==r.id && f.name.trim().toLowerCase()===String(r.name).trim().toLowerCase()),
@@ -348,13 +348,42 @@
     if(table==='board_posts'){ removeRows('board_recipients',r=>ids.has(r.post_id)); removeRows('board_reads',r=>ids.has(r.post_id)); }
     cleanup(table,rows);
   }
+  // Miembros (2026-12-01): como member_until_for / profiles_member / payments_member_sync del esquema
+  const madridToday = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+  const isoAdd = (iso, months, days=0) => { const [y,m,d]=iso.split('-').map(Number); const last=new Date(y,m-1+months+1,0).getDate(); const x=new Date(y,m-1+months,Math.min(d,last)+days); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+  function memberUntil(id, since){
+    if(!since) return null; let u=isoAdd(since,1,-1);
+    DB.payments_records.filter(r=>r.student_id===id&&r.kind==='subscription').sort((a,b)=>a.paid_on.localeCompare(b.paid_on)||(a.created_at||'').localeCompare(b.created_at||''))
+      .forEach(r=>{ const from=isoAdd(u,0,1)>r.paid_on?isoAdd(u,0,1):r.paid_on; u=isoAdd(from,r.months||1,-1); });
+    return u;
+  }
+  function memberCalc(p){
+    if(p.membership==='member'){ if(!p.member_since && p.approved && !p.archived_at) p.member_since=madridToday(); p.member_until=memberUntil(p.id,p.member_since); }
+    else { p.member_since=null; p.member_until=null; }
+  }
+  function paySync(sid){
+    const p=DB.profiles.find(x=>x.id===sid); if(!p||p.membership!=='member'||!p.member_since) return;
+    if(p.archived_at && memberUntil(sid,p.member_since)>=madridToday()){ p.archived_at=null; p.approved=true; }
+    memberCalc(p); emit('profiles','UPDATE',p);
+  }
+  window.__memberExpiry = () => { // member_expiry() de cada mañana
+    const today=madridToday();
+    DB.profiles.filter(p=>p.role==='student'&&p.membership==='member'&&p.approved&&!p.archived_at&&p.member_until).forEach(p=>{
+      const teachers=DB.profiles.filter(t=>t.role==='teacher');
+      if(p.member_until<today){ p.archived_at=new Date().toISOString(); p.approved=false; teachers.forEach(t=>notify(t.id,'member_archived',p.id,p.id,p.member_until)); }
+      else if(p.member_until===today||p.member_until===isoAdd(today,0,3)){ const k=p.member_until===today?'member_last_day':'member_expiring';
+        notify(p.id,k,null,p.id,p.member_until); teachers.forEach(t=>notify(t.id,k,p.id,p.id,p.member_until)); }
+    });
+  };
   function guard(table, old, nw){
     if (table==='profiles' && !isTeacher()) {
       if (nw.role!==old.role || nw.approved!==old.approved || nw.email!==old.email || nw.id!==old.id
-          || !!nw.family_dm_ok!==!!old.family_dm_ok || (old.birth_date && nw.birth_date!==old.birth_date)) throw new Error('Solo el profesor puede modificar esos campos');
+          || !!nw.family_dm_ok!==!!old.family_dm_ok || (old.birth_date && nw.birth_date!==old.birth_date)
+          || (nw.membership||null)!==(old.membership||null) || (nw.member_since||null)!==(old.member_since||null) || (nw.member_until||null)!==(old.member_until||null)) throw new Error('Solo el profesor puede modificar esos campos');
       if ((nw.archived_at||null)!==(old.archived_at||null)) throw new Error('Solo el profesor puede archivar cuentas');
     }
     if (table==='profiles' && nw.archived_at) nw.approved=false; // profiles_archive_guard
+    if (table==='profiles') memberCalc(nw); // profiles_zmember_trg
     if (table==='goals_done' && !isTeacher() && (nw.goal_id!==old.goal_id||nw.student_id!==old.student_id||nw.done_at!==old.done_at)) throw new Error('Solo tu profesor marca los objetivos');
     if (table==='dm_messages' && ((nw.story_id||null)!==(old.story_id||null)||nw.body!==old.body||nw.sender_id!==old.sender_id||nw.recipient_id!==old.recipient_id||JSON.stringify(nw.photos||[])!==JSON.stringify(old.photos||[]))) throw new Error('Solo se puede marcar como leído');
     if (table==='notifications' && (nw.kind!==old.kind||nw.user_id!==old.user_id||nw.extra!==old.extra)) throw new Error('Solo se puede marcar como leída');
@@ -457,7 +486,8 @@
           if(table==='listening_assignments' && isTeacher()) reviewNotify(r,wasRead,wasRedo,oldNotes);
           if(table==='listening_assignments' && !nw.redo_at && wasRedo && me===r.student_id) DB.profiles.filter(p=>p.role==='teacher').forEach(t=>notify(t.id,'listening_resubmit',me,r.item_id,(DB.listening_items.find(i=>i.id===r.item_id)||{}).title));
           if(table==='listening_assignments' && r.completed_at && !wasDone) rankNotify(r);
-          if(table==='classmates' && was==='pending' && r.status==='accepted') notify(r.requester_id,'classmate_accept',r.addressee_id,r.addressee_id,null); }); }catch(e){ return finish([],e.message); }
+          if(table==='classmates' && was==='pending' && r.status==='accepted') notify(r.requester_id,'classmate_accept',r.addressee_id,r.addressee_id,null);
+          if(table==='payments_records') paySync(r.student_id); }); }catch(e){ return finish([],e.message); }
         return st.sel?finish(rows):{data:null,error:null};
       }
       if(st.op==='insert'||st.op==='upsert'){
@@ -491,6 +521,7 @@
           if(table==='moderation_reports' && DB[table].some(e=>e.reporter_id===row.reporter_id&&e.target_type===row.target_type&&e.target_id===row.target_id)) return finish([],'duplicate key value violates unique constraint');
           if(table==='listening_assignments' && DB[table].some(e=>e.item_id===row.item_id&&e.student_id===row.student_id)) return finish([],'duplicate key value');
           DB[table].push(row); made.push(row); emit(table,'INSERT',row); if(table!=='listening_assignments') notifyFor(table,row);
+          if(table==='payments_records') paySync(row.student_id);
         }
         if(table==='listening_assignments') notifyAssignments(made); // trigger por sentencia: un aviso por alumno
         return st.sel?finish(made):{data:null,error:null};
@@ -498,6 +529,7 @@
       if(st.op==='delete'){
         const rows=DB[table].filter(canRead[table]).filter(match).filter(r=>canWriteRow[table]('delete',r));
         removeRows(table,r=>rows.includes(r));
+        if(table==='payments_records') [...new Set(rows.map(r=>r.student_id))].forEach(paySync);
         cascade(table,rows);
         return {data:null,error:null};
       }

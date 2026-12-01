@@ -4144,3 +4144,191 @@ alter table public.profiles add column if not exists color_vision text;
 alter table public.profiles drop constraint if exists profiles_color_vision_check;
 alter table public.profiles add constraint profiles_color_vision_check
   check (color_vision is null or color_vision in ('protan', 'deutan', 'tritan'));
+
+-- =====================================================================
+-- MIEMBROS (2026-12-01, Yuri): cuentas de la comunidad, sin clases particulares.
+--   · Por dentro son alumnos (role 'student'), así que heredan toda la privacidad que ya hay.
+--     La diferencia es profiles.membership = 'member' (null = alumno de clases). Lo elige
+--     la persona al registrarse (metadato 'membership'); después solo lo cambia el profesor.
+--   · Acceso: un mes de prueba desde que el profesor la aprueba (member_since) y, por cada pago
+--     de suscripción apuntado en Pagos (payments_records.kind 'subscription', months = meses que
+--     cubre), los meses que pague a partir del día en que se le acabaría (o del día del pago, si
+--     ya se le había acabado). member_until = último día con acceso. Lo calcula la base de datos
+--     (member_until_for) cada vez que cambia el perfil o sus pagos; nadie lo escribe a mano.
+--   · Cada mañana (pg_cron 'member-expiry'): aviso 3 días antes y el último día (al miembro y al
+--     profesor) y, pasado el último día, la cuenta se archiva sola (aviso 'member_archived' al
+--     profesor). Apuntar un pago a un miembro archivado que le dé acceso hasta hoy o más lo reactiva.
+-- =====================================================================
+alter table public.profiles add column if not exists membership text;
+alter table public.profiles add column if not exists member_since date;
+alter table public.profiles add column if not exists member_until date;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_membership_check') then
+    alter table public.profiles add constraint profiles_membership_check check (membership is null or membership = 'member');
+  end if;
+end $$;
+
+alter table public.payments_plans drop constraint if exists payments_plans_mode_check;
+alter table public.payments_plans add constraint payments_plans_mode_check
+  check (mode in ('monthly', 'per_class', 'free', 'subscription'));
+alter table public.payments_records drop constraint if exists payments_records_kind_check;
+alter table public.payments_records add constraint payments_records_kind_check
+  check (kind in ('monthly', 'class', 'subscription'));
+alter table public.payments_records add column if not exists months smallint;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'payments_records_months_chk') then
+    alter table public.payments_records add constraint payments_records_months_chk check (months is null or months between 1 and 12);
+  end if;
+end $$;
+
+-- Al registrarse: también si quiere ser miembro (cualquier otro valor = alumno de clases)
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare bd date;
+begin
+  begin
+    bd := public.valid_birth_date((new.raw_user_meta_data->>'birth_date')::date);
+    if bd > current_date then bd := null; end if;
+  exception when others then bd := null;
+  end;
+  insert into public.profiles (id, display_name, email, birth_date, membership)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data->>'display_name'), ''), split_part(new.email, '@', 1)),
+    new.email,
+    bd,
+    case when new.raw_user_meta_data->>'membership' = 'member' then 'member' end
+  );
+  return new;
+end;
+$$;
+
+-- El alumno tampoco puede tocar si es miembro ni sus fechas de acceso
+create or replace function public.profiles_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not public.is_teacher() then
+    if new.id           is distinct from old.id
+    or new.role         is distinct from old.role
+    or new.approved     is distinct from old.approved
+    or new.email        is distinct from old.email
+    or new.family_dm_ok is distinct from old.family_dm_ok
+    or new.membership   is distinct from old.membership
+    or new.member_since is distinct from old.member_since
+    or new.member_until is distinct from old.member_until
+    or (old.birth_date is not null and new.birth_date is distinct from old.birth_date) then
+      raise exception 'Solo el profesor puede modificar esos campos';
+    end if;
+  end if;
+  if new.birth_date is not null and (public.valid_birth_date(new.birth_date) is null or new.birth_date > current_date) then
+    raise exception 'Fecha de nacimiento no válida';
+  end if;
+  new.display_name = trim(new.display_name);
+  new.nickname = nullif(trim(coalesce(new.nickname, '')), '');
+  new.bio = nullif(trim(coalesce(new.bio, '')), '');
+  new.favorites = nullif(trim(coalesce(new.favorites, '')), '');
+  new.learning = nullif(trim(coalesce(new.learning, '')), '');
+  new.gear = nullif(trim(coalesce(new.gear, '')), '');
+  if char_length(new.display_name) not between 1 and 60 then
+    raise exception 'El nombre debe tener entre 1 y 60 caracteres';
+  end if;
+  return new;
+end;
+$$;
+
+-- Último día con acceso: un mes de prueba desde p_since y, por orden, cada pago de suscripción
+-- suma sus meses desde el día en que se le acabaría (o desde el día del pago, si ya se le había acabado)
+create or replace function public.member_until_for(p_id uuid, p_since date)
+returns date language plpgsql stable security definer set search_path = public as $$
+declare u date; r record;
+begin
+  if p_since is null then return null; end if;
+  u := (p_since + interval '1 month')::date - 1;
+  for r in select paid_on, coalesce(months, 1) as m from public.payments_records
+           where student_id = p_id and kind = 'subscription' order by paid_on, created_at loop
+    u := (greatest(u + 1, r.paid_on) + make_interval(months => r.m))::date - 1;
+  end loop;
+  return u;
+end;
+$$;
+
+-- Antes de guardar un perfil: al aprobar a un miembro empieza su mes de prueba; las fechas se recalculan siempre.
+-- Se llama "profiles_zmember_trg" para ir después de los guards (los triggers van por orden alfabético).
+create or replace function public.profiles_member()
+returns trigger language plpgsql security definer set search_path = public as $$ -- definer: member_until_for no se puede llamar desde fuera
+begin
+  if new.membership = 'member' then
+    if new.member_since is null and new.approved and new.archived_at is null then
+      new.member_since := (now() at time zone 'Europe/Madrid')::date;
+    end if;
+    new.member_until := public.member_until_for(new.id, new.member_since);
+  else
+    new.member_since := null; new.member_until := null;
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger profiles_zmember_trg before update on public.profiles
+  for each row execute function public.profiles_member();
+
+-- Al apuntar, cambiar o quitar un pago de suscripción: se recalcula su acceso (y, si estaba archivado y ya le llega, vuelve)
+create or replace function public.payments_member_sync()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare sid uuid; p public.profiles; today date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  if not ((tg_op <> 'DELETE' and new.kind = 'subscription') or (tg_op <> 'INSERT' and old.kind = 'subscription')) then return null; end if;
+  sid := case when tg_op = 'DELETE' then old.student_id else new.student_id end;
+  select * into p from public.profiles where id = sid;
+  if not found or p.membership is distinct from 'member' or p.member_since is null then return null; end if;
+  if p.archived_at is not null and public.member_until_for(sid, p.member_since) >= today then
+    update public.profiles set archived_at = null, approved = true where id = sid;
+  else
+    update public.profiles set member_since = member_since where id = sid; -- profiles_member recalcula member_until
+  end if;
+  return null;
+end;
+$$;
+create or replace trigger payments_member_sync_trg after insert or update or delete on public.payments_records
+  for each row execute function public.payments_member_sync();
+
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('board_post', 'assignment', 'dm', 'comment', 'reaction', 'signup', 'report', 'homework',
+                  'mention_feed', 'mention_board', 'mention_listening', 'lesson',
+                  'classmate_request', 'classmate_accept', 'account_deleted', 'goal', 'listening_feedback',
+                  'story_reaction', 'video_quota', 'mention_story', 'reply_feed', 'reply_listening', 'streak', 'rank',
+                  'listening_redo', 'listening_resubmit', 'note_reaction', 'listening_approved', 'listening_note',
+                  'member_expiring', 'member_last_day', 'member_archived'));
+
+-- Cada mañana: avisos de fin de acceso y archivado de los miembros a los que se les acabó (extra = último día, AAAA-MM-DD)
+create or replace function public.member_expiry()
+returns void language plpgsql security definer set search_path = public as $$
+declare today date := (now() at time zone 'Europe/Madrid')::date; r record; t uuid; k text;
+begin
+  for r in select id, member_until from public.profiles
+           where role = 'student' and membership = 'member' and approved and archived_at is null and member_until is not null loop
+    if r.member_until < today then
+      update public.profiles set archived_at = now() where id = r.id;
+      for t in select id from public.profiles where role = 'teacher' loop
+        perform public.notify(t, 'member_archived', r.id, r.id, to_char(r.member_until, 'YYYY-MM-DD'));
+      end loop;
+    elsif r.member_until = today or r.member_until = today + 3 then
+      k := case when r.member_until = today then 'member_last_day' else 'member_expiring' end;
+      perform public.notify(r.id, k, null, r.id, to_char(r.member_until, 'YYYY-MM-DD'));
+      for t in select id from public.profiles where role = 'teacher' loop
+        perform public.notify(t, k, r.id, r.id, to_char(r.member_until, 'YYYY-MM-DD'));
+      end loop;
+    end if;
+  end loop;
+end;
+$$;
+revoke execute on function public.member_until_for(uuid, date), public.profiles_member(), public.payments_member_sync(),
+  public.member_expiry() from public, anon, authenticated;
+select cron.schedule('member-expiry', '0 7 * * *', $cron$select public.member_expiry()$cron$);
