@@ -298,11 +298,19 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .gst{flex:1;min-width:0}
 .gcount{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 /* Bloques de objetivos: rótulo plegable que agrupa sus etapas */
+/* Iconos de Objetivos (2026-12-01, Yuri: en vez de emojis, con el estilo de la app) */
+.gicon{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(var(--accent-rgb),.12);border:1px solid rgba(var(--accent-rgb),.3);color:var(--accent)}
+.gicon svg{width:17px;height:17px}
+.gicon.lg{width:44px;height:44px;border-radius:12px}.gicon.lg svg{width:24px;height:24px}
+html[data-theme="dark"] .gicon{color:var(--neon);border-color:rgba(var(--neon-rgb),.3);background:rgba(var(--neon-rgb),.08);box-shadow:0 0 14px rgba(var(--neon-rgb),.14)}
+.ghead{display:flex;align-items:center;gap:10px}
+svg.ti{width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:5px}
+.gcat-block{display:flex;align-items:center;gap:10px}
 .gblock{margin:0}
 .gblock>summary{display:flex;align-items:center;gap:10px;padding:10px 4px 9px;cursor:pointer;list-style:none;font-weight:750;font-size:15.5px;color:var(--strong);border-bottom:1px solid var(--line)}
 .gblock>summary::-webkit-details-marker{display:none}
-.gblock>summary>svg{width:16px;height:16px;color:var(--muted);transition:transform .15s}
-.gblock[open]>summary>svg{transform:rotate(180deg)}
+.gblock>summary>svg:last-child{width:16px;height:16px;color:var(--muted);transition:transform .15s}
+.gblock[open]>summary>svg:last-child{transform:rotate(180deg)}
 .gblock.full>summary .gcount{color:var(--ok)}
 .gblock>.gstages{margin:10px 0 6px}
 .gblock+.gblock,.gstage+.gblock{margin-top:4px}
@@ -2035,6 +2043,12 @@ html[data-theme] .panel.wlc{border-color:rgba(var(--accent-rgb),.45);margin-bott
   <symbol id="i-rows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><path d="M14 6h7M14 10h7M14 14h7M14 18h5"/></symbol>
   <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5V20"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6"/></symbol>
+  <!-- Objetivos y bloques (2026-12-01): sustituyen a los emojis 🎯 🎸 🎬 🎚️ 🏆 📝 -->
+  <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4.5"/><circle cx="11" cy="13" r="1.2" fill="currentColor"/><path d="m11 13 8.5-8.5M16.5 4.5h3v3"/></symbol>
+  <symbol id="i-guitar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><path d="M12 10c-2.2 0-3.6 1.2-3.6 3 0 .9.5 1.5.5 2.1 0 .7-1.4 1.3-1.4 3.1C7.5 20.6 9.5 22.5 12 22.5s4.5-1.9 4.5-4.3c0-1.8-1.4-2.4-1.4-3.1 0-.6.5-1.2.5-2.1 0-1.8-1.4-3-3.6-3z"/><path d="M11 10.1V4.6M13 10.1V4.6"/><rect x="10.2" y="1.4" width="3.6" height="3.2" rx=".9"/><circle cx="12" cy="15.4" r="1.3"/><path d="M10.6 19.4h2.8"/></g></symbol>
+  <symbol id="i-clapper" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3.7 9 3.1 5.8a1.2 1.2 0 0 1 1-1.4l14.2-2.5a1.2 1.2 0 0 1 1.4 1l.5 2.8z"/><path d="m8.3 3.6 2.5 4.3M14 2.6l2.5 4.3"/></symbol>
+  <symbol id="i-faders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v9M6 17v4M12 3v3M12 11v10M18 3v12M18 20v1"/><rect x="4" y="12" width="4" height="5" rx="1.2"/><rect x="10" y="6" width="4" height="5" rx="1.2"/><rect x="16" y="15" width="4" height="5" rx="1.2"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5v1.5A3.5 3.5 0 0 0 8 11M17 6h2.5v1.5A3.5 3.5 0 0 1 16 11"/><path d="M12 14v3M8.5 21h7M9.5 21l.5-4h4l.5 4"/></symbol>
 </svg>
 <div id="app"><div class="loading">Cargando…</div></div>
 <div id="modalRoot"></div>
@@ -6866,9 +6880,9 @@ function memberShowcase() {
   const goals = S.goalItems.some(g => !g.student_id);
   return `<div class="tabs">
       <button class="tab ${tab === 'tasks' ? 'on' : ''}" data-action="hw-tab" data-t="tasks">Deberes</button>
-      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">Objetivos</button></div>
+      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">${ic('target', 'i ti')}Objetivos</button></div>
     <div class="showcase">
-      <div class="sc-lock"><div class="sc-t"><b>${lock[0]}</b><span class="sub">${lock[1]}</span></div>
+      <div class="sc-lock"><span class="gicon lg">${ic(tab === 'goals' ? 'target' : 'homework')}</span><div class="sc-t"><b>${lock[0]}</b><span class="sub">${lock[1]}</span></div>
         <button class="btn primary" data-action="want-classes">${ic('lock')} Quiero clases</button></div>
       ${tab === 'goals'
         ? (goals ? `<div class="sc-fade sc-open"><div class="gstages">${goalGroupsHtml(S.user.id, false)}</div></div>` : '<div class="empty">Pronto verás aquí la lista de objetivos.</div>')
@@ -9131,7 +9145,7 @@ function hwRow(h, teacher = true) {
     <div class="hwbody"><div class="hwtitle">${esc(h.title)}</div>
       ${h.details ? `<div class="hwdet">${linkify(h.details)}</div>` : ''}
       <div class="hwmeta">${d ? `<span class="hwdate ${d.cls}">${esc(d.text)}</span>` : '<span class="hwdate">Sin fecha</span>'}
-        ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">${esc(g.title)}</span>` : ''}
+        ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">${ic('target', 'i ti')}${esc(g.title)}</span>` : ''}
         ${h.done_at ? `<span class="hwdate ok">Practicada ${timeAgo(h.done_at)}</span>` : ''}</div></div>
     ${teacher ? `<div class="hwtools"><button class="iconbtn sm" data-action="hw-copy" data-id="${h.id}" title="Copiar a otros alumnos" aria-label="Copiar a otros alumnos">${ic('copy')}</button>
       <button class="iconbtn sm" data-action="hw-edit" data-id="${h.id}" title="Editar" aria-label="Editar">${ic('edit')}</button>
@@ -9145,7 +9159,7 @@ function hwCard(h) {
     <div class="hwc-top">${hwCheck(h)}<div class="hwtitle">${esc(h.title)}</div></div>
     ${h.details ? `<div class="hwdet">${linkify(h.details)}</div>` : ''}
     <div class="hwmeta">${d ? `<span class="hwdate ${d.cls}">${esc(d.text)}</span>` : ''}
-      ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">${esc(g.title)}</span>` : ''}
+      ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">${ic('target', 'i ti')}${esc(g.title)}</span>` : ''}
       ${h.done_at ? `<span class="hwdate ok">Practicada ${timeAgo(h.done_at)}</span>` : `<span class="hwago">Puesto ${timeAgo(h.created_at)}</span>`}</div>
   </article>`;
 }
@@ -9173,7 +9187,7 @@ function homeworkStudent() {
   const tab = hasGoals && S.hwTab === 'goals' ? 'goals' : 'tasks';
   return `${hasGoals ? `<div class="tabs">
       <button class="tab ${tab === 'tasks' ? 'on' : ''}" data-action="hw-tab" data-t="tasks">Deberes${pend.length ? `<span class="n">${pend.length}</span>` : ''}</button>
-      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">Mis objetivos</button></div>` : ''}
+      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">${ic('target', 'i ti')}Mis objetivos</button></div>` : ''}
     ${tab === 'goals' ? goalsPanel() : `${hwProgressHtml()}
     ${pend.length ? `<div class="hwlist hwgrid">${pend.map(hwCard).join('')}</div>` : list.length ? '' : '<div class="empty">No tienes deberes. 🤘</div>'}
     ${done.length ? `<details class="hwdone" ${pend.length ? '' : 'open'}><summary>Practicadas (${done.length})</summary><div class="hwlist hwgrid">${done.slice(0, 40).map(hwCard).join('')}</div></details>` : ''}
@@ -9796,7 +9810,7 @@ const goalsFor = sid => S.goalItems.filter(g => !g.student_id || g.student_id ==
 const goalDoneRow = (gid, sid) => S.goalDone.find(d => d.goal_id === gid && d.student_id === sid);
 const stageTitle = n => (S.goalStages.find(s => s.stage === n) || {}).title || '';
 // Bloques de la lista general (2026-12-01, Yuri): mismos valores que el check goals_stages_block_check
-const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra' }, { k: 'composition', t: 'Composición y BSO' }, { k: 'production', t: 'Producción y mezcla' }];
+const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra', i: 'guitar' }, { k: 'composition', t: 'Composición y BSO', i: 'clapper' }, { k: 'production', t: 'Producción y mezcla', i: 'faders' }];
 const stageBlock = n => { const s = S.goalStages.find(x => x.stage === n); return (s && s.block) || 'guitar'; };
 const stageNums = () => [...new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage).concat(S.goalStages.map(s => s.stage)))].sort((a, b) => a - b);
 function goalGroups(sid, teacher) { // personales primero; luego las etapas en orden
@@ -9816,7 +9830,7 @@ function goalBar(sid) {
   const st = goalStats(sid);
   return `<div class="gprog"><div class="gbar" role="progressbar" aria-valuenow="${st.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${st.pct}%"></i></div>
     <b>${st.n}/${st.total}</b><span class="sub">${st.pct}%</span></div>
-    <p class="sub gcur">${st.total && st.n === st.total ? '¡Todos conseguidos!' : st.cur ? `Etapa actual: <b>${esc(st.cur.num)} · ${esc(st.cur.title)}</b>` : ''}</p>`;
+    <p class="sub gcur">${st.total && st.n === st.total ? `${ic('trophy', 'i ti')}¡Todos conseguidos!` : st.cur ? `Etapa actual: <b>${esc(st.cur.num)} · ${esc(st.cur.title)}</b>` : ''}</p>`;
 }
 function goalRow(g, sid, teacher) {
   const d = goalDoneRow(g.id, sid);
@@ -9852,7 +9866,7 @@ function goalGroupsHtml(sid, teacher, openKeys) {
     const key = 'b-' + b.k;
     const open = openKeys ? openKeys.includes(key) : !!(st.cur && b.groups.some(g => g.key === st.cur.key));
     return `<details class="gblock ${n && d === n ? 'full' : ''}" data-g="${key}" ${open ? 'open' : ''}>
-      <summary><span class="gst">${esc(b.t)}</span><span class="gcount">${d}/${n}</span>${ic('chev')}</summary>
+      <summary><span class="gicon">${ic(b.i)}</span><span class="gst">${esc(b.t)}</span><span class="gcount">${d}/${n}</span>${ic('chev')}</summary>
       <div class="gstages">${b.groups.map(stageHtml).join('')}</div>
     </details>`;
   }).join('');
@@ -9862,14 +9876,14 @@ function goalsPanel() {
   const sid = S.user.id;
   if (!goalsFor(sid).length) return '';
   return `<section class="panel goals" id="goalsPanel">
-    <div class="dhead" style="margin:0 0 10px"><h2 class="h2" style="margin:0">Mis objetivos</h2><span class="chip">${ic('lock')} Solo tú y tu profesor</span></div>
+    <div class="dhead" style="margin:0 0 10px"><h2 class="h2 ghead" style="margin:0"><span class="gicon">${ic('target')}</span>Mis objetivos</h2><span class="chip">${ic('lock')} Solo tú y tu profesor</span></div>
     ${goalBar(sid)}
     <div class="gstages">${goalGroupsHtml(sid, false)}</div>
   </section>`;
 }
 // Profesor: resumen en la ficha del alumno
 function goalsFichaHtml(sid) {
-  return `<div class="dhead" style="margin:18px 0 8px"><h2 class="h2" style="margin:0">${esc(MODULE_GOALS)}</h2>
+  return `<div class="dhead" style="margin:18px 0 8px"><h2 class="h2 ghead" style="margin:0"><span class="gicon">${ic('target')}</span>${esc(MODULE_GOALS)}</h2>
       <div class="chips"><button class="btn sm primary" data-action="goals-open" data-id="${sid}">Marcar objetivos</button></div></div>
     <div class="agebox">${S.goalItems.length || goalsFor(sid).length ? goalBar(sid) : '<p class="sub" style="margin:0">Aún no hay objetivos. Crea la lista general con "Editar lista general".</p>'}</div>`;
 }
@@ -9877,7 +9891,7 @@ let goalReturn = null; // { sid } o { catalog: true }: adónde volver al guardar
 function goalsModal(sid, keepState) {
   const s = S.students.find(x => x.id === sid); if (!s) return;
   const prev = keepState && $('.modal [data-goals]') ? { y: $('.modal').scrollTop, open: $$('.modal details.gstage[open], .modal details.gblock[open]').map(d => d.dataset.g) } : null;
-  openModal(`<div class="modal-head"><h2>Objetivos de ${esc(whoName(sid))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
+  openModal(`<div class="modal-head"><h2 class="ghead"><span class="gicon">${ic('target')}</span>Objetivos de ${esc(whoName(sid))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <p style="margin:0 0 10px"><button class="linkbtn" data-action="open-student" data-id="${sid}">← Volver a la ficha</button></p>
     <div data-goals="${sid}">${goalBar(sid)}
       <p class="sub" style="margin:4px 0 10px">Pulsa el círculo de un objetivo cuando lo consiga: le llegará un aviso y lo celebrará al abrir la app.</p>
@@ -9894,7 +9908,7 @@ function goalsCatalogModal(backSid) {
     <div data-gcat="${backSid || ''}"><p class="sub" style="margin:0 0 12px">La ven todos tus alumnos, cada uno con sus logros. El título y el bloque de cada etapa se guardan al cambiarlos.</p>
     ${nums.map((n, i) => { const items = S.goalItems.filter(g => !g.student_id && g.stage === n).sort(goalSort), b = stageBlock(n);
       const bh = i === 0 || stageBlock(nums[i - 1]) !== b ? GOAL_BLOCKS.find(x => x.k === b) : null; return `
-      ${bh ? `<h3 class="gcat-block">${esc(bh.t)}</h3>` : ''}
+      ${bh ? `<h3 class="gcat-block"><span class="gicon">${ic(bh.i)}</span>${esc(bh.t)}</h3>` : ''}
       <section class="gcat"><div class="gcat-head"><span class="gnum">${n}</span>
         <input type="text" class="gstage-title" data-stage="${n}" maxlength="80" value="${esc(stageTitle(n))}" placeholder="Título de la etapa ${n}" aria-label="Título de la etapa ${n}" data-no-emoji>
         <select class="gstage-block" data-stage="${n}" aria-label="Bloque de la etapa ${n}">${GOAL_BLOCKS.map(x => `<option value="${x.k}" ${x.k === b ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></div>
