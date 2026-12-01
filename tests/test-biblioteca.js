@@ -64,7 +64,17 @@ const path = require('path');
   // Por alumno
   await t.selectOption('[data-cat=status]', 'unassigned'); await t.waitForTimeout(80);
   ok(JSON.stringify((await rows()).sort()) === JSON.stringify(['Catchy Ultimate', 'Judas Priest Essentials']), 'Sin alumno: "Sin asignar a nadie"');
-  await t.selectOption('[data-cat=student]', 's2'); await t.waitForTimeout(80);
+  // Selector de alumno con fotos
+  await t.click('[data-spk=cat] .spk-btn');
+  ok(await t.locator('[data-spk=cat] .spk-list').isVisible(), 'El selector de alumno se abre');
+  ok(await t.locator('[data-spk=cat] .spk-opt[data-v=s1] .av').count() === 1 && await t.locator('[data-spk=cat] .spk-opt[data-v=s2] .av').count() === 1, 'Cada alumno sale con su foto delante del nombre');
+  ok(await t.evaluate(() => !document.querySelector('[data-spk=cat] .spk-opt[data-v=s2] img[src^="javascript"]')), 'La foto maliciosa no se pinta');
+  await t.keyboard.press('Escape'); await t.waitForTimeout(50);
+  ok(!(await t.locator('[data-spk=cat] .spk-list').isVisible()), 'Esc cierra el selector');
+  await t.click('[data-spk=cat] .spk-btn'); await t.click('body', { position: { x: 5, y: 5 } }); await t.waitForTimeout(50);
+  ok(!(await t.locator('[data-spk=cat] .spk-list').isVisible()), 'Pulsar fuera cierra el selector');
+  await t.click('[data-spk=cat] .spk-btn'); await t.click('[data-spk=cat] .spk-opt[data-v=s2]'); await t.waitForTimeout(80);
+  ok(await t.locator('[data-spk=cat] .spk-btn .av').count() === 1 && (await t.textContent('[data-spk=cat] .spk-btn')).includes('Luis'), 'El botón muestra la foto y el nombre del elegido');
   ok(await t.inputValue('[data-cat=status]') === '', 'Al elegir alumno, el estado vuelve a "Todas las suyas"');
   ok(JSON.stringify((await rows()).sort()) === JSON.stringify(['Cliffs of Dover', 'Kind of Blue']), 'Luis: todas las suyas');
   await t.selectOption('[data-cat=status]', 'done'); await t.waitForTimeout(80);
@@ -254,7 +264,7 @@ const path = require('path');
 
   // Móvil
   const m = await start('t1', 390);
-  await m.selectOption('[data-cat=student]', 's1'); await m.waitForTimeout(100);
+  await m.click('[data-spk=cat] .spk-btn'); await m.click('[data-spk=cat] .spk-opt[data-v=s1]'); await m.waitForTimeout(100);
   ok(await m.locator('#catList .tstat-m:visible').count() > 0, 'En el móvil, con alumno elegido, el estado se ve en cada fila');
   ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'En el móvil no hay scroll horizontal');
   await m.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-movil.png'), fullPage: true });
