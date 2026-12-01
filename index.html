@@ -1616,6 +1616,10 @@ html[data-theme="light"] .sll-big b{color:var(--accent)}
 .vd-dur{right:8px}
 .vd-exp{left:8px}
 .vd-gone{display:flex;align-items:center;gap:8px;margin:10px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:14px}
+.vd-off{position:relative;margin:10px auto 4px;border-radius:14px;overflow:hidden;background:#000;max-width:100%}
+.vd-off img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.42) saturate(.6)}
+.vd-off-lbl{position:absolute;inset:0;margin:auto;width:max-content;max-width:90%;height:max-content;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;background:rgba(2,6,16,.7);color:#fff;font-size:14px;font-weight:600}
+.vd-off-lbl svg{width:18px;height:18px;flex:none}
 .vd-gone svg,.msg-story svg{width:18px;height:18px;flex:none}
 .vd-story-box{display:flex;justify-content:center;margin-bottom:10px}
 .vd-story-box:empty{display:none}
@@ -4062,7 +4066,14 @@ const fvExpired = p => !p.video || (p.video_expires_at && new Date(p.video_expir
 const openReport = (type, id) => S.reports.some(r => r.target_type === type && r.target_id === id && !r.resolved);
 function feedVideo(p) {
   if (!p.video_expires_at) return '';
-  if (fvExpired(p)) return `<div class="vd-gone">${VD_ICON}<span>Vídeo no disponible: ha caducado</span></div>`;
+  if (fvExpired(p)) { // la portada se queda (video_poster, o el vídeo aún sin quitar por media_expire); sin ella, la línea de siempre
+    const pv = p.video || p.video_poster;
+    if (!pv) return `<div class="vd-gone">${VD_ICON}<span>Vídeo no disponible: ha caducado</span></div>`;
+    const ar = Math.max(0.5625, Math.min(1.78, pv.w / pv.h)).toFixed(3);
+    return `<div class="vd-off" style="aspect-ratio:${ar};width:min(100%, calc(${ar} * min(70vh, 560px)))">
+      <img data-ph-src="${esc(vdBase('fvideo', p.author_id, p.id, pv))}_t.jpg" alt="">
+      <span class="vd-off-lbl">${VD_ICON}Vídeo caducado</span></div>`;
+  }
   return vdBox('fvideo', p.author_id, p.id, p.video, new Date(p.video_expires_at) > Date.now() ? `Se borra en ${vdLeft(p.video_expires_at)}` : 'Caducado · denunciado');
 }
 

@@ -4338,3 +4338,117 @@ $$;
 revoke execute on function public.member_until_for(uuid, date), public.profiles_member(), public.payments_member_sync(),
   public.member_expiry() from public, anon, authenticated;
 select cron.schedule('member-expiry', '0 7 * * *', $cron$select public.member_expiry()$cron$);
+
+-- =====================================================================
+--  PORTADA DEL VÍDEO CADUCADO (2026-12-01, Yuri): al caducar el vídeo de un post se borra el .mp4,
+--  pero su portada (media: fvideo/<autor>/<post>/<clave>_t.jpg) se queda y el post la enseña
+--  oscurecida con "Vídeo caducado". feed_posts.video_poster = {k,w,h} del vídeo que hubo; solo lo
+--  pone media_expire() (tarea sin sesión): nadie con sesión lo cambia. Los vídeos caducados antes
+--  de esto ya no tienen portada (se borró) y siguen con "Vídeo no disponible".
+-- =====================================================================
+alter table public.feed_posts add column if not exists video_poster jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'feed_posts_video_poster_check') then
+    alter table public.feed_posts add constraint feed_posts_video_poster_check
+      check (video_poster is null or public.photos_ok(jsonb_build_array(video_poster), 1));
+  end if;
+end $$;
+
+create or replace function public.feed_posts_video_ins()
+returns trigger language plpgsql set search_path = public as $$
+declare d int;
+begin
+  new.video_poster := null;
+  if new.video is null then new.video_expires_at := null; return new; end if;
+  d := round(extract(epoch from (coalesce(new.video_expires_at, now()) - now())) / 86400.0);
+  if d not in (1, 3, 7) then d := 1; end if;
+  new.video_expires_at := now() + make_interval(days => d);
+  return new;
+end;
+$$;
+revoke execute on function public.feed_posts_video_ins() from public, anon, authenticated;
+
+create or replace function public.feed_posts_guard()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  new.id := old.id;
+  new.author_id := old.author_id;
+  new.created_at := old.created_at;
+  new.video_expires_at := old.video_expires_at;
+  if new.video is not null then new.video := old.video; end if;
+  if auth.uid() is not null then new.video_poster := old.video_poster; end if; -- solo media_expire
+  if new.body is distinct from old.body or new.link_url is distinct from old.link_url
+     or new.photos is distinct from old.photos then
+    new.edited_at := now();
+  else
+    new.edited_at := old.edited_at;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.feed_posts_guard() from public, anon, authenticated;
+
+create or replace function public.media_expire()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.stories s where s.expires_at <= now() and not public.has_open_report('story', s.id);
+  update public.feed_posts p
+    set video_poster = jsonb_build_object('k', p.video->'k', 'w', p.video->'w', 'h', p.video->'h'), video = null
+    where p.video is not null and p.video_expires_at <= now()
+    and not public.has_open_report('feed_post', p.id);
+  delete from public.video_plays where played_on < (date_trunc('month', now()) - interval '3 months')::date;
+end;
+$$;
+revoke execute on function public.media_expire() from public, anon, authenticated;
+
+-- La portada se ve siempre que el post la tenga (con el vídeo vivo, caducado o ya quitado)
+create or replace function public.media_visible(p_name text)
+returns boolean language plpgsql stable set search_path = public as $$
+declare
+  m text[] := public.media_parse(p_name);
+  own uuid; rid uuid; ph jsonb;
+begin
+  if m is null or auth.uid() is null then return false; end if;
+  own := m[2]::uuid; rid := m[3]::uuid;
+  if own = auth.uid() then return true; end if; -- lo tuyo, siempre (también recién subido)
+  ph := jsonb_build_array(jsonb_build_object('k', m[4]));
+  return case m[1]
+    when 'feed'     then exists (select 1 from public.feed_posts         t where t.id = rid and t.author_id = own and t.photos @> ph)
+    when 'board'    then exists (select 1 from public.board_posts        t where t.id = rid and t.author_id = own and t.photos @> ph)
+    when 'fcomment' then exists (select 1 from public.feed_comments      t where t.id = rid and t.author_id = own and t.photos @> ph)
+    when 'lcomment' then exists (select 1 from public.listening_comments t where t.id = rid and t.author_id = own and t.photos @> ph)
+    when 'dm'       then exists (select 1 from public.dm_messages        t where t.id = rid and t.sender_id = own and t.photos @> ph)
+    when 'story'    then exists (select 1 from public.stories            t where t.id = rid and t.author_id = own and coalesce(t.video, t.photo)->>'k' = m[4])
+    when 'fvideo'   then exists (select 1 from public.feed_posts         t where t.id = rid and t.author_id = own and (
+                                  (t.video->>'k' = m[4] and (m[5] = '_t.jpg' or t.video_expires_at > now()
+                                     or (public.is_teacher() and public.has_open_report('feed_post', t.id))))
+                                  or (m[5] = '_t.jpg' and t.video_poster->>'k' = m[4])))
+    else false end;
+end;
+$$;
+revoke execute on function public.media_visible(text) from public, anon;
+grant  execute on function public.media_visible(text) to authenticated;
+
+create or replace function public.storage_orphans(p_limit int default 500)
+returns table (bucket text, name text) language sql stable security definer set search_path = public as $$
+  select o.bucket_id, o.name
+  from storage.objects o
+  cross join lateral (select public.media_parse(o.name) as m) x
+  where o.bucket_id in ('media', 'video')
+    and o.created_at < now() - case when x.m[1] in ('story', 'fvideo') then interval '2 hours' else interval '1 day' end
+    and not coalesce(
+      (o.bucket_id = 'video') = (x.m[5] = '.mp4') and case x.m[1]
+      when 'feed'     then exists (select 1 from public.feed_posts         t where t.id = x.m[3]::uuid and t.author_id = x.m[2]::uuid and t.photos @> jsonb_build_array(jsonb_build_object('k', x.m[4])))
+      when 'board'    then exists (select 1 from public.board_posts        t where t.id = x.m[3]::uuid and t.author_id = x.m[2]::uuid and t.photos @> jsonb_build_array(jsonb_build_object('k', x.m[4])))
+      when 'fcomment' then exists (select 1 from public.feed_comments      t where t.id = x.m[3]::uuid and t.author_id = x.m[2]::uuid and t.photos @> jsonb_build_array(jsonb_build_object('k', x.m[4])))
+      when 'lcomment' then exists (select 1 from public.listening_comments t where t.id = x.m[3]::uuid and t.author_id = x.m[2]::uuid and t.photos @> jsonb_build_array(jsonb_build_object('k', x.m[4])))
+      when 'dm'       then exists (select 1 from public.dm_messages        t where t.id = x.m[3]::uuid and t.sender_id = x.m[2]::uuid and t.photos @> jsonb_build_array(jsonb_build_object('k', x.m[4])))
+      when 'story'    then exists (select 1 from public.stories            t where t.id = x.m[3]::uuid and t.author_id = x.m[2]::uuid and coalesce(t.video, t.photo)->>'k' = x.m[4])
+      when 'fvideo'   then exists (select 1 from public.feed_posts         t where t.id = x.m[3]::uuid and t.author_id = x.m[2]::uuid
+                                     and (t.video->>'k' = x.m[4] or (x.m[5] = '_t.jpg' and t.video_poster->>'k' = x.m[4])))
+      else false end, false)
+  order by o.created_at
+  limit greatest(1, least(coalesce(p_limit, 500), 1000));
+$$;
+revoke execute on function public.storage_orphans(int) from public, anon, authenticated;
+grant  execute on function public.storage_orphans(int) to service_role;

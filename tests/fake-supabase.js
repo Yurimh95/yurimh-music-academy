@@ -431,6 +431,7 @@
     if (table==='feed_posts'){ // feed_posts_guard: solo cambian texto y enlace; edited_at lo pone la base de datos
       nw.id=old.id; nw.author_id=old.author_id; nw.created_at=old.created_at;
       nw.video_expires_at=old.video_expires_at??null; if(nw.video!=null) nw.video=old.video??null; // el vídeo solo se puede quitar
+      nw.video_poster=old.video_poster??null; // la portada del vídeo caducado solo la pone media_expire
       nw.edited_at=(nw.body!==old.body||nw.link_url!==old.link_url||JSON.stringify(nw.photos||[])!==JSON.stringify(old.photos||[]))?new Date().toISOString():(old.edited_at||null);
       if(!checks.feed_posts(nw)) throw new Error('new row for relation "feed_posts" violates check constraint');
     }
@@ -510,7 +511,7 @@
           if(table==='blocked_emails'){ row.pattern = row.kind==='email' ? emailNorm(row.pattern) : String(row.pattern||'').trim().toLowerCase().replace(/^@+/,''); // blocked_emails_norm_trg
             if(DB.blocked_emails.some(e=>e.kind===row.kind&&e.pattern===row.pattern)) return finish([],'duplicate key value violates unique constraint "blocked_emails_kind_pattern_key"'); }
           if(table==='stories'){ row.created_at=new Date().toISOString(); row.expires_at=new Date(Date.now()+86400000).toISOString(); row.video=row.video||null; row.photo=row.photo||null; row.overlay=row.overlay||{}; } // stories_ins
-          if(table==='feed_posts'){ if(!row.video){ row.video=null; row.video_expires_at=null; } else { let d=Math.round((new Date(row.video_expires_at||Date.now())-Date.now())/86400000); if(![1,3,7].includes(d)) d=1; row.video_expires_at=new Date(Date.now()+d*86400000).toISOString(); } } // feed_posts_video_ins
+          if(table==='feed_posts'){ row.video_poster=null; if(!row.video){ row.video=null; row.video_expires_at=null; } else { let d=Math.round((new Date(row.video_expires_at||Date.now())-Date.now())/86400000); if(![1,3,7].includes(d)) d=1; row.video_expires_at=new Date(Date.now()+d*86400000).toISOString(); } } // feed_posts_video_ins
           if(table==='dm_messages' && row.story_id===undefined) row.story_id=null;
           if(PHOTO_MAX[table] && row.photos===undefined) row.photos=[]; // default '[]' de la columna
           if(pk[table]) delete row.id;
@@ -589,7 +590,7 @@
     const m=phParse(name); if(!m||!me) return false;
     if(m[2]===me) return true;
     if(m[1]==='story') return DB.stories.some(r=>r.id===m[3] && r.author_id===m[2] && storyVisible(r) && (r.video||r.photo).k===m[4]);
-    if(m[1]==='fvideo') return DB.feed_posts.some(r=>r.id===m[3] && r.author_id===m[2] && canRead.feed_posts(r) && r.video && r.video.k===m[4] && (new Date(r.video_expires_at)>Date.now() || (isTeacher() && openReport('feed_post', r.id))));
+    if(m[1]==='fvideo') return DB.feed_posts.some(r=>r.id===m[3] && r.author_id===m[2] && canRead.feed_posts(r) && ((r.video && r.video.k===m[4] && (m[5]==='_t.jpg' || new Date(r.video_expires_at)>Date.now() || (isTeacher() && openReport('feed_post', r.id)))) || (m[5]==='_t.jpg' && r.video_poster && r.video_poster.k===m[4])));
     const [t,f]=PH_T[m[1]];
     return DB[t].some(r=>r.id===m[3] && r[f]===m[2] && canRead[t](r) && (r.photos||[]).some(p=>p.k===m[4]));
   }

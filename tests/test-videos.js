@@ -225,12 +225,21 @@ const path = require('path');
   const fexp = await db(p, path => window.__asUser('s2', () => window.__mediaVisible(path)), `fvideo/s1/${fp.id}/${fp.video.k}.mp4`);
   ok(fexp === false, 'Un vídeo de post caducado deja de verse al momento');
   await p.click('.nav button[data-s=feed]'); await p.waitForTimeout(200);
-  ok(await p.locator(`[data-fpost="${fp.id}"] .vd-gone`).count() === 1 && await p.locator(`[data-fpost="${fp.id}"] .fbody`).count() === 1, 'El post caducado se queda con el texto y "Vídeo no disponible"');
-  // Lo que hace media_expire cada hora: quitar el vídeo (llega en directo como un cambio del post)
-  await db(p, id => window.__rtExternalUpdate('feed_posts', id, { video: null, video_expires_at: new Date(Date.now() - 1000).toISOString() }), fp3.id);
+  ok(await p.locator(`[data-fpost="${fp.id}"] .vd-off`).count() === 1 && await p.locator(`[data-fpost="${fp.id}"] .vd-play`).count() === 0 && await p.locator(`[data-fpost="${fp.id}"] .fbody`).count() === 1, 'El post caducado se queda con el texto y la portada con "Vídeo caducado" (sin ▶)');
+  const thExp = await db(p, path => window.__asUser('s2', () => window.__mediaVisible(path)), `fvideo/s1/${fp.id}/${fp.video.k}_t.jpg`);
+  ok(thExp === true, 'La portada del vídeo caducado se sigue viendo');
+  // Lo que hace media_expire cada hora: quitar el vídeo y guardar su portada (llega en directo como un cambio del post)
+  await db(p, ([id, v]) => window.__rtExternalUpdate('feed_posts', id, { video: null, video_poster: { k: v.k, w: v.w, h: v.h }, video_expires_at: new Date(Date.now() - 1000).toISOString() }), [fp3.id, fp3.video]);
   await p.waitForTimeout(300);
   const c3 = `[data-fpost="${fp3.id}"]`;
-  ok(await p.locator(c3).count() === 1 && /no disponible/.test(await p.locator(`${c3} .vd-gone`).textContent()), 'Un post solo con vídeo NO se borra al caducar: sale "Vídeo no disponible"');
+  ok(await p.locator(c3).count() === 1 && /Vídeo caducado/.test(await p.locator(`${c3} .vd-off`).textContent()), 'Un post solo con vídeo NO se borra al caducar: queda su portada con "Vídeo caducado"');
+  ok(await db(p, path => window.__asUser('s2', () => window.__mediaVisible(path)), `fvideo/s1/${fp3.id}/${fp3.video.k}_t.jpg`) === true
+    && await db(p, path => window.__asUser('s2', () => window.__mediaVisible(path)), `fvideo/s1/${fp3.id}/${fp3.video.k}.mp4`) === false, 'Con el vídeo quitado se ve la portada, pero no el vídeo');
+  await p.screenshot({ path: 'shots/videos-caducado.png' });
+  // Sin portada (vídeos caducados antes de guardarla): la línea de siempre
+  await db(p, id => window.__rtExternalUpdate('feed_posts', id, { video_poster: null }), fp3.id);
+  await p.waitForTimeout(300);
+  ok(/no disponible/.test(await p.locator(`${c3} .vd-gone`).textContent()), 'Sin portada guardada sale "Vídeo no disponible"');
   ok(/Qué tal suena/.test(await p.locator(`${c3} [data-cmpeek]`).textContent()), 'Y conserva sus comentarios');
   ok(await db(p, id => window.__DB.feed_posts.some(x => x.id === id && x.video === null && x.body === ''), fp3.id), 'La base de datos acepta el post sin texto y sin vídeo porque tuvo vídeo');
   // Ajustes: lo gastado este mes
