@@ -229,7 +229,15 @@ const path = require('path');
     ok((await s.textContent('#slList .track:first-of-type .tdue')).includes('28/11/2026'), 'Enseña la fecha de entrega'); }
   ok(await s.evaluate(() => localStorage.getItem('ya-slsort')) === 'recent', 'Se recuerda en el dispositivo');
   await s.click('[data-action=filter][data-f=pend]'); await s.waitForTimeout(80);
-  ok(await s.locator('[data-sl-sort]').count() === 0 && await s.locator('#slList details.fold').count() > 0, 'En Pendientes no sale: manda la fecha límite');
+  ok(await s.locator('#slList details.fold').count() > 0 && !(await s.$$eval('[data-sl-sort] option', o => o.map(x => x.value))).includes('recent'), 'En Pendientes tiene su propio orden (por carpetas) y sin "Últimas entregadas"');
+  // Por duración (2026-12-01, Yuri): las más cortas primero; sin duración, al final
+  { const exp = await s.evaluate(() => { const p = S.assigns.filter(a => !lDone(a)); p[0].item.duration_sec = 3000; p[1].item.duration_sec = 200; return [p[1].item.title, p[0].item.title]; });
+    await s.selectOption('[data-sl-sort]', 'short'); await s.waitForTimeout(80);
+    ok(JSON.stringify(await srows()) === JSON.stringify(exp) && await s.locator('#slList details.fold').count() === 0, 'Pendientes: "Más cortas primero" pone delante la más corta, sin carpetas');
+    await s.selectOption('[data-sl-sort]', 'long'); await s.waitForTimeout(80);
+    ok(JSON.stringify(await srows()) === JSON.stringify(exp.slice().reverse()), '"Más largas primero" al revés');
+    ok(await s.evaluate(() => localStorage.getItem('ya-slsortp')) === 'long' && await s.evaluate(() => localStorage.getItem('ya-slsort')) === 'recent', 'Pendientes recuerda su orden aparte'); }
+  await s.selectOption('[data-sl-sort]', 'folders'); await s.waitForTimeout(80);
   await s.click('[data-action=filter][data-f=done]'); await s.waitForTimeout(80);
   ok((await srows()).length === 2 && await s.locator('#slList details.fold').count() === 0, 'En Escuchados también se aplica');
   await s.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-alumno-recientes.png'), fullPage: true });
