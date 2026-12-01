@@ -561,6 +561,10 @@
       return {data:[{points:as.reduce((t,a)=>t+(a.points||0),0),best_days:best}],error:null}; }
     if(name==='get_dm_contacts') return {data: DB.profiles.filter(p=>p.approved && canDm(me,p.id) && canSeeProfile(p.id)).map(p=>p.id), error:null};
     if(name==='can_dm') return {data: (args.a===me||args.b===me) && canDm(args.a,args.b), error:null}; // solo responde a los implicados
+    if(name==='presence_touch'){ // última entrada + zona horaria; marca leídos los recordatorios nudge_*
+      if(!me) return {data:null,error:null}; window.__presence=window.__presence||{}; window.__presence[me]={at:new Date().toISOString(),tz:args.p_tz||'Europe/Madrid'};
+      (DB.notifications||[]).forEach(n=>{ if(n.user_id===me&&/^nudge_/.test(n.kind)&&!n.read_at) n.read_at=new Date().toISOString(); });
+      return {data:null,error:null}; }
     if(name==='get_push_status'){ // solo el profesor; cuántos dispositivos por persona, nunca las claves
       if(!isTeacher()) return {data:[],error:null};
       const c={}; (DB.push_subscriptions||[]).forEach(x=>{ c[x.user_id]=(c[x.user_id]||0)+1; });

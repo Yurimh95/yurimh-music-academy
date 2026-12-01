@@ -24,6 +24,10 @@ const fmtDay = (iso: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.e
 
 // mine = el aviso no tiene a otra persona detrás (p. ej., el fin de acceso que le llega al propio miembro)
 function texts(kind: string, actor: string, extra: string | null, target: string | null, mine = false): { title: string; body: string } {
+  if (kind.startsWith("nudge_")) { // recordatorios para volver (nudges_run): extra = "cita\ncuerpo", escrito en la base de datos
+    const i = (extra ?? "").indexOf("\n");
+    return i > 0 ? { title: extra!.slice(0, i), body: extra!.slice(i + 1) } : { title: "Yurimh Music Academy", body: extra ?? "Te esperamos" };
+  }
   switch (kind) {
     case "board_post": return { title: "📣 Nuevo aviso", body: extra ?? "Tienes un aviso nuevo" };
     case "assignment": return target // sin target = varias escuchas asignadas de golpe (extra = sus títulos)
@@ -123,7 +127,7 @@ Deno.serve(async (req) => {
     if (p) actor = (p.nickname && p.nickname.trim()) || p.display_name;
   }
   let { title, body } = texts(n.kind, actor, n.extra, n.target_id, !n.actor_id);
-  let tag = `${n.kind}-${n.target_id ?? n.id}`;
+  let tag = n.kind.startsWith("nudge_") ? "nudge" : `${n.kind}-${n.target_id ?? n.id}`; // un recordatorio nuevo sustituye al anterior
   const by = MERGE[n.kind];
   if (by) { // avisos parecidos sin leer: uno solo que sustituye al anterior, igual que en la campanita (Yuri, 2026-11-29)
     const key = by === "actor" ? n.actor_id : by === "target" ? n.target_id : null;

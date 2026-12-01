@@ -7878,10 +7878,8 @@ function notifText(n) {
     case 'video_quota': return n.extra === '100' ? '🎬 Se ha gastado el presupuesto de vídeo de este mes: no se pueden subir vídeos hasta el día 1' : '🎬 Este mes ya se ha usado el <b>70 %</b> del presupuesto de vídeo';
     case 'classmate_request': return `${who} te ha enviado una solicitud para ser compañeros`;
     case 'classmate_accept': return `${who} ha aceptado tu solicitud. Ya sois compañeros`;
-    case 'nudge_homework': case 'nudge_streak': case 'nudge_inactive': case 'nudge_listening': { // extra = "cita
-cuerpo"
-      const [t, b] = String(n.extra || '').split('
-'); return `<b>${esc(t || '')}</b>${b ? ' ' + esc(b) : ''}`; }
+    case 'nudge_homework': case 'nudge_streak': case 'nudge_inactive': case 'nudge_listening': { // extra = "cita\ncuerpo"
+      const [t, b] = String(n.extra || '').split('\n'); return `<b>${esc(t || '')}</b>${b ? ' ' + esc(b) : ''}`; }
     default: return 'Novedad';
   }
 }

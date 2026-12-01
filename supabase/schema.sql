@@ -4469,3 +4469,174 @@ returns table (bucket text, name text) language sql stable security definer set 
 $$;
 revoke execute on function public.storage_orphans(int) from public, anon, authenticated;
 grant  execute on function public.storage_orphans(int) to service_role;
+
+-- =====================================================================
+--  RECORDATORIOS PARA VOLVER (2026-12-01, Yuri): avisos push a alumnos y miembros a las 18:00 de SU hora.
+--  Como mucho uno al día; si coinciden, el más importante:
+--    1. nudge_homework:  deberes que vencen mañana sin marcar (solo alumnos con clases)
+--    2. nudge_streak:    racha de 3+ días en peligro (hoy no ha terminado ninguna y tiene pendientes)
+--    3. nudge_inactive:  7 días sin entrar a la app (otro a los 14; luego nada más)
+--    4. nudge_listening: escuchas pendientes y 4 días sin terminar ninguna (cada 4 días, 3 veces como mucho)
+--  Solo a quien tiene las notificaciones push activadas. No salen en la campanita: se marcan como leídas
+--  solas al entrar en la app (presence_touch). extra = "título\ncuerpo"; el título es una cita clásica
+--  (Yuri: "que suene a prestigioso"; solo citas de atribución comprobada) y las frases van rotando.
+-- =====================================================================
+create table if not exists public.user_presence (
+  user_id      uuid primary key references public.profiles(id) on delete cascade,
+  last_seen_at timestamptz not null default now(),
+  tz           text not null default 'Europe/Madrid' check (char_length(tz) <= 64)
+);
+alter table public.user_presence enable row level security;
+revoke all on public.user_presence from public, anon, authenticated;
+-- Nadie la lee desde la app (sin políticas): solo presence_touch y la tarea de cada hora.
+
+-- Las cuentas que ya existían cuentan como vistas hoy, para no mandar a todos el aviso de 7 días de golpe
+insert into public.user_presence (user_id) select id from public.profiles on conflict do nothing;
+
+-- La app la llama al abrirse y al volver a ella (como mucho una vez cada 10 min)
+create or replace function public.presence_touch(p_tz text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare z text := case when p_tz is not null and exists (select 1 from pg_timezone_names where name = p_tz) then p_tz end;
+begin
+  if auth.uid() is null then return; end if;
+  insert into public.user_presence (user_id, last_seen_at, tz) values (auth.uid(), now(), coalesce(z, 'Europe/Madrid'))
+  on conflict (user_id) do update set last_seen_at = now(), tz = coalesce(z, public.user_presence.tz);
+  update public.notifications set read_at = now()
+   where user_id = auth.uid() and kind like 'nudge\_%' and read_at is null;
+end;
+$$;
+revoke execute on function public.presence_touch(text) from public, anon;
+grant execute on function public.presence_touch(text) to authenticated;
+
+-- Las citas necesitan algo más de sitio que 160 caracteres
+alter table public.notifications drop constraint if exists notifications_extra_check;
+alter table public.notifications add constraint notifications_extra_check check (extra is null or char_length(extra) <= 300);
+
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('board_post', 'assignment', 'dm', 'comment', 'reaction', 'signup', 'report', 'homework',
+                  'mention_feed', 'mention_board', 'mention_listening', 'lesson',
+                  'classmate_request', 'classmate_accept', 'account_deleted', 'goal', 'listening_feedback',
+                  'story_reaction', 'video_quota', 'mention_story', 'reply_feed', 'reply_listening', 'streak', 'rank',
+                  'listening_redo', 'listening_resubmit', 'note_reaction', 'listening_approved', 'listening_note',
+                  'member_expiring', 'member_last_day', 'member_archived',
+                  'nudge_homework', 'nudge_streak', 'nudge_inactive', 'nudge_listening'));
+
+-- Frase número i (empezando en 0) de una lista, dando la vuelta
+create or replace function public.nudge_pick(p text[], i int)
+returns text language sql immutable set search_path = public as $$ select p[1 + (greatest(i, 0) % array_length(p, 1))] $$;
+
+-- Recorta un título largo sin dejarlo a medias: hasta la última palabra entera y "…"
+create or replace function public.nudge_cut(t text, n int)
+returns text language sql immutable set search_path = public as $$
+  select case when char_length(t) <= n then t else regexp_replace(left(t, n - 1), '\s+\S*$', '') || '…' end $$;
+
+-- Lo que le tocaría a una persona ahora mismo (sin mirar la hora): kind, target y "título\ncuerpo", o nada.
+create or replace function public.nudge_for(p_user uuid)
+returns table (kind text, target uuid, msg text) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  p public.profiles; pr public.user_presence; loc date; nm text; k int; t text; tid uuid; n int; s record;
+  since timestamptz; last_done timestamptz; old_pend timestamptz; what text;
+begin
+  select * into p from public.profiles where id = p_user;
+  if not found or p.role <> 'student' or not p.approved or p.archived_at is not null then return; end if;
+  select * into pr from public.user_presence where user_id = p_user;
+  if not found then return; end if;
+  loc := (now() at time zone pr.tz)::date;
+  nm := coalesce(nullif(trim(p.nickname), ''), split_part(trim(p.display_name), ' ', 1));
+
+  -- 1. Deberes que vencen mañana (en su calendario), sin marcar y sin aviso previo de esa tarea
+  if p.membership is null then
+    select count(*), (array_agg(h.id order by h.created_at))[1], (array_agg(h.title order by h.created_at))[1]
+      into n, tid, t
+      from public.homework_tasks h
+     where h.student_id = p_user and h.done_at is null and h.due_date = loc + 1
+       and not exists (select 1 from public.notifications x where x.user_id = p_user and x.kind = 'nudge_homework' and x.target_id = h.id);
+    if n > 0 then
+      select count(*) into k from public.notifications where user_id = p_user and kind = 'nudge_homework';
+      what := case when n > 1 then format('Mañana vencen %s deberes, entre ellos «%s»', n, public.nudge_cut(t, 60))
+                   else format('«%s» vence mañana', public.nudge_cut(t, 80)) end;
+      return query select 'nudge_homework', tid, public.nudge_pick(array[
+        format(E'«Nos hacemos citaristas tocando la cítara.» — Aristóteles\n%s. ¿Un último repaso hoy, %s?', what, nm),
+        format(E'«Quien ha empezado tiene hecha la mitad.» — Horacio\n%s. Cuando lo tengas, márcalo en Deberes', what),
+        format(E'«Apresúrate despacio.» — César Augusto\n%s. Mejor lento y limpio que rápido y sucio', what)], k);
+      return;
+    end if;
+  end if;
+
+  -- 2. Racha en peligro (3 días o más, hoy aún nada terminado y algo pendiente)
+  select * into s from public.listening_streak(p_user);
+  if s.at_risk and s.current_days >= 3 then
+    select count(*) into k from public.notifications where user_id = p_user and kind = 'nudge_streak';
+    return query select 'nudge_streak', null::uuid, public.nudge_pick(array[
+      format(E'«La gota horada la piedra.» — Ovidio\nLlevas %s días seguidos. Termina hoy una escucha y la racha sigue viva', s.current_days),
+      format(E'«Nada grande nace de repente.» — Epicteto\n%s días de racha, %s. Hoy aún no has terminado ninguna escucha', s.current_days, nm),
+      format(E'«Mientras se aplaza, la vida pasa.» — Séneca\nTu racha de %s días está en juego: con una escucha hoy basta', s.current_days)], k);
+    return;
+  end if;
+
+  -- 3. Una semana sin entrar (y otra vez a las dos semanas)
+  select count(*) into n from public.notifications
+   where user_id = p_user and kind = 'nudge_inactive' and created_at > pr.last_seen_at;
+  if (n = 0 and pr.last_seen_at <= now() - interval '7 days') or (n = 1 and pr.last_seen_at <= now() - interval '14 days') then
+    select count(*) into k from public.notifications where user_id = p_user and kind = 'nudge_inactive';
+    return query select 'nudge_inactive', null::uuid, case when n = 0 then
+      public.nudge_pick(array[
+        format(E'«No es que tengamos poco tiempo, sino que perdemos mucho.» — Séneca\nHace una semana que no pasas por la academia, %s. Hay novedades esperándote', nm),
+        format(E'«Carpe diem.» — Horacio\nUna semana sin verte por aquí, %s. Entra a ver qué se cuece en el Inicio', nm),
+        format(E'«Primero di quién quieres ser; luego haz lo que tengas que hacer.» — Epicteto\nHace una semana que no entras, %s. Tu guitarra te espera', nm)], k)
+    else
+      public.nudge_pick(array[
+        format(E'«Recuerda cuánto tiempo llevas aplazándolo.» — Marco Aurelio\nDos semanas sin verte, %s. La academia sigue aquí cuando quieras volver', nm),
+        format(E'«Abraza todas las horas.» — Séneca\nHace dos semanas que no entras, %s. Vuelve cuando quieras: te esperan música, avisos y compañeros', nm)], k)
+    end;
+    return;
+  end if;
+
+  -- 4. Escuchas pendientes y 4 días sin terminar ninguna
+  select count(*), min(a.assigned_at), (array_agg(i.title order by coalesce(a.due_date, '9999-12-31'), a.assigned_at))[1]
+    into n, old_pend, t
+    from public.listening_assignments a join public.listening_items i on i.id = a.item_id
+   where a.student_id = p_user and (not a.listened or a.redo_at is not null)
+     and (a.assigned_at at time zone pr.tz)::date < loc;
+  if n > 0 then
+    select max(completed_at) into last_done from public.listening_assignments where student_id = p_user;
+    since := greatest(old_pend, coalesce(last_done, old_pend));
+    if since <= now() - interval '4 days'
+       and not exists (select 1 from public.notifications where user_id = p_user and kind = 'nudge_listening' and created_at > now() - interval '4 days')
+       and (select count(*) from public.notifications where user_id = p_user and kind = 'nudge_listening' and created_at > since) < 3 then
+      select count(*) into k from public.notifications where user_id = p_user and kind = 'nudge_listening';
+      what := case when n > 1 then format('Tienes %s escuchas pendientes, empezando por «%s»', n, public.nudge_cut(t, 60))
+                   else format('«%s» sigue esperándote', public.nudge_cut(t, 80)) end;
+      return query select 'nudge_listening', null::uuid, public.nudge_pick(array[
+        format(E'«Tenemos dos orejas y una sola boca para escuchar más y hablar menos.» — Zenón de Citio\n%s', what),
+        format(E'«No está en ninguna parte quien está en todas.» — Séneca\n%s. Hoy, un rato de escucha con atención total', what)], k);
+    end if;
+  end if;
+end;
+$$;
+
+-- Cada hora (pg_cron): a quien le toquen las 18:00 en su zona horaria, si tiene push y hoy no ha recibido otro
+create or replace function public.nudges_run(p_force boolean default false)
+returns int language plpgsql security definer set search_path = public as $$
+declare r record; x record; c int := 0;
+begin
+  for r in select pr.user_id from public.user_presence pr
+            join public.profiles p on p.id = pr.user_id
+           where p.role = 'student' and p.approved and p.archived_at is null
+             and (p_force or extract(hour from now() at time zone pr.tz) = 18)
+             and exists (select 1 from public.push_subscriptions s where s.user_id = pr.user_id)
+             and not exists (select 1 from public.notifications n where n.user_id = pr.user_id
+                              and n.kind like 'nudge\_%' and n.created_at > now() - interval '20 hours') loop
+    for x in select * from public.nudge_for(r.user_id) loop
+      insert into public.notifications (user_id, kind, target_id, extra) values (r.user_id, x.kind, x.target, left(x.msg, 300));
+      c := c + 1;
+    end loop;
+  end loop;
+  return c;
+end;
+$$;
+revoke execute on function public.nudge_pick(text[], int), public.nudge_cut(text, int), public.nudge_for(uuid), public.nudges_run(boolean)
+  from public, anon, authenticated;
+select cron.schedule('nudges', '0 * * * *', $cron$select public.nudges_run()$cron$);
