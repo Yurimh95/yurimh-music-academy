@@ -80,7 +80,7 @@ seed.homework_tasks.find(h => h.id === 'h1').due_date = ymd(0);
   // Termina la escucha de hoy (escuchada + 6 respuestas): a tiempo y con ×1 → 20 + 5 min = 25 puntos
   await p.click('[data-action="open-assign"][data-id="r3"]'); await p.waitForTimeout(300);
   for (const k of Object.keys(FULL)) await p.fill(`[data-q="${k}"]`, 'Respuesta ' + k);
-  await p.check('#chkListened');
+  await p.click('[data-action="ls-send"]');
   await p.waitForTimeout(1600);
   let db = await snapshot(p);
   const r3 = db.listening_assignments.find(a => a.id === 'r3');
@@ -113,12 +113,12 @@ seed.homework_tasks.find(h => h.id === 'h1').due_date = ymd(0);
   await p.click('.tabs [data-f="all"]'); await p.waitForTimeout(250);
   await p.click('[data-action="open-assign"][data-id="r4"]'); await p.waitForTimeout(300);
   for (const k of Object.keys(FULL)) await p.fill(`[data-q="${k}"]`, 'Respuesta ' + k);
-  await p.check('#chkListened');
+  await p.click('[data-action="ls-send"]');
   await p.waitForTimeout(1600);
   db = await snapshot(p);
   ok(db.listening_assignments.find(a => a.id === 'r4').points === 13, `Vencida: (20 + 5) × ½ = 13, sin multiplicador (${db.listening_assignments.find(a => a.id === 'r4').points})`);
   ok(await p.evaluate(() => lateOf(S.assigns.find(a => a.id === 'r4')) && !lateOf(S.assigns.find(a => a.id === 'r3'))), 'lateOf: la vencida es tarde, la de hoy no');
-  ok(/mitad/.test(await p.locator('.toast').last().innerText()), 'Aviso: "la mitad, por terminarla tarde"');
+  ok(/mitad/.test((await p.locator('.toast').allInnerTexts()).join(' | ')), 'Aviso: "la mitad, por terminarla tarde"');
   await p.click('.modal [data-action="close"]'); await p.waitForTimeout(400);
 
   // Perfil: su medalla (pública)

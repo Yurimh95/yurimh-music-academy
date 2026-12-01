@@ -399,6 +399,8 @@
     if (table==='listening_assignments' && !isTeacher()) {
       if (nw.item_id!==old.item_id||nw.student_id!==old.student_id||nw.note!==old.note||nw.due_date!==old.due_date
           ||JSON.stringify(nw.review_notes||{})!==JSON.stringify(old.review_notes||{})||JSON.stringify(nw.review_kinds||{})!==JSON.stringify(old.review_kinds||{})||(nw.redo_count||0)!==(old.redo_count||0)) throw new Error('Solo el profesor puede modificar esos campos');
+      // Enviar exige las 6 respuestas (2026-12-01); las antiguas enviadas a medias se pueden seguir tocando
+      if (nw.listened && !answersFull(nw.answers) && (!old.listened || answersFull(old.answers))) throw new Error('answers_incomplete');
       nw.teacher_read_at = JSON.stringify(nw.answers)!==JSON.stringify(old.answers) ? null : (old.teacher_read_at||null);
       // Corrección pedida: el alumno solo puede darla por enviada, y con todo hecho
       if (!old.redo_at) nw.redo_at=null;

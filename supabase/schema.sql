@@ -3893,6 +3893,12 @@ begin
     or new.redo_count  is distinct from old.redo_count then
       raise exception 'Solo el profesor puede modificar esos campos';
     end if;
+    -- Enviar (listened = true) exige las 6 respuestas (2026-12-01, Yuri: llegaban a medias). Las que ya estaban
+    -- enviadas a medias de antes (p. ej. contestadas por WhatsApp) se pueden seguir tocando.
+    if new.listened and not public.listening_answers_full(new.answers)
+       and (not old.listened or public.listening_answers_full(old.answers)) then
+      raise exception 'answers_incomplete';
+    end if;
     -- La aprobación solo la pone el profesor; si el alumno cambia sus respuestas, deja de estar aprobada
     new.teacher_read_at := case when new.answers is distinct from old.answers then null else old.teacher_read_at end;
     -- Corrección pedida: el alumno solo puede darla por enviada, y con todo hecho
