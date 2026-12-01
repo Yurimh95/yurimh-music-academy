@@ -2,25 +2,25 @@
 -- Primera versión 2026-11-23 (documento "Lecciones Clases de Guitarra" de Yuri); reescrita y ampliada el 2026-12-01.
 -- Solo inserta si no hay ningún objetivo general; no duplica. En producción la lista se cambió por id para conservar los logros.
 
-insert into public.goals_stages (stage, title) values
-  (1, 'Primeros pasos'),
-  (2, 'Técnica de base'),
-  (3, 'Armonía básica y formación de acordes'),
-  (4, 'Primeros acordes y punteos'),
-  (5, 'Cejilla'),
-  (6, 'Rock y power chords'),
-  (7, 'Arpegios con los dedos'),
-  (8, 'Escalas'),
-  (9, 'Técnica solista'),
-  (10, 'Melodía e improvisación'),
-  (11, 'Canciones y oído'),
-  (12, 'Recursos de guitarra solista'),
-  (13, 'Guitarra rítmica de metal'),
-  (14, 'Técnica avanzada'),
-  (15, 'Teoría avanzada'),
-  (16, 'Composición'),
-  (17, 'Banda sonora y música orquestal'),
-  (18, 'Producción y mezcla')
+insert into public.goals_stages (stage, title, block) values
+  (1, 'Primeros pasos', 'guitar'),
+  (2, 'Técnica de base', 'guitar'),
+  (3, 'Armonía básica y formación de acordes', 'guitar'),
+  (4, 'Primeros acordes y punteos', 'guitar'),
+  (5, 'Cejilla', 'guitar'),
+  (6, 'Rock y power chords', 'guitar'),
+  (7, 'Arpegios con los dedos', 'guitar'),
+  (8, 'Escalas', 'guitar'),
+  (9, 'Técnica solista', 'guitar'),
+  (10, 'Melodía e improvisación', 'guitar'),
+  (11, 'Canciones y oído', 'guitar'),
+  (12, 'Recursos de guitarra solista', 'guitar'),
+  (13, 'Guitarra rítmica de metal', 'guitar'),
+  (14, 'Técnica avanzada', 'guitar'),
+  (15, 'Teoría avanzada', 'guitar'),
+  (16, 'Composición', 'composition'),
+  (17, 'Banda sonora y música orquestal', 'composition'),
+  (18, 'Producción y mezcla', 'production')
 on conflict (stage) do nothing;
 
 insert into public.goals_items (stage, sort, title, details)
