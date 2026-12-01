@@ -303,7 +303,6 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .gblock>summary::-webkit-details-marker{display:none}
 .gblock>summary>svg{width:16px;height:16px;color:var(--muted);transition:transform .15s}
 .gblock[open]>summary>svg{transform:rotate(180deg)}
-.gblock .gb-ic{font-size:18px;line-height:1}
 .gblock.full>summary .gcount{color:var(--ok)}
 .gblock>.gstages{margin:10px 0 6px}
 .gblock+.gblock,.gstage+.gblock{margin-top:4px}
@@ -6757,7 +6756,7 @@ function stuSummary(x, i) {
       ${box('listen', esc(MODULE_LISTENING), esc(li.t), i.as.length ? `${i.as.length} asignada${i.as.length > 1 ? 's' : ''}${i.unread ? ` · ${i.unread} con respuestas sin leer` : ''}` : '', li.c)}
       ${i.member ? '' : box('hw', esc(MODULE_HOMEWORK), esc(hw.t), pr.done ? `${pr.done} practicado${pr.done > 1 ? 's' : ''} desde su última clase` : '', hw.c)}
       ${box('rank', 'Rango y racha', `${stuMedal(i.rk.tier)}${esc(i.rk.name)}`, `${nfmt(i.rk.points)} puntos · racha de ${daysTxt(i.st.cur)} (récord ${daysTxt(i.st.best)})`)}
-      ${gs && !i.member ? box('goals', '🎯 ' + esc(MODULE_GOALS), `${gs.n} de ${gs.total}`, gs.cur ? `Etapa ${esc(gs.cur.num)} · ${esc(gs.cur.title)}` : '') : ''}
+      ${gs && !i.member ? box('goals', esc(MODULE_GOALS), `${gs.n} de ${gs.total}`, gs.cur ? `Etapa ${esc(gs.cur.num)} · ${esc(gs.cur.title)}` : '') : ''}
     </div>`;
 }
 // PC · Tabla: todo de todos a la vez; se ordena pulsando la cabecera
@@ -6861,13 +6860,13 @@ const SHOWCASE_HW = [
 function memberShowcase() {
   const tab = S.hwTab === 'goals' ? 'goals' : 'tasks', now = Date.now();
   const lock = tab === 'goals'
-    ? ['🎯 Todo lo que se aprende en las clases', 'De tus primeros acordes al sweep picking, los modos griegos, la orquestación y la producción en un DAW. Empiezas en tu punto, estés donde estés, y tu profesor marca cada objetivo que consigues.']
-    : ['📝 Deberes pensados para ti', 'Con las clases particulares, tu profesor te pone deberes a tu medida, ve lo que practicas y te acerca a tus objetivos. Así se ven:'];
+    ? ['Todo lo que se aprende en las clases', 'De tus primeros acordes al sweep picking, los modos griegos, la orquestación y la producción en un DAW. Empiezas en tu punto, estés donde estés, y tu profesor marca cada objetivo que consigues.']
+    : ['Deberes pensados para ti', 'Con las clases particulares, tu profesor te pone deberes a tu medida, ve lo que practicas y te acerca a tus objetivos. Así se ven:'];
   const fake = SHOWCASE_HW.map((h, k) => ({ id: 'sc' + k, title: h.title, details: h.details, due_date: dayKey(new Date(now + h.d * 864e5)), done_at: null, created_at: new Date(now - 864e5).toISOString() }));
   const goals = S.goalItems.some(g => !g.student_id);
   return `<div class="tabs">
       <button class="tab ${tab === 'tasks' ? 'on' : ''}" data-action="hw-tab" data-t="tasks">Deberes</button>
-      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">🎯 Objetivos</button></div>
+      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">Objetivos</button></div>
     <div class="showcase">
       <div class="sc-lock"><div class="sc-t"><b>${lock[0]}</b><span class="sub">${lock[1]}</span></div>
         <button class="btn primary" data-action="want-classes">${ic('lock')} Quiero clases</button></div>
@@ -9132,7 +9131,7 @@ function hwRow(h, teacher = true) {
     <div class="hwbody"><div class="hwtitle">${esc(h.title)}</div>
       ${h.details ? `<div class="hwdet">${linkify(h.details)}</div>` : ''}
       <div class="hwmeta">${d ? `<span class="hwdate ${d.cls}">${esc(d.text)}</span>` : '<span class="hwdate">Sin fecha</span>'}
-        ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">🎯 ${esc(g.title)}</span>` : ''}
+        ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">${esc(g.title)}</span>` : ''}
         ${h.done_at ? `<span class="hwdate ok">Practicada ${timeAgo(h.done_at)}</span>` : ''}</div></div>
     ${teacher ? `<div class="hwtools"><button class="iconbtn sm" data-action="hw-copy" data-id="${h.id}" title="Copiar a otros alumnos" aria-label="Copiar a otros alumnos">${ic('copy')}</button>
       <button class="iconbtn sm" data-action="hw-edit" data-id="${h.id}" title="Editar" aria-label="Editar">${ic('edit')}</button>
@@ -9146,7 +9145,7 @@ function hwCard(h) {
     <div class="hwc-top">${hwCheck(h)}<div class="hwtitle">${esc(h.title)}</div></div>
     ${h.details ? `<div class="hwdet">${linkify(h.details)}</div>` : ''}
     <div class="hwmeta">${d ? `<span class="hwdate ${d.cls}">${esc(d.text)}</span>` : ''}
-      ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">🎯 ${esc(g.title)}</span>` : ''}
+      ${g ? `<span class="hwgoal" title="${esc(goalWhere(g))}">${esc(g.title)}</span>` : ''}
       ${h.done_at ? `<span class="hwdate ok">Practicada ${timeAgo(h.done_at)}</span>` : `<span class="hwago">Puesto ${timeAgo(h.created_at)}</span>`}</div>
   </article>`;
 }
@@ -9174,7 +9173,7 @@ function homeworkStudent() {
   const tab = hasGoals && S.hwTab === 'goals' ? 'goals' : 'tasks';
   return `${hasGoals ? `<div class="tabs">
       <button class="tab ${tab === 'tasks' ? 'on' : ''}" data-action="hw-tab" data-t="tasks">Deberes${pend.length ? `<span class="n">${pend.length}</span>` : ''}</button>
-      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">🎯 Mis objetivos</button></div>` : ''}
+      <button class="tab ${tab === 'goals' ? 'on' : ''}" data-action="hw-tab" data-t="goals">Mis objetivos</button></div>` : ''}
     ${tab === 'goals' ? goalsPanel() : `${hwProgressHtml()}
     ${pend.length ? `<div class="hwlist hwgrid">${pend.map(hwCard).join('')}</div>` : list.length ? '' : '<div class="empty">No tienes deberes. 🤘</div>'}
     ${done.length ? `<details class="hwdone" ${pend.length ? '' : 'open'}><summary>Practicadas (${done.length})</summary><div class="hwlist hwgrid">${done.slice(0, 40).map(hwCard).join('')}</div></details>` : ''}
@@ -9797,7 +9796,7 @@ const goalsFor = sid => S.goalItems.filter(g => !g.student_id || g.student_id ==
 const goalDoneRow = (gid, sid) => S.goalDone.find(d => d.goal_id === gid && d.student_id === sid);
 const stageTitle = n => (S.goalStages.find(s => s.stage === n) || {}).title || '';
 // Bloques de la lista general (2026-12-01, Yuri): mismos valores que el check goals_stages_block_check
-const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra', i: '🎸' }, { k: 'composition', t: 'Composición y BSO', i: '🎬' }, { k: 'production', t: 'Producción y mezcla', i: '🎚️' }];
+const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra' }, { k: 'composition', t: 'Composición y BSO' }, { k: 'production', t: 'Producción y mezcla' }];
 const stageBlock = n => { const s = S.goalStages.find(x => x.stage === n); return (s && s.block) || 'guitar'; };
 const stageNums = () => [...new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage).concat(S.goalStages.map(s => s.stage)))].sort((a, b) => a - b);
 function goalGroups(sid, teacher) { // personales primero; luego las etapas en orden
@@ -9817,7 +9816,7 @@ function goalBar(sid) {
   const st = goalStats(sid);
   return `<div class="gprog"><div class="gbar" role="progressbar" aria-valuenow="${st.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${st.pct}%"></i></div>
     <b>${st.n}/${st.total}</b><span class="sub">${st.pct}%</span></div>
-    <p class="sub gcur">${st.total && st.n === st.total ? '🏆 ¡Todos conseguidos!' : st.cur ? `Etapa actual: <b>${esc(st.cur.num)} · ${esc(st.cur.title)}</b>` : ''}</p>`;
+    <p class="sub gcur">${st.total && st.n === st.total ? '¡Todos conseguidos!' : st.cur ? `Etapa actual: <b>${esc(st.cur.num)} · ${esc(st.cur.title)}</b>` : ''}</p>`;
 }
 function goalRow(g, sid, teacher) {
   const d = goalDoneRow(g.id, sid);
@@ -9853,7 +9852,7 @@ function goalGroupsHtml(sid, teacher, openKeys) {
     const key = 'b-' + b.k;
     const open = openKeys ? openKeys.includes(key) : !!(st.cur && b.groups.some(g => g.key === st.cur.key));
     return `<details class="gblock ${n && d === n ? 'full' : ''}" data-g="${key}" ${open ? 'open' : ''}>
-      <summary><span class="gb-ic" aria-hidden="true">${b.i}</span><span class="gst">${esc(b.t)}</span><span class="gcount">${d}/${n}</span>${ic('chev')}</summary>
+      <summary><span class="gst">${esc(b.t)}</span><span class="gcount">${d}/${n}</span>${ic('chev')}</summary>
       <div class="gstages">${b.groups.map(stageHtml).join('')}</div>
     </details>`;
   }).join('');
@@ -9863,14 +9862,14 @@ function goalsPanel() {
   const sid = S.user.id;
   if (!goalsFor(sid).length) return '';
   return `<section class="panel goals" id="goalsPanel">
-    <div class="dhead" style="margin:0 0 10px"><h2 class="h2" style="margin:0">🎯 Mis objetivos</h2><span class="chip">${ic('lock')} Solo tú y tu profesor</span></div>
+    <div class="dhead" style="margin:0 0 10px"><h2 class="h2" style="margin:0">Mis objetivos</h2><span class="chip">${ic('lock')} Solo tú y tu profesor</span></div>
     ${goalBar(sid)}
     <div class="gstages">${goalGroupsHtml(sid, false)}</div>
   </section>`;
 }
 // Profesor: resumen en la ficha del alumno
 function goalsFichaHtml(sid) {
-  return `<div class="dhead" style="margin:18px 0 8px"><h2 class="h2" style="margin:0">🎯 ${esc(MODULE_GOALS)}</h2>
+  return `<div class="dhead" style="margin:18px 0 8px"><h2 class="h2" style="margin:0">${esc(MODULE_GOALS)}</h2>
       <div class="chips"><button class="btn sm primary" data-action="goals-open" data-id="${sid}">Marcar objetivos</button></div></div>
     <div class="agebox">${S.goalItems.length || goalsFor(sid).length ? goalBar(sid) : '<p class="sub" style="margin:0">Aún no hay objetivos. Crea la lista general con "Editar lista general".</p>'}</div>`;
 }
@@ -9878,7 +9877,7 @@ let goalReturn = null; // { sid } o { catalog: true }: adónde volver al guardar
 function goalsModal(sid, keepState) {
   const s = S.students.find(x => x.id === sid); if (!s) return;
   const prev = keepState && $('.modal [data-goals]') ? { y: $('.modal').scrollTop, open: $$('.modal details.gstage[open], .modal details.gblock[open]').map(d => d.dataset.g) } : null;
-  openModal(`<div class="modal-head"><h2>🎯 Objetivos de ${esc(whoName(sid))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
+  openModal(`<div class="modal-head"><h2>Objetivos de ${esc(whoName(sid))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <p style="margin:0 0 10px"><button class="linkbtn" data-action="open-student" data-id="${sid}">← Volver a la ficha</button></p>
     <div data-goals="${sid}">${goalBar(sid)}
       <p class="sub" style="margin:4px 0 10px">Pulsa el círculo de un objetivo cuando lo consiga: le llegará un aviso y lo celebrará al abrir la app.</p>
@@ -9895,10 +9894,10 @@ function goalsCatalogModal(backSid) {
     <div data-gcat="${backSid || ''}"><p class="sub" style="margin:0 0 12px">La ven todos tus alumnos, cada uno con sus logros. El título y el bloque de cada etapa se guardan al cambiarlos.</p>
     ${nums.map((n, i) => { const items = S.goalItems.filter(g => !g.student_id && g.stage === n).sort(goalSort), b = stageBlock(n);
       const bh = i === 0 || stageBlock(nums[i - 1]) !== b ? GOAL_BLOCKS.find(x => x.k === b) : null; return `
-      ${bh ? `<h3 class="gcat-block">${bh.i} ${esc(bh.t)}</h3>` : ''}
+      ${bh ? `<h3 class="gcat-block">${esc(bh.t)}</h3>` : ''}
       <section class="gcat"><div class="gcat-head"><span class="gnum">${n}</span>
         <input type="text" class="gstage-title" data-stage="${n}" maxlength="80" value="${esc(stageTitle(n))}" placeholder="Título de la etapa ${n}" aria-label="Título de la etapa ${n}" data-no-emoji>
-        <select class="gstage-block" data-stage="${n}" aria-label="Bloque de la etapa ${n}">${GOAL_BLOCKS.map(x => `<option value="${x.k}" ${x.k === b ? 'selected' : ''}>${x.i} ${esc(x.t)}</option>`).join('')}</select></div>
+        <select class="gstage-block" data-stage="${n}" aria-label="Bloque de la etapa ${n}">${GOAL_BLOCKS.map(x => `<option value="${x.k}" ${x.k === b ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></div>
         <div class="hwlist">${items.map(g => `<div class="hw goal"><div class="hwbody"><div class="hwtitle">${esc(g.title)}</div>${g.details ? `<div class="hwdet">${esc(g.details)}</div>` : ''}</div>
           <div class="hwtools"><button class="iconbtn sm" data-action="goal-edit" data-id="${g.id}" title="Editar" aria-label="Editar">${ic('edit')}</button>
           <button class="iconbtn sm" data-action="goal-delete" data-id="${g.id}" title="Borrar" aria-label="Borrar">×</button></div></div>`).join('')}
