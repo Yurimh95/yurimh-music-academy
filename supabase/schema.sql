@@ -4585,7 +4585,7 @@ begin
       public.nudge_pick(array[
         format(E'«No es que tengamos poco tiempo, sino que perdemos mucho.» — Séneca\nHace una semana que no pasas por la academia, %s. Hay novedades esperándote', nm),
         format(E'«No vivas como si fueras a vivir diez mil años.» — Marco Aurelio\nUna semana sin verte por aquí, %s. Entra a ver qué se cuece en el Inicio', nm),
-        format(E'«Primero di quién quieres ser; luego haz lo que tengas que hacer.» — Epicteto\nHace una semana que no entras, %s. Tu guitarra te espera', nm)], k)
+        format(E'«Si falta un solo cesto de tierra para acabar la montaña y me detengo, soy yo quien se detiene.» — Confucio\nUna semana sin pasar por la academia, %s. Lo que llevas construido sigue en pie: no lo dejes a medias', nm)], k)
     else
       public.nudge_pick(array[
         format(E'«El hierro se oxida por falta de uso; así la inacción agota el vigor de la mente.» — Leonardo da Vinci\nDos semanas sin pasar por la academia, %s. Vuelve antes de que se oxide lo aprendido', nm),
