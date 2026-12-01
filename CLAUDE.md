@@ -1,4 +1,4 @@
-﻿# Yurimh Music Academy · contexto para Claude
+# Yurimh Music Academy · contexto para Claude
 
 Web app para organizar las clases de guitarra de Yuri. Este archivo resume lo que se habló y decidió en la conversación anterior en claude.ai, donde se construyó todo hasta ahora. Léelo entero antes de tocar nada.
 
