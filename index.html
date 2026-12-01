@@ -1841,7 +1841,7 @@ html[data-theme="dark"] .lp-kicker{color:var(--neon)}
 .lp-cover svg{width:26px;height:26px}
 .lp-guar{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:0 0 16px;border-radius:12px;background:rgba(var(--ok-rgb),.08);border:1px solid rgba(var(--ok-rgb),.35)}
 .lp-guar .gicon{color:var(--ok);background:rgba(var(--ok-rgb),.12);border-color:rgba(var(--ok-rgb),.35);box-shadow:none}
-.lp-guar b{display:block;color:var(--strong)}.lp-guar span{font-size:13.5px;color:var(--text)}
+.lp-guar b{display:block;color:var(--strong)}.lp-refund{color:var(--ok);font-weight:800;letter-spacing:.02em}.lp-guar span{font-size:13.5px;color:var(--text)}
 img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-brief{font-size:14px;line-height:1.55;color:var(--text);margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--panel2)}
 .lp-qs{list-style:none;margin:0;padding:0;display:grid;gap:7px}
@@ -4971,7 +4971,7 @@ function viewLanding() {
         <h2>Miembro de la comunidad</h2>
         <p class="lp-amount"><b>${MEMBER_PRICE}</b><span>al mes</span></p>
         <ul class="lp-incl">${['Escuchas guiadas elegidas para ti, con su contexto', 'Explicaciones de Yuri sobre cada escucha, a partir de tus respuestas', 'Mensajes privados con Yuri para pedirle consejo', 'La comunidad: comentarios, publicaciones y stories', 'Rango, racha y medallas'].map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
-        <div class="lp-guar"><span class="gicon">${ic('shield')}</span><div><b>Garantía de ${MEMBER_REFUND_DAYS} días</b><span>Si en los primeros ${MEMBER_REFUND_DAYS} días ves que no es para ti, Yuri te devuelve el dinero completo.</span></div></div>
+        <div class="lp-guar"><span class="gicon">${ic('shield')}</span><div><b>Garantía de ${MEMBER_REFUND_DAYS} días</b><span>Si en los primeros ${MEMBER_REFUND_DAYS} días ves que no es para ti, Yuri <strong class="lp-refund">TE DEVUELVE EL DINERO COMPLETO</strong>.</span></div></div>
         <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes"><h3>Clases particulares con Yuri</h3>
