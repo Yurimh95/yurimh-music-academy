@@ -29,6 +29,7 @@ const { chromium } = require('playwright');
   ok(await p.locator('.lp-medals svg.emb').count() === 4, 'Medallas de rango pintadas');
   ok(await p.locator('.lp-about img[src="yuri.jpg"]').count() === 1 && (await p.locator('.lp-about img').boundingBox()).width >= 200, 'Quién es Yuri: su foto, grande');
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Sin desbordarse a lo ancho');
+  ok(await p.locator('.lp a[href="https://www.instagram.com/yurimh_/"][target=_blank]').count() === 2, 'Enlace a su Instagram (en Quién es Yuri y abajo)');
   await shot(p, 'presentacion.png');
   await p.click('.lp-hero [data-join=member]'); await p.waitForTimeout(200);
   ok(await p.locator('#authForm[data-mode=register]').count() === 1 && await p.locator('input[name=join][value=member]').isChecked(), 'Unirme: registro con "Ser miembro" marcado');

@@ -1865,6 +1865,7 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-medal{container-type:inline-size}.lp-medal svg{width:100%;height:auto;display:block}
 .lp-about{display:flex;gap:48px;align-items:center;margin:40px 0;padding:36px 44px!important}.lp-about img{flex:none;width:300px;height:300px;border-radius:50%;object-fit:cover;border:2px solid rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
 .lp-about h2{margin-bottom:8px!important}
+.lp-ig{display:inline-flex;align-items:center;gap:8px;margin-top:16px;text-decoration:none}.lp-ig svg{width:18px;height:18px}
 .lp-price{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;align-items:start}
 .lp-plan{border-color:rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
 .lp-plan h2{font-size:22px!important;margin-bottom:6px!important}
@@ -2123,6 +2124,7 @@ html[data-theme] .panel.wlc{border-color:rgba(var(--accent-rgb),.45);margin-bott
   <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5V20"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6"/></symbol>
   <!-- Objetivos y bloques (2026-12-01): sustituyen a los emojis 🎯 🎸 🎬 🎚️ 🏆 📝 -->
+  <symbol id="i-insta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4.5"/><circle cx="11" cy="13" r="1.2" fill="currentColor"/><path d="m11 13 8.5-8.5M16.5 4.5h3v3"/></symbol>
   <symbol id="i-guitar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12.4 11.9) scale(1.15) translate(-12 -12) rotate(40 12 12)"><path d="M11 13C10.2 11.4 8.7 10 7.9 10.8c-.7.8.7 2.8.4 4.4-.3 1.4-1.5 2.4-1.2 4.4.3 2 2.5 3.4 4.9 3.4s4.6-1.4 4.9-3.4c.3-2-.9-2.8-1.1-4.2-.2-1.4.8-2.8.2-3.6-.6-.8-2 .2-2.8 1.2"/><path d="M11 13V5.2M13 12.6V5.2"/><path d="M11 5.2V1.4C11 .7 11.6.3 12.2.5l2.4.9c.7.3.8 1.2.2 1.6l-1.2.8c-.4.3-.6.7-.6 1.2v.2"/><path d="M11 1.5h-1.1M11 3.1h-1.1M11 4.7h-1.1"/><path d="M10.2 16.3h3.6M10.2 18.3h3.6M10.7 20.4h2.6"/><circle cx="15.2" cy="20.3" r=".5" fill="currentColor" stroke="none"/></g></symbol>
   <symbol id="i-clapper" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3.7 9 3.1 5.8a1.2 1.2 0 0 1 1-1.4l14.2-2.5a1.2 1.2 0 0 1 1.4 1l.5 2.8z"/><path d="m8.3 3.6 2.5 4.3M14 2.6l2.5 4.3"/></symbol>
@@ -4896,7 +4898,7 @@ function viewAuth(mode = 'login', msg = null, join = null) {
    comunidad de miembros, para convencer al dudoso (claridad, pruebas y poco riesgo; nada de cuentas
    atrás). Tercera persona ("Yuri lee tus respuestas"). La app instalada y las pruebas van directas
    al inicio de sesión (landingSkip). Las piezas de la app (preguntas, medallas) se pintan en directo. */
-const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7; // garantía (Yuri): devuelve el dinero si no convence
+const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7, YURI_INSTAGRAM = 'https://www.instagram.com/yurimh_/'; // garantía (Yuri): devuelve el dinero si no convence
 const landingSkip = () => !!(window.APP_CONFIG && APP_CONFIG.NO_LANDING) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function viewLanding() {
   const th = document.documentElement.dataset.theme;
@@ -4960,7 +4962,8 @@ function viewLanding() {
       <p class="lp-p">Para músicos de cualquier nivel. Si llevas años tocando, te dará lo que ya no encuentras practicando: oído, criterio e ideas nuevas. Si llevas poco, te enseñará a escuchar bien desde el principio.</p></section>
 
     <section class="lp-sec lp-about lp-card"><img src="yuri.jpg" alt="Yuri" loading="lazy"><div><h2>Quién es Yuri</h2>
-      <p>Profesor de guitarra, compositor y productor de bandas sonoras. Da clases de guitarra, composición, teoría y producción, y en esta comunidad comparte la música que le ha formado como músico.</p></div></section>
+      <p>Profesor de guitarra, compositor y productor de bandas sonoras. Da clases de guitarra, composición, teoría y producción, y en esta comunidad comparte la música que le ha formado como músico.</p>
+      <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} @yurimh_ en Instagram</a></div></section>
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
         <h2>Miembro de la comunidad</h2>
@@ -4978,7 +4981,7 @@ function viewLanding() {
 
     <section class="lp-end"><h2>Empieza a escuchar de verdad.</h2>
       <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button></section>
-    <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
+    <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><a class="linkbtn" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">Instagram</a><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
   </div>`;
   window.scrollTo(0, 0);
   // La foto de perfil de Yuri en la app (la misma que ven los alumnos), para el comentario de ejemplo
