@@ -7477,6 +7477,8 @@ async function profileModal(id) {
       ${mine ? '<button class="btn" data-action="section" data-s="profile">Editar mi perfil</button>'
         : p.can_message ? `<button class="btn primary" data-action="dm-open" data-id="${id}">Enviar mensaje</button>`
         : '<span class="sub">No podéis escribiros en privado.</span>'}
+      ${isTeacher() && !mine && !back && p.role === 'student' && S.students.some(s => s.id === id)
+        ? `<button class="btn" data-action="open-student" data-id="${id}">${ic('students')} Ver ficha completa</button>` : ''}
     </div>
     ${!mine && !isTeacher() && p.role === 'student' ? `<div class="mate-box" data-mate-box="${id}">${mateButtons(id)}</div>
       <div class="center" style="margin-top:14px">${S.reports.some(r => r.target_type === 'profile' && r.target_id === id && r.reporter_id === S.user.id)

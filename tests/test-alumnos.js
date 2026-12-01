@@ -81,6 +81,19 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ✓ ' + m); } else { fail
   await p.click('.sp-more'); await w(p);
   ok(await vis() === 4, '"Mostrar menos" las vuelve a plegar');
 
+  // ---------- Perfil público con botón a la ficha ----------
+  await p.click('.nav [data-s=feed]'); await w(p);
+  await p.evaluate(() => profileModal('s1')); await w(p, 300);
+  ok(await p.locator('.modal .pf-head').count() === 1 && await p.locator('.modal [data-action=open-student][data-id=s1]:has-text("Ver ficha completa")').count() === 1, 'Profesor: el perfil de un alumno lleva "Ver ficha completa"');
+  await p.click('.modal [data-action=open-student]'); await w(p, 300);
+  ok(await p.locator('.modal').count() === 0 && await p.locator('.stu-page[data-stu=s1]').count() === 1, 'El botón cierra el perfil y abre su ficha');
+  await p.evaluate(() => profileModal('t1')); await w(p, 300);
+  ok(await p.locator('.modal [data-action=open-student]').count() === 0, 'En su propio perfil no sale');
+  await p.evaluate(() => closeModal());
+  await p.evaluate(() => { profReturn = 's1'; profileModal('s1'); }); await w(p, 300);
+  ok(await p.locator('.modal [data-action=open-student]:has-text("Volver a la ficha")').count() === 1 && await p.locator('.modal [data-action=open-student]:has-text("Ver ficha completa")').count() === 0, 'Viniendo de la ficha solo sale "← Volver a la ficha"');
+  await p.evaluate(() => closeModal());
+
   // ---------- Móvil ----------
   const m = await open({ width: 375, height: 800 }, true);
   await m.click('.tabbar button[data-s=students]'); await w(m);
