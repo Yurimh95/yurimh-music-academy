@@ -4588,8 +4588,9 @@ begin
         format(E'«Primero di quién quieres ser; luego haz lo que tengas que hacer.» — Epicteto\nHace una semana que no entras, %s. Tu guitarra te espera', nm)], k)
     else
       public.nudge_pick(array[
-        format(E'«La suerte está echada.» — Julio César, al cruzar el Rubicón\nDos semanas fuera, %s. Hoy es buen día para cruzar el tuyo: vuelve a la academia', nm),
-        format(E'«Ven a tomarlas.» — Leónidas, en las Termópilas\nDos semanas sin verte, %s. Tu guitarra y tus escuchas siguen aquí: ve a por ellas', nm)], k)
+        format(E'«El hierro se oxida por falta de uso; así la inacción agota el vigor de la mente.» — Leonardo da Vinci\nDos semanas sin pasar por la academia, %s. Vuelve antes de que se oxide lo aprendido', nm),
+        format(E'«Creo que estoy progresando.» — Pau Casals\nLo dijo a los 93 años, cuando le preguntaron por qué seguía practicando a diario. Dos semanas sin verte, %s: vuelve hoy', nm),
+        format(E'«Un viaje de mil millas comienza con un solo paso.» — Lao Tse\nDos semanas fuera, %s. Para volver, basta con abrir la app', nm)], k)
     end;
     return;
   end if;
