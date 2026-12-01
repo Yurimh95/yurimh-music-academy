@@ -1858,12 +1858,12 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-steps li{display:flex;gap:14px}.lp-steps h3{margin-top:2px}
 .lp-num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),var(--neon))}
 .lp-review{max-width:620px;border-left:3px solid var(--warn)}
-.lp-review-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lp-review-h img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+.lp-review-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lp-review-h img{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--panel2);transition:opacity .2s}
 .lp-review-h b{color:var(--strong)}.lp-review p{margin-bottom:8px}
 .lp-rank{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:center}
 .lp-medals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .lp-medal{container-type:inline-size}.lp-medal svg{width:100%;height:auto;display:block}
-.lp-about{display:flex;gap:32px;align-items:center;margin:40px 0}.lp-about img{flex:none;width:220px;height:220px;border-radius:50%;object-fit:cover;border:2px solid rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
+.lp-about{display:flex;gap:48px;align-items:center;margin:40px 0;padding:36px 44px!important}.lp-about img{flex:none;width:300px;height:300px;border-radius:50%;object-fit:cover;border:2px solid rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
 .lp-about h2{margin-bottom:8px!important}
 .lp-price{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;align-items:start}
 .lp-plan{border-color:rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
@@ -1886,7 +1886,7 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
   .lp-why,.lp-steps,.lp-rank,.lp-price{grid-template-columns:minmax(0,1fr)}
   .lp-sec{padding:28px 0}.lp-lead{font-size:16.5px}
   .lp-cta,.lp-cta .btn{width:100%}.lp-cta .sub{align-self:center}
-  .lp-about{flex-direction:column;text-align:center}.lp-about img{width:190px;height:190px}
+  .lp-about{flex-direction:column;text-align:center;gap:22px;padding:28px 20px!important}.lp-about img{width:240px;height:240px}
 }
 .linkbtn{font:inherit;font-size:13.5px;font-weight:600;color:var(--accent-hi);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
 .linkbtn:hover{text-decoration:underline;text-underline-offset:3px}
@@ -4948,7 +4948,7 @@ function viewLanding() {
 
     <section class="lp-sec"><h2>Cómo funciona</h2>
       <ol class="lp-steps">${steps.map(([t, d], i) => `<li class="lp-card"><span class="lp-num">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol>
-      <div class="lp-card lp-review"><div class="lp-review-h"><img src="logo.png" alt="" data-tavatar><b>Yuri</b><span class="chip warn">Para revisar</span></div>
+      <div class="lp-card lp-review"><div class="lp-review-h"><img alt="" data-tavatar style="opacity:0"><b>Yuri</b><span class="chip warn">Para revisar</span></div>
         <p>Bien visto el diálogo entre el piano y la orquesta. Fíjate también en el comienzo: el piano toca solo unos acordes graves que crecen como campanas, y hasta después no entra la orquesta con el tema principal. Rachmaninoff retrasa el tema para crear expectación.</p>
         <span class="sub">Ejemplo de explicación de Yuri</span></div></section>
 
@@ -4982,7 +4982,7 @@ function viewLanding() {
   </div>`;
   window.scrollTo(0, 0);
   // La foto de perfil de Yuri en la app (la misma que ven los alumnos), para el comentario de ejemplo
-  sb.rpc('teacher_avatar').then(({ data }) => { const im = $('[data-tavatar]'); if (im && safeAvatar(data)) im.src = data; }).catch(() => {});
+  sb.rpc('teacher_avatar').then(({ data }) => { const im = $('[data-tavatar]'); if (im) { im.src = safeAvatar(data) ? data : 'yuri.jpg'; im.style.opacity = 1; } }).catch(() => { const im = $('[data-tavatar]'); if (im) { im.src = 'yuri.jpg'; im.style.opacity = 1; } });
 }
 
 function viewPending() {
