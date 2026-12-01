@@ -47,6 +47,18 @@ const navTo = async (p, s) => {
   await p.fill('#dmForm textarea','Vale profe, lo repaso'); await p.click('#dmForm button[type=submit]'); await wait(p,400);
   ok((await db(p,()=>window.__DB.dm_messages.filter(m=>m.body==='Vale profe, lo repaso'&&m.sender_id==='s1'&&m.recipient_id==='t1').length))===1
      && (await p.locator('.msg-row.mine:has-text("Vale profe")').count())===1, 'Envía un mensaje al profe (una sola vez, sin duplicar)');
+  { const days = await p.$$eval('#dmThread > *', els => els.map(e => e.classList.contains('msg-day') ? 'D:' + e.textContent : 'M'));
+    const seps = days.filter(x => x.startsWith('D:'));
+    ok(seps.length >= 1 && new Set(seps).size === seps.length && days[0].startsWith('D:') && seps.at(-1) === 'D:Hoy'
+       && seps.slice(0, -1).every(x => /^D:\d{2}\/\d{2}\/\d{4}$/.test(x)), 'Separadores de día en el chat: "Hoy" y dd/mm/aaaa, sin repetirse (' + seps.join(' · ') + ')'); }
+  { // un mensaje de hace 3 días: sale arriba con su fecha y luego "Hoy"
+    const old = await p.evaluate(() => { const d = new Date(Date.now() - 3 * 864e5);
+      window.__rtExternal('dm_messages', { id: 'dold', sender_id: 't1', recipient_id: 's1', body: 'Mensaje antiguo', created_at: d.toISOString(), read_at: d.toISOString() });
+      return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }); });
+    await wait(p, 400);
+    const seps = await p.$$eval('#dmThread > .msg-day', els => els.map(e => e.textContent));
+    const first = await p.$eval('#dmThread > *', e => e.textContent);
+    ok(seps.length === 2 && seps[0] === old && seps[1] === 'Hoy' && first === old, 'Mensaje de otro día con su fecha encima (' + seps.join(' · ') + ')'); }
   await p.screenshot({path:require('path').join(__dirname,'shots','dm_alumna.png')});
 
   await p.click('[data-action=dm-new]'); await wait(p,300);
