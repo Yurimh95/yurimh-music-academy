@@ -44,6 +44,9 @@ const path = require('path');
   ok(await s.evaluate(() => errEs({ message: 'answers_incomplete' })) === 'Para enviarla tienes que responder las 6 preguntas.', 'Error traducido');
 
   // Exportar también pide las 6
+  ok(!(await s.locator('.modal [data-action=exp-txt]').isVisible()), 'Exportar va plegado: los botones no se ven');
+  await s.click('.modal .exp-more > summary'); await s.waitForTimeout(100);
+  ok(await s.locator('.modal .exp-more .btn').count() >= 3, 'Al pulsar «Exportar mis respuestas» salen las opciones');
   await s.click('.modal [data-action=exp-txt]'); await s.waitForTimeout(150);
   ok(await s.locator('.toast').last().innerText().then(t => /responde las 6/.test(t)).catch(() => false), 'Exportar avisa de que faltan respuestas');
 
@@ -95,6 +98,17 @@ const path = require('path');
   ok(await s2.locator('.modal [data-action=ls-comments-see]').count() === 0, 'Sin comentarios no sale «Ver los comentarios»');
   await shot(s2, 'enviar-3-movil');
   await s2.close();
+
+  // ---------- Vista de alumno del profesor: se simula el envío y se ve la invitación ----------
+  const pv = await open('t1');
+  await pv.evaluate(async () => { await enterPreview(); }); await pv.waitForTimeout(300);
+  const pid = await pv.evaluate(() => { const a = S.assigns.find(x => !x.listened && !x.redo_at); studentModal(a.id); return a.id; }); await pv.waitForTimeout(200);
+  for (const k of KEYS) await pv.fill(`[data-q="${k}"]`, 'Prueba ' + k);
+  await pv.click('.modal [data-action=ls-send]'); await pv.waitForTimeout(500);
+  ok(await pv.locator('.modal .ls-sent').count() === 1 && await pv.locator('.modal .ls-cta').count() === 1, 'Vista de alumno: «Enviada» y la invitación a comentar');
+  ok(await pv.evaluate(id => !__DB.listening_assignments.some(a => a.id === id && a.listened), pid), 'Vista de alumno: no se guarda nada');
+  await shot(pv, 'enviar-4-vista-alumno');
+  await pv.close();
 
   console.log(errors.length ? 'ERRORES:\n' + errors.join('\n') : 'Sin errores de consola');
   console.log(fails ? `${fails} FALLOS` : 'TODO OK');
