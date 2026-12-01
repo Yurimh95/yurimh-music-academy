@@ -5,6 +5,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 // Navegación: menú lateral, barra inferior (móvil), barra superior (Mensajes) o menú de la cuenta (Perfil, Ajustes)
 const navTo = async (p, s) => {
+  if (await p.locator(".dm.open .dm-back:visible").count()) { await p.click(".dm.open .dm-back"); await p.waitForTimeout(80); } // móvil: el chat abierto tapa las barras (como WhatsApp)
   const sel = `.nav button[data-s=${s}]:visible, .tabbar button[data-s=${s}]:visible, .top-r button[data-s=${s}]:visible, .stu-tabs button[data-s=${s}]:visible`;
   if (await p.locator(sel).count()) return p.click(sel);
   if (['homework', 'payments', 'agenda'].includes(s) && await p.locator('.nav button[data-s=students]:visible, .tabbar button[data-s=students]:visible').count()) { // profesor: pestañas de Alumnos

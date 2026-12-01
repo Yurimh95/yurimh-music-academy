@@ -1456,9 +1456,18 @@ html[data-theme="light"] .sll-big b{color:var(--accent)}
   .dm-list{max-height:none}
   .dm.open .dm-list{display:none}
   .dm:not(.open) .dm-pane{display:none}
-  /* Chat abierto: hasta justo encima de la barra inferior (barra superior ~66 px, barra inferior ~64 px + zona segura, 10 px de aire) */
-  .main:has(.dm.open){padding-bottom:0}
-  .dm-pane{height:calc(100vh - 140px - env(safe-area-inset-bottom));height:calc(100dvh - 140px - env(safe-area-inset-bottom));min-height:320px}
+  /* Chat abierto a pantalla completa, como WhatsApp e Instagram (Yuri, 2026-12-01): sin barra superior ni inferior;
+     se vuelve con ← o con el Atrás. Alto = la parte visible (--vvh/--vvt, dmViewport), así el teclado no tapa la caja. */
+  body:has(.dm.open) header.top,body:has(.dm.open) .tabbar{display:none}
+  .main:has(.dm.open){padding:0}
+  .dm.open .dm-pane{position:fixed;left:0;right:0;top:var(--vvt,0px);height:100vh;height:var(--vvh,100dvh);z-index:45;border:0;border-radius:0;box-shadow:none}
+  .dm.open .dm-compose{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  /* Mensajes entra por la derecha al deslizar desde el Inicio */
+  .dm.swipe-in{animation:dmSwipeIn .22s ease-out}
+  @keyframes dmSwipeIn{from{transform:translateX(40%);opacity:.4}to{transform:none;opacity:1}}
+  .main.swipe-out{animation:feedSwipeOut .22s ease-out}
+  @keyframes feedSwipeOut{from{transform:translateX(-40%);opacity:.4}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){.dm.swipe-in,.main.swipe-out{animation:none}}
   .dm-back{display:inline-grid}
 }
 
@@ -4855,8 +4864,9 @@ function sections() {
   // top: va en la barra superior (Mensajes) o en el menú de la cuenta (Perfil, Ajustes), no en el menú lateral.
   const list = [
     { id: 'feed', label: 'Inicio', short: 'Inicio', icon: 'home' },
-    { id: 'messages', label: 'Mensajes', short: 'Mensajes', icon: 'chat', n: dmu, badge: dmu ? `${dmu} sin leer` : '', top: true },
     { id: 'board', label: 'Avisos', short: 'Avisos', n: unread, badge: unread ? `${unread} nuevo${unread > 1 ? 's' : ''}` : '' },
+    // Mensajes, tercero: en el centro de la barra inferior del móvil, como en Instagram (Yuri, 2026-12-01)
+    { id: 'messages', label: 'Mensajes', short: 'Mensajes', icon: 'chat', n: dmu, badge: dmu ? `${dmu} sin leer` : '', top: true },
     { id: 'listening', label: MODULE_LISTENING, short: 'Escuchas' },
     // Profesor: Deberes, Pagos y Agenda son pestañas de Alumnos (sub; Yuri, 2026-11-28). El alumno sigue con su sección Deberes.
     { id: 'homework', label: MODULE_HOMEWORK, short: 'Deberes', icon: 'homework', n: hwn, badge: hwn ? `${hwn} pendiente${hwn > 1 ? 's' : ''}` : '', sub: t ? 'students' : '' }
@@ -7214,6 +7224,53 @@ document.addEventListener('click', e => {
   }
   if (dmRxFor && !e.target.closest('#dmRxBox, #dmMenu')) dmRxClose();
 }, true);
+// Móvil, chat a pantalla completa: su alto es la parte visible de la pantalla (sin el teclado). Si estaba abajo del todo, sigue abajo.
+function dmViewport() {
+  const vv = window.visualViewport; if (!vv) return;
+  const r = document.documentElement.style, t = $('#dmThread');
+  const atEnd = t && t.scrollHeight - t.scrollTop - t.clientHeight < 40;
+  r.setProperty('--vvh', vv.height + 'px'); r.setProperty('--vvt', vv.offsetTop + 'px');
+  if (atEnd) requestAnimationFrame(() => { t.scrollTop = t.scrollHeight; });
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', dmViewport); visualViewport.addEventListener('scroll', dmViewport); dmViewport(); }
+// Móvil: deslizar el dedo hacia la izquierda en el Inicio abre Mensajes, y hacia la derecha en la lista de Mensajes vuelve
+// al Inicio, como en Instagram (Yuri, 2026-12-01). Solo en el Inicio y la lista; no si empieza en algo que se desliza
+// de lado (stories, "Para ti", fotos), en un campo de texto o con una ventana abierta.
+let swp = null;
+const swpHScroll = el => {
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+  }
+  return false;
+};
+document.addEventListener('touchstart', e => {
+  swp = null;
+  if (e.touches.length !== 1 || !S.profile || !matchMedia('(max-width:760px)').matches) return;
+  const where = S.section === 'feed' ? 'feed' : S.section === 'messages' && !S.dmWith ? 'inbox' : '';
+  if (!where || $('.backdrop, #lightbox, #watchBox')) return;
+  const t = e.target.closest ? e.target : e.target.parentElement;
+  if (!t || t.closest('input, textarea, select, video, [contenteditable], .rx-pick, .nbox, .memenu, [data-no-swipe]') || swpHScroll(t)) return;
+  const p = e.touches[0];
+  swp = { x: p.clientX, y: p.clientY, at: Date.now(), where };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!swp) return;
+  const p = e.touches[0], dx = p.clientX - swp.x, dy = p.clientY - swp.y;
+  if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) swp = null; // es un desplazamiento vertical
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  const s = swp; swp = null;
+  if (!s || rxOpenEl || dmRxFor) return;
+  const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
+  if (Date.now() - s.at > 800 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+  if (s.where === 'feed' && dx < 0) {
+    actions.section({ dataset: { s: 'messages' } });
+    const d = $('.dm'); if (d) d.classList.add('swipe-in');
+  } else if (s.where === 'inbox' && dx > 0) {
+    actions.section({ dataset: { s: 'feed' } });
+    const m = $('.main'); if (m) m.classList.add('swipe-out');
+  }
+}, { passive: true });
 // Móvil: mantener pulsado el mensaje
 let dmPress = null, dmLongEnd = 0;
 document.addEventListener('touchstart', e => {
