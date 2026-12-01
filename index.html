@@ -4923,7 +4923,7 @@ function viewLanding() {
     ['¿Por qué hay plazas limitadas?', 'Porque Yuri responde y explica personalmente cada escucha a cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
     ['¿Hay que descargar algo?', 'No. Funciona en el navegador y se puede instalar en el móvil como una app, sin pasar por ninguna tienda.'],
     ['Ya doy clases con Yuri, ¿tengo que pagar los ' + MEMBER_PRICE + '?', 'No aparte: si eres alumno de clases particulares, la app completa entra en el precio de tus clases.'],
-    ['¿Cuánto cuestan las clases particulares?', `${CLASS_PRICE} la hora, y la primera clase es gratis. Lo habitual son dos clases a la semana, 8 al mes, que son ${CLASS_MONTH} al mes. La app completa entra en ese precio.`],
+    ['¿Cuánto cuestan las clases particulares?', `${CLASS_PRICE} la hora, y la primera clase es gratis. Lo habitual es una clase de 2 horas a la semana, que son ${CLASS_MONTH} al mes. La app completa entra en ese precio.`],
     ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
   ];
   const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
@@ -4977,7 +4977,7 @@ function viewLanding() {
       <div class="lp-card lp-classes"><h3>Clases particulares con Yuri</h3>
         <p class="lp-cl-tags">Online y presencial · Principiante, intermedio y avanzado<br>Guitarra clásica, acústica y eléctrica</p>
         <div class="lp-cl-price"><p class="lp-amount sm"><b>${CLASS_PRICE}</b><span>la hora</span></p><span class="lp-free">Primera clase gratis</span></div>
-        <p class="sub lp-cl-note">Lo habitual son dos clases a la semana, 8 al mes: ${CLASS_MONTH} al mes.</p>
+        <p class="sub lp-cl-note">Lo habitual es una clase de 2 horas a la semana: ${CLASS_MONTH} al mes.</p>
         <p>Técnica, armonía, improvisación y composición. La app completa entra en el precio de las clases: escuchas, deberes, objetivos y comunidad, sin pagar aparte los ${MEMBER_PRICE} al mes.</p>
         <button class="btn" data-action="auth-mode" data-mode="register" data-join="class">Pedir mi primera clase gratis</button></div></section>
 
