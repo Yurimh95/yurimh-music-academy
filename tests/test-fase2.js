@@ -51,14 +51,16 @@ const navTo = async (p, s) => {
     const seps = days.filter(x => x.startsWith('D:'));
     ok(seps.length >= 1 && new Set(seps).size === seps.length && days[0].startsWith('D:') && seps.at(-1) === 'D:Hoy'
        && seps.slice(0, -1).every(x => /^D:\d{2}\/\d{2}\/\d{4}$/.test(x)), 'Separadores de día en el chat: "Hoy" y dd/mm/aaaa, sin repetirse (' + seps.join(' · ') + ')'); }
-  { // un mensaje de hace 3 días: sale arriba con su fecha y luego "Hoy"
-    const old = await p.evaluate(() => { const d = new Date(Date.now() - 3 * 864e5);
-      window.__rtExternal('dm_messages', { id: 'dold', sender_id: 't1', recipient_id: 's1', body: 'Mensaje antiguo', created_at: d.toISOString(), read_at: d.toISOString() });
-      return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }); });
+  { // mensajes de hace 10, 3 y 1 días: fecha, día de la semana, "Ayer" y luego "Hoy"
+    const exp = await p.evaluate(() => {
+      const at = n => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(12, 0, 0, 0); return d; };
+      [10, 3, 1].forEach(n => { const d = at(n).toISOString();
+        window.__rtExternal('dm_messages', { id: 'dold' + n, sender_id: 't1', recipient_id: 's1', body: 'Mensaje de hace ' + n, created_at: d, read_at: d }); });
+      const w = at(3).toLocaleDateString('es-ES', { weekday: 'long' });
+      return [at(10).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }), w[0].toUpperCase() + w.slice(1), 'Ayer', 'Hoy']; });
     await wait(p, 400);
     const seps = await p.$$eval('#dmThread > .msg-day', els => els.map(e => e.textContent));
-    const first = await p.$eval('#dmThread > *', e => e.textContent);
-    ok(seps.length === 2 && seps[0] === old && seps[1] === 'Hoy' && first === old, 'Mensaje de otro día con su fecha encima (' + seps.join(' · ') + ')'); }
+    ok(JSON.stringify(seps) === JSON.stringify(exp), 'Otros días: fecha, día de la semana y "Ayer" (' + seps.join(' · ') + ')'); }
   await p.screenshot({path:require('path').join(__dirname,'shots','dm_alumna.png')});
 
   await p.click('[data-action=dm-new]'); await wait(p,300);

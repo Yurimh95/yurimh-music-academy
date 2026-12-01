@@ -7068,9 +7068,12 @@ function convTime(iso) { // lista de chats, como WhatsApp: "22:56", "ayer", "lun
   if (diff < 7) return d.toLocaleDateString('es-ES', { weekday: 'long' });
   return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
-function msgDay(iso) { // separador de día en el chat, como WhatsApp: "Hoy" o "18/11/2026"
-  const d = new Date(iso), n = new Date();
-  if (d.toDateString() === n.toDateString()) return 'Hoy';
+function msgDay(iso) { // separador de día en el chat, como WhatsApp: "Hoy", "Ayer", "Lunes" (esta semana) o "18/11/2026"
+  const d = new Date(iso), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const diff = Math.round((day(new Date()) - day(d)) / 864e5);
+  if (diff <= 0) return 'Hoy';
+  if (diff === 1) return 'Ayer';
+  if (diff < 7) { const w = d.toLocaleDateString('es-ES', { weekday: 'long' }); return w[0].toUpperCase() + w.slice(1); }
   return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 function threadInner(id) {
