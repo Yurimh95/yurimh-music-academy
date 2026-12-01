@@ -224,6 +224,7 @@
     listening_comments: r => bodyOk(r,1000) && photosOk(r.photos??[],1) && (!r.parent_id || DB.listening_comments.some(c=>c.id===r.parent_id&&c.item_id===r.item_id&&!c.parent_id&&!isArchived(c.author_id))),
     dm_messages: r => bodyOk(r,2000) && photosOk(r.photos??[],10) && r.sender_id!==r.recipient_id,
     goals_items: r => r.title && String(r.title).trim().length>=1 && String(r.title).length<=200 && (r.student_id || r.stage),
+    goals_stages: r => r.block==null || ['guitar','composition','production'].includes(r.block), // goals_stages_block_check
     homework_tasks: r => r.title && String(r.title).trim().length>=1 && String(r.title).length<=200 && (!r.details || r.details.length<=1500),
     payments_records: r => /^\d{4}-\d{2}-01$/.test(r.period) && ['monthly','class','subscription'].includes(r.kind) && (r.months==null || (r.months>=1 && r.months<=12)) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes==null || (r.classes>=1 && r.classes<=30)),
     payments_plans: r => ['monthly','per_class','free','subscription'].includes(r.mode) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes_per_payment==null || (r.classes_per_payment>=1 && r.classes_per_payment<=30)),
@@ -502,6 +503,7 @@
           if(table==='moderation_reports') row.resolved=false;
           if(table==='classmates'){ row.status=row.status||'pending'; row.accepted_at=row.accepted_at||null;
             if(mateBetween(row.requester_id,row.addressee_id)) return finish([],'duplicate key value violates unique constraint "classmates_pair_uq"'); }
+          if(table==='goals_stages'){ row.block=row.block||'guitar'; }
           if(table==='goals_items'){ row.student_id=row.student_id||null; row.stage=row.stage||null; row.details=row.details||null; row.sort=row.sort||0; }
           if(table==='goals_done'){ row.done_at=row.done_at||new Date().toISOString(); row.seen_at=null; if(DB.goals_done.some(e=>e.goal_id===row.goal_id&&e.student_id===row.student_id)) return finish([],'duplicate key value violates unique constraint'); }
           if(table==='homework_tasks'){ row.created_by=row.created_by||me; row.done_at=row.done_at||null; row.due_date=row.due_date||null; row.details=row.details||null; row.goal_id=row.goal_id||null;

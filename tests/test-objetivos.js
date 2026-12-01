@@ -130,6 +130,48 @@ const navTo = async (p, s) => {
   ok(await p.locator('.modal .celebrate').count()===1 && (await p.textContent('.modal')).includes('cejilla en la 6ª'), 'En directo: celebra al momento');
   await p.context().close();
 
+  // ================= BLOQUES (Guitarra, Composición y BSO, Producción y mezcla) =================
+  p = await open('s1');
+  await goto(p,'homework'); await p.click('.tab[data-t=goals]'); await wait(p,200);
+  ok(await p.locator('#goalsPanel details.gblock').count()===0, 'Con un solo bloque en uso, las etapas van sueltas como antes');
+  const seed = await p.evaluate(()=>window.__DB_SEED);
+  await p.context().close();
+  const bdb = JSON.parse(JSON.stringify(seed));
+  bdb.goals_stages.push({stage:4,title:'Composición',block:'composition'},{stage:5,title:'Producción y mezcla',block:'production'});
+  bdb.goals_items.push({id:'g7',student_id:null,stage:4,title:'Componer una canción completa',details:null,sort:10,created_at:'2026-01-01T00:00:00Z'},
+                       {id:'g8',student_id:null,stage:5,title:'Mezclar un tema',details:null,sort:10,created_at:'2026-01-01T00:00:00Z'});
+  p = await open('s1', undefined, bdb);
+  await goto(p,'homework'); await p.click('.tab[data-t=goals]'); await wait(p,200);
+  const blk = await p.$$eval('#goalsPanel details.gblock', ds=>ds.map(d=>[d.dataset.g, d.open]));
+  ok(JSON.stringify(blk)===JSON.stringify([['b-guitar',true],['b-composition',false],['b-production',false]]), 'Tres bloques: abierto solo el de la etapa actual (Guitarra)');
+  ok(await p.locator('#goalsPanel details.gblock[data-g=b-guitar] details.gstage[data-g=s2][open]').count()===1, 'Dentro, abierta la etapa actual');
+  ok(await p.locator('#goalsPanel > .gstages > details.gstage[data-g=p]').count()===1, 'Los objetivos personales van aparte, encima de los bloques');
+  ok((await p.textContent('#goalsPanel details.gblock[data-g=b-guitar] > summary')).includes('2/4'), 'Cada bloque cuenta sus logros');
+  ok(!(await p.locator('#goalsPanel details.gblock[data-g=b-composition] .gstage').first().isVisible()), 'Los bloques cerrados esconden sus etapas');
+  await p.click('#goalsPanel details.gblock[data-g=b-composition] > summary'); await wait(p,150);
+  ok(await p.locator('#goalsPanel details.gblock[data-g=b-composition][open]').count()===1 && (await p.textContent('#goalsPanel details.gblock[data-g=b-composition]')).includes('Composición'), 'Se abre al pulsarlo');
+  await shot(p,'objetivos-bloques.png');
+  await p.context().close();
+  p = await open('s2', {width:390,height:844}, bdb);
+  await goto(p,'homework'); await p.click('.tab[data-t=goals]'); await wait(p,200);
+  ok(await p.locator('#goalsPanel details.gblock[data-g=b-guitar][open] details.gstage[data-g=s1][open]').count()===1, 'Quien empieza: primer bloque y primera etapa abiertos');
+  await shot(p,'objetivos-bloques-movil.png');
+  await p.context().close();
+  // Profesor: elige el bloque de cada etapa en la lista general
+  p = await open('t1', undefined, bdb);
+  await p.evaluate(()=>goalsCatalogModal()); await wait(p,200);
+  ok(JSON.stringify(await p.$$eval('.modal .gcat-block', hs=>hs.map(h=>h.textContent.trim()))) === JSON.stringify(['🎸 Guitarra','🎬 Composición y BSO','🎚️ Producción y mezcla']), 'Lista general: rótulo de cada bloque');
+  ok(await p.locator('.modal select.gstage-block').count()===5, 'Un selector de bloque por etapa');
+  await p.selectOption('.modal select.gstage-block[data-stage="3"]', 'composition'); await wait(p,300);
+  ok((await snapshot(p)).goals_stages.find(s=>s.stage===3).block==='composition', 'Cambiar el bloque se guarda');
+  ok((await snapshot(p)).goals_stages.find(s=>s.stage===3).title==='Cejilla', 'Sin perder el título de la etapa');
+  ok(await p.locator('.modal').count()===1 && await p.locator('.modal .gcat-block').count()===3, 'La lista sigue abierta con sus rótulos al día');
+  await p.fill('.modal .gstage-title[data-stage="3"]', 'Cejilla y más'); await p.dispatchEvent('.modal .gstage-title[data-stage="3"]','change'); await wait(p,300);
+  ok((await snapshot(p)).goals_stages.find(s=>s.stage===3).block==='composition', 'Cambiar el título no cambia el bloque');
+  const hackB = await p.evaluate(async()=>{ const r = await sb.from('goals_stages').upsert({stage:3,title:'x',block:'jazz'}).select(); return !!r.error; });
+  ok(hackB, 'Solo admite los tres bloques');
+  await p.context().close();
+
   ok(errors.length===0, 'Sin errores de JavaScript' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fails ? `\n${fails} FALLO(S)` : '\nTODO OK');

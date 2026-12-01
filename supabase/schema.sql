@@ -1850,6 +1850,9 @@ create table if not exists public.goals_stages (
   stage  smallint primary key check (stage between 1 and 99),
   title  text check (title is null or char_length(title) <= 80)
 );
+-- Bloque de la etapa (2026-12-01): la lista se agrupa en Guitarra, Composición y BSO, y Producción y mezcla.
+alter table public.goals_stages add column if not exists block text not null default 'guitar'
+  constraint goals_stages_block_check check (block in ('guitar', 'composition', 'production'));
 create table if not exists public.goals_items (
   id          uuid primary key default gen_random_uuid(),
   student_id  uuid references public.profiles(id) on delete cascade,
