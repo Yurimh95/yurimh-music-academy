@@ -156,6 +156,28 @@ const MEMBERS = `(() => {
   ok((await p.textContent('#app')).includes('acceso de miembro'), 'Al entrar ve que su acceso de miembro ha terminado');
   await p.context().close();
 
+  console.log('Ver como miembro (profesor)');
+  p = await open('t1');
+  const before = await p.evaluate(() => JSON.stringify(__DB));
+  await p.click('.avbtn'); await w(p, 120);
+  ok(await p.isVisible('.memenu [data-action=preview-on][data-as=member]') && await p.isVisible('.memenu [data-action=preview-on][data-as=class]'), 'Menú de la cuenta: "Ver como alumno" y "Ver como miembro"');
+  await p.click('.memenu [data-action=preview-on][data-as=member]'); await w(p, 400);
+  ok((await p.textContent('.pvbar')).includes('Vista de miembro') && await p.evaluate(() => meMember() && !isTeacher()), 'Sale la barra "Vista de miembro" y la app se pinta como un miembro');
+  ok((await p.textContent('.avbtn')).includes('Miembro'), 'Arriba, bajo el nombre, pone "Miembro"');
+  await p.evaluate(() => { S.section = 'homework'; render(); }); await w(p);
+  ok(await p.locator('.showcase .sc-lock [data-action=want-classes]').count() === 1 && await p.locator('.showcase .hwcard').count() === 3, 'Deberes: el escaparate con "Quiero clases"');
+  await p.screenshot({ path: path.join(__dirname, 'shots', 'vista-miembro-deberes.png') });
+  await p.click('[data-action=hw-tab][data-t=goals]'); await w(p);
+  ok(await p.locator('.showcase .sc-lock').count() === 1, 'Objetivos: también como escaparate');
+  await p.evaluate(() => { S.section = 'settings'; render(); }); await w(p);
+  ok((await p.textContent('.settings')).includes('Mes de prueba'), 'Ajustes: su mes de prueba');
+  await p.evaluate(() => { S.section = 'feed'; render(); }); await w(p);
+  ok(!(await p.textContent('#app')).includes('Escalas pentatónicas'), 'Sin los deberes ni la clase del alumno de prueba');
+  await p.click('.pvbar [data-action=preview-off]'); await w(p, 500);
+  ok(await p.evaluate(() => isTeacher() && !S.preview), 'Salir vuelve a la cuenta del profesor');
+  ok(await p.evaluate(b => JSON.stringify(__DB) === b, before), 'Mirar como miembro no ha cambiado nada en la base de datos');
+  await p.context().close();
+
   console.log('Móvil');
   p = await open('t1', { width: 390, height: 800 });
   await p.evaluate(() => { S.section = 'payments'; render(); }); await w(p);

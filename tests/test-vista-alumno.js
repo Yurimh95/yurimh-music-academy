@@ -26,9 +26,9 @@ const navTo = async (p, s) => {
   await p.waitForTimeout(400);
 
   await p.click('.avbtn'); await p.waitForTimeout(100);
-  ok(await p.isVisible('.memenu [data-action="preview-on"]'), 'Profesor: "Ver como alumno" en el menú de la cuenta (su foto, arriba)');
+  ok(await p.isVisible('.memenu [data-action="preview-on"][data-as="class"]'), 'Profesor: "Ver como alumno" en el menú de la cuenta (su foto, arriba)');
   const before = await p.evaluate(()=>JSON.stringify(window.__DB));
-  await p.click('.memenu [data-action="preview-on"]');
+  await p.click('.memenu [data-action="preview-on"][data-as="class"]');
   await p.waitForTimeout(300);
   ok(await p.isVisible('.pvbar'), 'Sale la barra "Vista de alumno" con el botón Salir');
   ok(await p.evaluate(()=>!isTeacher() && S.profile.display_name==='Alumno de prueba'), 'La app se pinta como el alumno ficticio');
@@ -72,12 +72,12 @@ const navTo = async (p, s) => {
   await q.addInitScript(`window.__ME="t1"`);
   await q.goto(url); await q.waitForTimeout(400);
   await q.click('.top .avbtn'); await q.waitForTimeout(200);
-  ok(await q.isVisible('.prof-bar [data-action="preview-on"]'), 'Móvil: botón "Ver como alumno" en el Perfil del profesor');
-  await q.click('.prof-bar [data-action="preview-on"]'); await q.waitForTimeout(300);
+  ok(await q.isVisible('.prof-bar [data-action="preview-on"][data-as="class"]'), 'Móvil: botón "Ver como alumno" en el Perfil del profesor');
+  await q.click('.prof-bar [data-action="preview-on"][data-as="class"]'); await q.waitForTimeout(300);
   ok(await q.isVisible('.pvbar') && await q.isVisible('.tabbar'), 'Móvil: vista de alumno con su barra inferior');
   await q.screenshot({ path: shot('vista-alumno-movil.png') });
   await q.click('.tabbar [data-s="profile"]'); await q.waitForTimeout(200);
-  ok(!(await q.isVisible('.prof-bar [data-action="preview-on"]')), 'Móvil: en el perfil del alumno ficticio no sale el botón');
+  ok(!(await q.isVisible('.prof-bar [data-action="preview-on"][data-as="class"]')), 'Móvil: en el perfil del alumno ficticio no sale el botón');
   await q.screenshot({ path: shot('vista-alumno-movil-perfil.png') });
 
   ok(errors.length===0, 'Sin errores en la página'+(errors.length?': '+errors.join(' | '):''));

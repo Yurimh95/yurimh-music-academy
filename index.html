@@ -1234,6 +1234,23 @@ label.f>.emo-wrap{margin-top:6px}
 .save-state.ok{color:var(--ok)}.save-state.bad{color:var(--bad)}
 .exports{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .exports-title{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-top:18px}
+/* Enviar las respuestas de una escucha y la invitación a comentar (2026-12-01) */
+.ls-send{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 4px;padding:14px;border-radius:12px;background:rgba(var(--accent-rgb),.07);border:1px solid rgba(var(--accent-rgb),.25)}
+.ls-send .sub{flex-basis:100%;margin:0}
+.ls-prog{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ls-prog i{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(var(--muted-rgb),.6)}
+.ls-prog i.on{background:var(--accent);border-color:var(--accent)}
+.ls-prog span{margin-left:4px}
+.ls-send .btn.off{opacity:.55;box-shadow:none}
+.ls-sent{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;padding:12px 14px;border-radius:12px;background:rgba(var(--ok-rgb),.08);border:1px solid rgba(var(--ok-rgb),.35)}
+.ls-sent-ic{color:var(--ok);line-height:1.3}
+.ls-sent b{color:var(--ok)}
+.ls-sent .sub{display:block;margin-top:2px}
+.ls-cta{display:flex;gap:12px;align-items:flex-start;margin:10px 0 4px;padding:14px;border-radius:12px;background:rgba(var(--neon-rgb),.08);border:1px solid rgba(var(--neon-rgb),.45)}
+.ls-cta-ic{font-size:26px;line-height:1}
+.ls-cta b{display:block;color:var(--strong)}
+.ls-cta .sub{display:block;margin-top:3px}
+textarea.q-miss{border-color:var(--warn);box-shadow:0 0 0 2px rgba(var(--warn-rgb),.25)}
 
 /* ---------- Escucha analítica: lista tipo "tracklist" ---------- */
 .tracklist{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:6px}
@@ -2050,7 +2067,8 @@ const ERR_CODES = {
 };
 const ERR_TEXTS = [
   [/bad_parent/, 'Ese comentario ya no existe. No se puede responder.'],
-  [/redo_incomplete/, 'Antes de enviarla, marca «Ya lo he escuchado» y responde las 6 preguntas.'],
+  [/redo_incomplete/, 'Antes de enviarla, responde las 6 preguntas.'],
+  [/answers_incomplete/, 'Para enviarla tienes que responder las 6 preguntas.'],
   [/email rate limit|rate limit exceeded.*email/i, ERR_CODES.over_email_send_rate_limit],
   [/rate limit|too many requests/i, ERR_CODES.over_request_rate_limit],
   [/for security purposes, you can only request this after (\d+) seconds?/i, m => `Por seguridad, espera ${m[1]} segundos antes de volver a intentarlo.`],
@@ -2965,7 +2983,7 @@ function updateComments(kind, pid) {
       if (k.f) { t.focus(); try { t.setSelectionRange(k.s, k.s); } catch (_) {} }
     });
   });
-  if (kind === 'feed') updateCmPeek(pid);
+  if (kind === 'feed') updateCmPeek(pid); else lsSendRefresh(); // la invitación a comentar cambia con los comentarios
 }
 // Desde un aviso de respuesta: abre el hilo de la última respuesta de esa persona a un comentario mío y la resalta
 function cmFocusReply(kind, pid, actor) {
@@ -5008,9 +5026,10 @@ function meMenu(prof) {
     <div class="mm-head">${avatarHtml(S.user.id, 40, false)}<div class="mm-who"><b>${esc(S.profile.display_name)}</b><small>${t ? 'Profesor' : meMember() ? 'Miembro' : 'Alumno'}</small></div></div>
     ${item('data-action="section" data-s="profile"', 'profile', 'Tu perfil', prof.badge ? `<span class="nbadge">${prof.badge}</span>` : '')}
     ${item('data-action="section" data-s="settings"', 'gear', 'Ajustes')}
-    ${t && !S.preview ? item('data-action="preview-on"', 'eye', 'Ver como alumno', '<small class="mm-note">Solo para mirar</small>') : ''}
+    ${t && !S.preview ? item('data-action="preview-on" data-as="class"', 'eye', 'Ver como alumno', '<small class="mm-note">Solo para mirar</small>') : ''}
+    ${t && !S.preview ? item('data-action="preview-on" data-as="member"', 'eye', 'Ver como miembro', '<small class="mm-note">Sin clases</small>') : ''}
     <hr>
-    ${item('data-action="logout"', 'logout', S.preview ? 'Salir de la vista de alumno' : 'Cerrar sesión')}
+    ${item('data-action="logout"', 'logout', S.preview ? `Salir de la vista de ${S.preview.member ? 'miembro' : 'alumno'}` : 'Cerrar sesión')}
   </div>`;
 }
 const meMenuClose = () => { if (!S.meOpen) return; S.meOpen = false; const tr = $('.top-r'); if (tr && S.profile) tr.outerHTML = topRight(sections()); };
@@ -5156,11 +5175,11 @@ function homeRail() {
    Cada respuesta se abre en ansReviewModal, que deja pasar a la siguiente sin volver a la lista. */
 const MOD_PAGE = 20;
 const modState = () => S.mod || (S.mod = { tab: 'unread', stu: '', lim: MOD_PAGE });
-const ansUnread = a => answeredCount(a) > 0 && !a.teacher_read_at && !a.redo_at; // por revisar: ni aprobada ni devuelta
+const ansUnread = a => a.listened && answeredCount(a) > 0 && !a.teacher_read_at && !a.redo_at; // por revisar: enviada, ni aprobada ni devuelta (los borradores no cuentan)
 const modActive = () => new Set(S.students.filter(s => s.approved).map(s => s.id));
 function modAnswers(tab) { // respuestas según la pestaña y el alumno elegidos, de la más reciente a la más antigua
   const m = modState(), ok = modActive(), t = tab || m.tab;
-  return S.assigns.filter(a => ok.has(a.student_id) && (a.listened || answeredCount(a) > 0))
+  return S.assigns.filter(a => ok.has(a.student_id) && a.listened) // solo lo enviado: lo que está a medias es un borrador
     .filter(a => (t === 'all' || ansUnread(a)) && (!m.stu || a.student_id === m.stu))
     .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
 }
@@ -5464,7 +5483,7 @@ function postFormModal(id) {
 function profileView() {
   const p = S.profile;
   return `<div class="prof-bar"><span class="sub">Esto es lo que ven los demás de ti.</span>
-    <span style="display:flex;gap:8px">${isTeacher() ? `<button class="btn sm pvbtn only-m" data-action="preview-on">${ic('eye')} Ver como alumno</button>` : ''}
+    <span style="display:flex;gap:8px">${isTeacher() ? `<button class="btn sm pvbtn only-m" data-action="preview-on" data-as="class">${ic('eye')} Ver como alumno</button><button class="btn sm pvbtn only-m" data-action="preview-on" data-as="member">${ic('eye')} Ver como miembro</button>` : ''}
     <button class="btn sm" data-action="section" data-s="settings">${ic('gear')} Ajustes</button></span></div>
   <div class="prof-cols">
     <div class="panel prof-me">
@@ -6022,7 +6041,7 @@ function studentModal(id) {
   const a = S.assigns.find(x => x.id === id);
   if (!a) return;
   const it = a.item, d = dueInfo(a);
-  cur = { id, dirty: false, timer: null, saving: false };
+  cur = { id, dirty: false, timer: null, saving: false, listened: !!a.listened };
   openModal(`
     <div class="modal-head">
       <div class="mhead-cover">${coverHtml(it, 84)}<div><span class="badge">${kindIcon(it.kind)} ${esc(KIND[it.kind] || it.kind)}${durText(it) ? ` · ${esc(durText(it))}` : ''}</span><h2>${esc(it.title)}</h2>${itemMetaHtml(it)}</div></div>
@@ -6033,8 +6052,7 @@ function studentModal(id) {
     <div style="margin:0 0 6px">${rxBar('listening_item', it.id)}</div>
     ${it.brief ? `<div class="callout"><b>Consigna</b>${esc(it.brief)}</div>` : ''}
     ${a.note ? `<div class="callout"><b>Nota para ti</b>${esc(a.note)}</div>` : ''}
-    <div style="margin:14px 0"><label class="chk"><input type="checkbox" id="chkListened" ${a.listened ? 'checked' : ''}> Ya lo he escuchado</label></div>
-    <div data-ansread="${a.id}">${ansReadInner(a)}</div>
+    <div data-ansread="${a.id}" style="margin-top:14px">${ansReadInner(a)}</div>
     <div data-anote="${a.id}|_">${ansNoteInner(a, '_')}</div>
     ${QUESTIONS.map(q => `<label class="f qblock" style="color:inherit;margin:14px 0 4px">
         <span class="q" style="display:block">${esc(q.q)}</span>
@@ -6044,17 +6062,18 @@ function studentModal(id) {
       <span class="save-state" id="saveState">Los cambios se guardan solos</span>
       <button class="btn sm" data-action="save-now">Guardar ahora</button>
     </div>
-    <div class="exports-title">Enviar o exportar mis respuestas</div>
+    <div id="lsSend">${lsSendInner(a)}</div>
+    <div class="exports-title" id="lsGroup">Comentarios del grupo</div>
+    <div class="sub" style="margin:4px 0 8px">Los ven los alumnos que tienen esto asignado y tu profesor. Tus 6 respuestas siguen siendo privadas.</div>
+    ${commentsBlock('listening', it.id)}
+    <div class="exports-title">Exportar mis respuestas</div>
     <div class="exports">
       <button class="btn" data-action="exp-copy">Copiar texto (WhatsApp)</button>
       ${navigator.share ? `<button class="btn violet" data-action="exp-share">Compartir…</button>` : ''}
       <button class="btn" data-action="exp-txt">Descargar TXT</button>
       <button class="btn" data-action="exp-png">Descargar PNG</button>
       ${canShareFiles() ? `<button class="btn violet" data-action="exp-sharepng">Compartir imagen</button>` : ''}
-    </div>
-    <div class="exports-title">Comentarios del grupo</div>
-    <div class="sub" style="margin:4px 0 8px">Los ven los alumnos que tienen esto asignado y tu profesor. Tus respuestas de arriba siguen siendo privadas.</div>
-    ${commentsBlock('listening', it.id)}`,
+    </div>`,
     async () => {
       const c = cur;
       if (c) {
@@ -6083,12 +6102,16 @@ async function saveNow() {
   const c = cur;
   if (!c || !c.dirty || c.saving) return;
   const a = S.assigns.find(x => x.id === c.id);
-  const chk = $('#chkListened');
-  if (!a || !chk) return;
+  if (!a || !$('[data-q]')) return;
   clearTimeout(c.timer);
-  const answers = {};
-  QUESTIONS.forEach(q => { const t = $(`[data-q="${q.k}"]`); answers[q.k] = t ? t.value : ((a.answers || {})[q.k] || ''); });
-  const listened = chk.checked, wasDone = !!a.completed_at, before = wasDone ? null : streakOf(S.user.id);
+  const answers = lsAnswersNow(a);
+  // Enviada y con una respuesta vaciada: vuelve a borrador (la base de datos no deja enviada una incompleta).
+  // Las antiguas que ya se enviaron a medias (contestadas por WhatsApp) se respetan.
+  if (c.listened && !lsFull(answers) && (!a.listened || lsFull(a.answers))) {
+    c.listened = false;
+    toast('Has dejado una respuesta vacía: la escucha vuelve a borrador. Complétala y envíala otra vez', 'warn');
+  }
+  const listened = c.listened, wasDone = !!a.completed_at, before = wasDone ? null : streakOf(S.user.id);
   c.dirty = false; c.saving = true;
   setSaveState('Guardando…');
   const { data, error } = await sb.from('listening_assignments')
@@ -6103,16 +6126,70 @@ async function saveNow() {
   }
   Object.assign(a, data[0]);
   updateAnsRead(a.id); // si ha cambiado respuestas ya leídas, la marca de "leído" se quita
+  lsSendRefresh();
   if (!wasDone && a.completed_at && !isTeacher()) streakAfterComplete(before, a);
   setSaveState('Guardado ✓', 'ok');
   if (c.dirty) c.timer = setTimeout(saveNow, 300); // se escribió algo mientras guardaba
 }
 
+/* ---- Enviar las respuestas (2026-12-01, Yuri: le llegaban a medias) ----
+   Las respuestas se guardan solas como borrador; el profesor no las ve en su cola hasta que el alumno pulsa
+   «Enviar respuestas», que exige las 6 (listened = true; la base de datos lo comprueba: 'answers_incomplete').
+   Al enviarla sale la invitación a comentar en el grupo, para que haya conversación entre alumnos. */
+const lsFull = ans => QUESTIONS.every(q => ((ans || {})[q.k] || '').trim());
+function lsAnswersNow(a) {
+  const answers = {};
+  QUESTIONS.forEach(q => { const t = $(`[data-q="${q.k}"]`); answers[q.k] = t ? t.value : ((a.answers || {})[q.k] || ''); });
+  return answers;
+}
+function lsSendInner(a) {
+  if (isTeacher() || !cur || cur.id !== a.id) return '';
+  if (a.redo_at) return `<div class="ls-send"><button type="button" class="btn primary" data-action="redo-send" data-id="${a.id}">Enviar revisada</button></div>`;
+  const ans = lsAnswersNow(a), n = QUESTIONS.filter(q => (ans[q.k] || '').trim()).length, miss = QUESTIONS.length - n;
+  if (!cur.listened) return `<div class="ls-send">
+      <div class="ls-prog" aria-label="${n} de ${QUESTIONS.length} respuestas">${QUESTIONS.map(q => `<i class="${(ans[q.k] || '').trim() ? 'on' : ''}"></i>`).join('')}<span>${n}/${QUESTIONS.length}</span></div>
+      <button type="button" class="btn primary ${miss ? 'off' : ''}" data-action="ls-send">Enviar respuestas</button>
+      <div class="sub">${miss ? `Te ${miss === 1 ? 'falta 1 respuesta' : `faltan ${miss} respuestas`} para poder enviarla. Mientras, se guardan solas como borrador: ${esc(teacherName())} no las verá hasta que la envíes.`
+        : `¡Ya las tienes todas! Al enviarla, la escucha cuenta como hecha y ${esc(teacherName())} la recibe.`}</div></div>`;
+  const it = a.item || {}, others = cmList('listening').filter(x => x.item_id === it.id && x.author_id !== S.user.id).length;
+  const mine = cmList('listening').some(x => x.item_id === it.id && x.author_id === S.user.id);
+  return `<div class="ls-sent"><span class="ls-sent-ic">${SEEN_ICON}</span><div><b>Enviada a ${esc(teacherName())}</b><span class="sub">Si cambias algo, se actualiza sola. <button type="button" class="linkbtn" data-action="ls-unsend">Deshacer el envío</button></span></div></div>
+    ${mine ? '' : `<div class="ls-cta">
+      <div class="ls-cta-ic" aria-hidden="true">💬</div>
+      <div><b>¿Qué te ha parecido? Cuéntaselo al grupo</b>
+        <span class="sub">${others
+          ? `Tus compañeros ya han dejado ${others === 1 ? '1 comentario' : `${others} comentarios`}: reacciona, contesta o di qué te ha llamado la atención a ti.`
+          : 'Nadie ha comentado todavía: estrena la conversación. Una frase basta: tu momento favorito, algo que te sorprendió…'}
+          Tus 6 respuestas siguen siendo privadas.</span>
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn sm primary" data-action="ls-comment">Comentar</button>${others ? `<button type="button" class="btn sm" data-action="ls-comments-see">Ver los comentarios</button>` : ''}</div></div></div>`}`;
+}
+function lsSendRefresh() {
+  const box = $('#lsSend'), a = cur && S.assigns.find(x => x.id === cur.id);
+  if (box && a) box.innerHTML = lsSendInner(a);
+}
+// Mientras escribe: solo los puntitos, el botón y el texto (sin repintar la invitación)
+function lsProgRefresh() { if (cur && !cur.listened && $('#lsSend .ls-prog')) lsSendRefresh(); }
+// ¿Están las 6? Si no, avisa, marca las vacías y lleva a la primera
+function lsCheck(a) {
+  const ans = lsAnswersNow(a), empty = QUESTIONS.filter(q => !(ans[q.k] || '').trim());
+  if (!empty.length) return true;
+  empty.forEach(q => { const t = $(`[data-q="${q.k}"]`); if (t) t.classList.add('q-miss'); });
+  const t = $(`[data-q="${empty[0].k}"]`); if (t) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
+  toast(`Para enviarla, responde las 6 preguntas (te ${empty.length === 1 ? 'falta 1' : `faltan ${empty.length}`})`, 'warn');
+  return false;
+}
+function lsGoComments(write) {
+  const a = cur && S.assigns.find(x => x.id === cur.id); if (!a) return;
+  const head = $('#lsGroup'), ta = $(`#cmInput-listening-${a.item_id}`);
+  if (write && ta) { ta.scrollIntoView({ block: 'center' }); ta.focus({ preventScroll: true }); }
+  else if (head) head.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 /* ----------------------- Exportaciones del alumno ------------------- */
 function currentExport() {
   const a = S.assigns.find(x => x.id === cur.id);
-  const answers = {};
-  QUESTIONS.forEach(q => { const t = $(`[data-q="${q.k}"]`); answers[q.k] = t ? t.value : ''; });
+  if (!lsCheck(a)) return null; // como enviar: solo con las 6 respuestas (2026-12-01)
+  const answers = lsAnswersNow(a);
   return { name: S.profile.display_name, title: a.item.title, kind: a.item.kind, url: a.item.url, answers };
 }
 function buildText(d, wa) {
@@ -6202,24 +6279,25 @@ function canShareFiles() {
 
 const exportActions = {
   async 'exp-copy'() {
-    const ok = await copyText(buildText(currentExport(), true));
+    const d = currentExport(); if (!d) return;
+    const ok = await copyText(buildText(d, true));
     toast(ok ? 'Texto copiado. Pégalo en WhatsApp' : 'No se pudo copiar', ok ? 'ok' : 'bad');
   },
   async 'exp-share'() {
-    const d = currentExport();
+    const d = currentExport(); if (!d) return;
     try { await navigator.share({ title: d.title, text: buildText(d, true) }); }
     catch (e) { if (e && e.name !== 'AbortError') toast('No se pudo compartir', 'bad'); }
   },
   'exp-txt'() {
-    const d = currentExport();
+    const d = currentExport(); if (!d) return;
     download(new Blob([buildText(d, false)], { type: 'text/plain;charset=utf-8' }), `${slug(d.title)}_${slug(d.name)}.txt`);
   },
   async 'exp-png'() {
-    const d = currentExport();
+    const d = currentExport(); if (!d) return;
     download(await canvasBlob(buildCanvas(d)), `${slug(d.title)}_${slug(d.name)}.png`);
   },
   async 'exp-sharepng'() {
-    const d = currentExport();
+    const d = currentExport(); if (!d) return;
     const blob = await canvasBlob(buildCanvas(d));
     const file = new File([blob], `${slug(d.title)}_${slug(d.name)}.png`, { type: 'image/png' });
     try { await navigator.share({ files: [file], title: d.title }); }
@@ -6787,6 +6865,7 @@ function ansReadInner(a) {
     const comment = `<button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">${hasNotes ? 'Editar comentarios' : 'Comentar sin decidir'}</button>`;
     if (a.redo_at) return `<span class="chip warn">${REDO_ICON} En revisión · ${esc(timeAgo(a.redo_at))}</span><span class="sub">Se la has devuelto; esperando a que la corrija.</span>
       <button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">Editar comentarios</button><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}">Aprobar igualmente</button>`;
+    if (!a.listened) return `<span class="chip">✎ Borrador</span><span class="sub">Aún no la ha enviado: puede seguir cambiando las respuestas.</span>`;
     if (a.teacher_read_at) return `<span class="chip ok">${SEEN_ICON} Aprobada ${esc(timeAgo(a.teacher_read_at))}</span><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}" data-off="1">Quitar aprobación</button>${comment}`;
     return `<span class="rv-dec"><button type="button" class="btn sm primary" data-action="ans-read" data-id="${a.id}">${SEEN_ICON} Aprobar</button><button type="button" class="btn sm warn" data-action="ans-redo" data-id="${a.id}">${REDO_ICON} Para revisar</button></span>${comment}
       ${a.redo_count ? `<span class="sub">La ha revisado ${a.redo_count === 1 ? 'tras devolvérsela' : `tras devolvérsela ${a.redo_count} veces`}.</span>` : ''}`;
@@ -6798,7 +6877,7 @@ function ansReadInner(a) {
   if (a.redo_count && n) return `<div class="callout ans-seen">${SEEN_ICON} <b>Revisada y enviada</b> · ${who} la leerá.</div>`;
   return '';
 }
-const ansReadChip = a => !answeredCount(a) ? '' : a.redo_at ? `<span class="chip warn">${REDO_ICON} En revisión</span>`
+const ansReadChip = a => !answeredCount(a) ? '' : !a.listened ? '<span class="chip">✎ Borrador</span>' : a.redo_at ? `<span class="chip warn">${REDO_ICON} En revisión</span>`
   : a.teacher_read_at ? `<span class="chip ok">${SEEN_ICON} Aprobada</span>` : `<span class="chip acc">Sin leer${a.redo_count ? ` · ${a.redo_count + 1}ª vez` : ''}</span>`;
 function updateAnsRx(aid, qk) { $$(`[data-ansrx="${aid}|${qk}"]`).forEach(el => { el.innerHTML = ansRxInner(aid, qk); }); }
 function updateAnsRead(aid) {
@@ -7841,7 +7920,7 @@ const actions = {
   backdrop(el, e) { if (e.target === el) closeModal(); },
   close() { closeModal(); },
   async logout() { if (S.preview) return exitPreview(); await sb.auth.signOut(); },
-  'preview-on'() { enterPreview(); },
+  'preview-on'(el) { enterPreview(el.dataset.as === 'member'); },
   'preview-off'() { exitPreview(); },
   async recheck() { await route(); },
   'show-new'() { // muestra las publicaciones que han llegado en directo
@@ -8037,16 +8116,32 @@ const actions = {
   'rn-cancel'() { rnReturn(); },
   async 'redo-send'(el) { // el alumno reenvía sus respuestas revisadas
     const a = S.assigns.find(x => x.id === el.dataset.id); if (!a) return;
-    const chk = $('#chkListened'), full = QUESTIONS.every(q => { const t = $(`[data-q="${q.k}"]`); return (t ? t.value : ((a.answers || {})[q.k] || '')).trim(); });
-    if ((chk && !chk.checked) || !full) return toast('Antes de enviarla, marca «Ya lo he escuchado» y responde las 6 preguntas', 'warn');
+    if (!lsCheck(a)) return;
     el.disabled = true;
-    if (cur && cur.id === a.id) { clearTimeout(cur.timer); while (cur.saving) await new Promise(r => setTimeout(r, 80)); cur.dirty = true; await saveNow(); }
+    if (cur && cur.id === a.id) { clearTimeout(cur.timer); while (cur.saving) await new Promise(r => setTimeout(r, 80)); cur.listened = true; cur.dirty = true; await saveNow(); }
     const { data, error } = await sb.from('listening_assignments').update({ redo_at: null }).eq('id', a.id).select();
     el.disabled = false;
     if (error || !data || !data.length) return toast('No se pudo enviar' + (error ? ': ' + errEs(error) : ''), 'bad');
-    Object.assign(a, data[0]); updateAnsRead(a.id);
+    Object.assign(a, data[0]); updateAnsRead(a.id); lsSendRefresh();
     toast(`Enviada. ${teacherName()} recibirá un aviso`, 'ok');
   },
+  async 'ls-send'(el) { // el alumno envía sus respuestas: solo con las 6
+    const a = cur && S.assigns.find(x => x.id === cur.id); if (!a || !lsCheck(a)) return;
+    el.disabled = true;
+    clearTimeout(cur.timer); while (cur.saving) await new Promise(r => setTimeout(r, 80));
+    cur.listened = true; cur.dirty = true; await saveNow();
+    if (!a.listened) { cur.listened = false; lsSendRefresh(); return; } // no se pudo (el error ya ha salido)
+    toast(`Enviada a ${teacherName()}`, 'ok');
+    const cta = $('.ls-cta') || $('.ls-sent'); if (cta) cta.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  },
+  async 'ls-unsend'() {
+    if (!cur) return;
+    clearTimeout(cur.timer); while (cur.saving) await new Promise(r => setTimeout(r, 80));
+    cur.listened = false; cur.dirty = true; await saveNow();
+    toast('Envío deshecho: vuelve a ser un borrador', 'ok');
+  },
+  'ls-comment'() { lsGoComments(true); },
+  'ls-comments-see'() { lsGoComments(false); },
   async 'del-assign'(el) {
     const a = S.assigns.find(x => x.id === el.dataset.id);
     if (!confirm(`¿Quitar este elemento a ${studentName(a.student_id)}?\nSe borrarán también sus respuestas.`)) return;
@@ -8392,7 +8487,7 @@ document.addEventListener('click', async e => {
 
 /* Autoguardado del modal de alumno */
 document.addEventListener('input', e => {
-  if (cur && e.target.matches('[data-q]')) markDirty();
+  if (cur && e.target.matches('[data-q]')) { markDirty(); e.target.classList.remove('q-miss'); lsProgRefresh(); }
   if (e.target.matches('#dmForm textarea')) { const t = e.target; t.style.height = ''; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; } // crece al escribir
   if (e.target.matches('#itemForm [name=url]')) itemUrlChanged(e.target);
   if (e.target.id === 'catQ') { catState().q = e.target.value; const l = $('#catList'); if (l) l.innerHTML = catalogList(); }
@@ -8428,7 +8523,6 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-action]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('change', e => {
-  if (cur && e.target.id === 'chkListened') { markDirty(); clearTimeout(cur.timer); saveNow(); }
   if (e.target.id === 'avatarFile') { const f0 = e.target.files[0]; e.target.value = ''; processAvatar(f0); }
   if (e.target.matches('#assignManyForm input[name=item]')) amCount();
   if (e.target.matches('#assignManyForm input[name=pick], #amShowAll')) amRefresh();
@@ -10328,10 +10422,13 @@ function previewGuard(c) {
 }
 const previewPublicProfile = () => { const p = S.profile; return { id: PREVIEW_ID, public_name: p.display_name, avatar: null, role: 'student', bio: p.bio, instrument: p.instrument, level: p.level, favorites: p.favorites, gear: p.gear }; };
 function previewBar() {
-  return `<div class="pvbar" role="status"><div class="t">${ic('eye')}<div><b>Vista de alumno</b> <span class="sub">· alumno ficticio con datos de ejemplo. Puedes pulsar lo que quieras: no se guarda nada.</span></div></div>
+  const m = S.preview && S.preview.member;
+  return `<div class="pvbar" role="status"><div class="t">${ic('eye')}<div><b>Vista de ${m ? 'miembro' : 'alumno'}</b> <span class="sub">· ${m ? 'miembro ficticio (sin clases, en su mes de prueba)' : 'alumno ficticio'} con datos de ejemplo. Puedes pulsar lo que quieras: no se guarda nada.</span></div></div>
     <button class="btn sm primary" data-action="preview-off">Salir</button></div>`;
 }
-async function enterPreview() {
+// member = true: "Ver como miembro" (2026-12-01): el mismo alumno ficticio, pero miembro de la comunidad en su mes de
+// prueba: sin deberes, clases ni objetivos propios (Deberes y Objetivos le salen como escaparate).
+async function enterPreview(member = false) {
   if (S.preview || !isTeacher()) return;
   if ($('#modalRoot').firstChild) await closeModal();
   const saved = { ...S };
@@ -10346,6 +10443,8 @@ async function enterPreview() {
     favorites: 'Rock, blues y metal', gear: 'Guitarra eléctrica y un ampli pequeño',
     birth_date: '2000-01-01', family_dm_ok: false, install_prompted_at: iso(-30 * DAY), app_installed_at: null, rank_seen: 5
   };
+  if (member) Object.assign(profile, { display_name: 'Miembro de prueba', email: 'miembro@ejemplo.com', membership: 'member',
+    member_since: date(-10), member_until: dayKey(new Date(new Date(addMonthsIso(date(-10), 1) + 'T12:00') - DAY)) });
   // Escuchas: las 6 más recientes del catálogo real (con su portada), cada una en un estado distinto
   let items = S.items.slice(0, 6);
   if (!items.length) items = [['Álbum de ejemplo', 'album'], ['Canción de ejemplo', 'song'], ['Playlist de ejemplo', 'playlist']]
@@ -10372,10 +10471,10 @@ async function enterPreview() {
   const general = S.goalItems.filter(g => !g.student_id).sort(goalSort);
   const stages = [...new Set(general.map(g => g.stage))];
   const doneGoals = general.filter(g => g.stage === stages[0]).concat(general.filter(g => g.stage === stages[1]).slice(0, 2));
-  const goalItems = [{ id: fid(), student_id: PREVIEW_ID, stage: null, title: 'Tocar una canción completa con metrónomo', details: null, sort: 0, created_at: iso(-10 * DAY) }].concat(general);
+  const goalItems = (member ? [] : [{ id: fid(), student_id: PREVIEW_ID, stage: null, title: 'Tocar una canción completa con metrónomo', details: null, sort: 0, created_at: iso(-10 * DAY) }]).concat(general);
   const lessonStart = new Date(now + 2 * DAY); lessonStart.setHours(18, 0, 0, 0);
   Object.assign(S, {
-    preview: { saved }, user: { id: PREVIEW_ID, email: profile.email }, profile,
+    preview: { saved, member }, user: { id: PREVIEW_ID, email: profile.email }, profile,
     items: [], students: [], payPlans: [], payRecords: [], lessonNames: [], recipients: [], reports: [], blocks: [], mates: [], dmRx: [], feedQueue: [],
     assigns, folders: S.folders.filter(f => items.some(i => i.folder_id === f.id)), genres: S.genres.slice(), itemGenres: S.itemGenres.filter(g => itemIds.has(g.item_id)),
     lcomments: S.lcomments.filter(c => itemIds.has(c.item_id)),
@@ -10384,12 +10483,16 @@ async function enterPreview() {
     posts, reads: posts.slice(1).map(p => ({ post_id: p.id, student_id: PREVIEW_ID, read_at: iso(-DAY) })),
     fposts: S.fposts.slice(), fcomments: S.fcomments.slice(), reactions: S.reactions.slice(), dir,
     stories: S.stories.filter(storyLive), storyViews: [], storyRx: [],
-    homework: [
+    homework: member ? [] : [
       { id: fid(), student_id: PREVIEW_ID, title: 'Escalas pentatónicas a 80 bpm', details: 'Las cinco posiciones, subiendo y bajando, con metrónomo.', due_date: date(2), done_at: null, created_by: teacherId, created_at: iso(-3 * DAY) },
       { id: fid(), student_id: PREVIEW_ID, title: 'Repasar el riff de la última clase', details: null, due_date: date(-1), done_at: null, created_by: teacherId, created_at: iso(-6 * DAY) },
       { id: fid(), student_id: PREVIEW_ID, title: 'Cambios de acordes abiertos', details: 'Sol, Do, Re y Mim, un minuto cada cambio.', due_date: null, done_at: iso(-4 * DAY), created_by: teacherId, created_at: iso(-9 * DAY) }
     ],
-    dms: [
+    dms: member ? [
+      { id: fid(), sender_id: teacherId, recipient_id: PREVIEW_ID, body: '¡Bienvenido a la comunidad! Cualquier duda con las escuchas, me escribes por aquí.', created_at: iso(-9 * DAY), read_at: iso(-9 * DAY + 3600000) },
+      { id: fid(), sender_id: PREVIEW_ID, recipient_id: teacherId, body: '¡Gracias! El primer disco me ha encantado.', created_at: iso(-8 * DAY), read_at: iso(-8 * DAY + 600000) },
+      { id: fid(), sender_id: teacherId, recipient_id: PREVIEW_ID, body: 'Te he dejado comentarios en tus respuestas. ¡Échales un ojo!', created_at: iso(-3 * 3600000), read_at: null }
+    ] : [
       { id: fid(), sender_id: teacherId, recipient_id: PREVIEW_ID, body: '¡Hola! ¿Qué tal van las escalas?', created_at: iso(-2 * DAY), read_at: iso(-2 * DAY + 3600000) },
       { id: fid(), sender_id: PREVIEW_ID, recipient_id: teacherId, body: 'Bien, ya me salen a 70 bpm.', created_at: iso(-2 * DAY + 3700000), read_at: iso(-2 * DAY + 4000000) },
       { id: fid(), sender_id: teacherId, recipient_id: PREVIEW_ID, body: 'Genial. En la próxima clase lo vemos.', created_at: iso(-3 * 3600000), read_at: null }
@@ -10397,18 +10500,18 @@ async function enterPreview() {
     dmContacts: [teacherId], dmCan: { [teacherId]: true }, dmWith: null,
     notifs: [
       { id: fid(), user_id: PREVIEW_ID, kind: 'assignment', actor_id: teacherId, target_id: items[0].id, extra: items[0].title, created_at: iso(-2 * DAY), read_at: null },
-      { id: fid(), user_id: PREVIEW_ID, kind: 'homework', actor_id: teacherId, target_id: null, extra: 'Escalas pentatónicas a 80 bpm', created_at: iso(-3 * DAY), read_at: null },
+      ...(member ? [] : [{ id: fid(), user_id: PREVIEW_ID, kind: 'homework', actor_id: teacherId, target_id: null, extra: 'Escalas pentatónicas a 80 bpm', created_at: iso(-3 * DAY), read_at: null }]),
       { id: fid(), user_id: PREVIEW_ID, kind: 'board_post', actor_id: teacherId, target_id: posts[0].id, extra: posts[0].title, created_at: iso(-4 * DAY), read_at: iso(-4 * DAY) }
     ],
     goalStages: S.goalStages.slice(), goalItems,
-    goalDone: doneGoals.map(g => ({ id: fid(), goal_id: g.id, student_id: PREVIEW_ID, done_at: iso(-7 * DAY), seen_at: iso(-7 * DAY) })), goalPending: false,
+    goalDone: member ? [] : doneGoals.map(g => ({ id: fid(), goal_id: g.id, student_id: PREVIEW_ID, done_at: iso(-7 * DAY), seen_at: iso(-7 * DAY) })), goalPending: false,
     rankPending: false,
-    lessons: [{ id: fid(), event_key: 'preview', student_id: PREVIEW_ID, title: 'Clase de guitarra', starts_at: lessonStart.toISOString(), ends_at: new Date(lessonStart.getTime() + 3600000).toISOString() }],
+    lessons: member ? [] : [{ id: fid(), event_key: 'preview', student_id: PREVIEW_ID, title: 'Clase de guitarra', starts_at: lessonStart.toISOString(), ends_at: new Date(lessonStart.getTime() + 3600000).toISOString() }],
     section: ['feed', 'messages', 'board', 'listening', 'homework', 'profile', 'settings'].includes(S.section) ? S.section : 'feed'
   });
   postSeenNow.clear();
   render(); window.scrollTo(0, 0);
-  toast('Estás viendo la app como un alumno. Pulsa «Salir» arriba para volver.', 'ok');
+  toast(`Estás viendo la app como ${member ? 'un miembro de la comunidad' : 'un alumno'}. Pulsa «Salir» arriba para volver.`, 'ok');
 }
 async function exitPreview() {
   if (!S.preview) return;
