@@ -1462,12 +1462,8 @@ html[data-theme="light"] .sll-big b{color:var(--accent)}
   .main:has(.dm.open){padding:0}
   .dm.open .dm-pane{position:fixed;left:0;right:0;top:var(--vvt,0px);height:100vh;height:var(--vvh,100dvh);z-index:45;border:0;border-radius:0;box-shadow:none}
   .dm.open .dm-compose{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-  /* Mensajes entra por la derecha al deslizar desde el Inicio */
-  .dm.swipe-in{animation:dmSwipeIn .22s ease-out}
-  @keyframes dmSwipeIn{from{transform:translateX(40%);opacity:.4}to{transform:none;opacity:1}}
-  .main.swipe-out{animation:feedSwipeOut .22s ease-out}
-  @keyframes feedSwipeOut{from{transform:translateX(-40%);opacity:.4}to{transform:none;opacity:1}}
-  @media (prefers-reduced-motion:reduce){.dm.swipe-in,.main.swipe-out{animation:none}}
+  /* Deslizar entre el Inicio y Mensajes: la otra pantalla asoma por el lado (swpGhost), bajo la barra inferior */
+  .swp-ghost{position:fixed;inset:0;z-index:39;overflow:hidden;pointer-events:none;background:var(--halo),linear-gradient(180deg,var(--bg),var(--bg2));will-change:transform}
   .dm-back{display:inline-grid}
 }
 
@@ -4821,6 +4817,13 @@ function render() {
   if (!['feed', 'messages', 'board', 'listening', 'homework', 'profile', 'settings'].concat(t ? ['students', 'payments', 'agenda', 'mod'] : []).includes(S.section)) S.section = 'feed';
   if (S.section === 'feed' && render._sec !== 'feed') vdArmed.clear(); // al entrar en el Inicio, lo que se vea no arranca solo
   render._sec = S.section;
+  $('#app').innerHTML = `${pageHtml()}${tabbar(sections())}`;
+  histSync();
+  watchPostReads();
+}
+// La página de la sección actual sin la barra inferior. La usa render() y el deslizamiento del móvil (swpGhost).
+function pageHtml() {
+  const t = isTeacher();
   let body;
   switch (S.section) {
     case 'messages': body = messagesView(); break;
@@ -4841,13 +4844,11 @@ function render() {
   const head = grp ? secs.find(s => s.id === 'students') : here;
   // Diseño 2026-11-28 (Yuri, inspirado en Evenant): barra superior a lo ancho con Mensajes, tema, campanita y
   // menú de la cuenta; menú lateral solo con las secciones; el Inicio lleva columna derecha fija (forYou / homeRail).
-  $('#app').innerHTML = `${topbar(here, secs)}<div class="shell">
+  return `${topbar(here, secs)}<div class="shell">
     ${sidebar(secs)}
     <div class="main">${S.preview ? previewBar() : ''}${S.section !== 'feed' && head ? `<div class="phead"><h1 class="sec">${esc(head.label)}</h1></div>` : ''}${grp ? stuTabs() : ''}${body}</div>
   </div>
-  ${tabbar(secs)}`;
-  histSync();
-  watchPostReads();
+`;
 }
 
 /* ---------- Navegación: menú lateral (escritorio) y barra inferior (móvil) ---------- */
@@ -5023,7 +5024,7 @@ function fyLoopFix(row) {
 }
 function fyUnloop(row) { row.querySelectorAll('.fy-clone').forEach(x => x.parentNode.removeChild(x)); delete row.dataset.loop; row.scrollLeft = 0; }
 function fyInit() {
-  $$('.foryou .fy-chips').forEach(row => {
+  $$('#app .foryou .fy-chips').forEach(row => { // solo la página real, no la copia del deslizamiento
     if (!row.offsetParent) return;
     fyLoop(row); fyEdges(row);
     if (fyNudged || !row.closest('.foryou').classList.contains('more-r')) return;
@@ -7234,8 +7235,10 @@ function dmViewport() {
 }
 if (window.visualViewport) { visualViewport.addEventListener('resize', dmViewport); visualViewport.addEventListener('scroll', dmViewport); dmViewport(); }
 // Móvil: deslizar el dedo hacia la izquierda en el Inicio abre Mensajes, y hacia la derecha en la lista de Mensajes vuelve
-// al Inicio, como en Instagram (Yuri, 2026-12-01). Solo en el Inicio y la lista; no si empieza en algo que se desliza
-// de lado (stories, "Para ti", fotos), en un campo de texto o con una ventana abierta.
+// al Inicio, como en Instagram (Yuri, 2026-12-01). La pantalla sigue al dedo: la actual se aparta y la otra (swpGhost,
+// una copia de solo lectura hecha con pageHtml) asoma por el lado; al soltar termina de pasar o vuelve a su sitio según
+// lo deslizado y la velocidad. Solo en el Inicio y la lista; no si empieza en algo que se desliza de lado (stories,
+// "Para ti", fotos), en un campo de texto o con una ventana abierta.
 let swp = null;
 const swpHScroll = el => {
   for (; el && el !== document.body; el = el.parentElement) {
@@ -7243,34 +7246,76 @@ const swpHScroll = el => {
   }
   return false;
 };
+const swpMoving = () => [$('#app > header.top'), $('#app > .shell')].filter(Boolean);
+function swpGhostOpen(s) {
+  const keep = { section: S.section, dmWith: S.dmWith };
+  S.section = s.to; if (s.to === 'messages') S.dmWith = null; // entra a la lista, como Instagram
+  let html = ''; try { html = pageHtml(); } finally { S.section = keep.section; S.dmWith = keep.dmWith; }
+  const g = document.createElement('div');
+  g.id = 'swpGhost'; g.className = 'swp-ghost'; g.inert = true; g.setAttribute('aria-hidden', 'true');
+  g.innerHTML = html;
+  document.body.appendChild(g);
+  s.ghost = g; s.els = swpMoving();
+}
+function swpPaint(s, dx, ms) {
+  const w = innerWidth, tr = ms ? `transform ${ms}ms cubic-bezier(.2,.7,.3,1)` : 'none';
+  s.els.forEach(el => { el.style.transition = tr; el.style.transform = `translateX(${dx}px)`; });
+  s.ghost.style.transition = tr; s.ghost.style.transform = `translateX(${dx + (s.dir < 0 ? w : -w)}px)`;
+}
+function swpCleanup(s) {
+  if (s.ghost) s.ghost.remove();
+  (s.els || []).forEach(el => { el.style.transition = el.style.transform = ''; });
+}
 document.addEventListener('touchstart', e => {
+  if (swp && swp.settling) return;
   swp = null;
   if (e.touches.length !== 1 || !S.profile || !matchMedia('(max-width:760px)').matches) return;
   const where = S.section === 'feed' ? 'feed' : S.section === 'messages' && !S.dmWith ? 'inbox' : '';
-  if (!where || $('.backdrop, #lightbox, #watchBox')) return;
+  if (!where || $('.backdrop, #lightbox, #watchBox, #swpGhost')) return;
   const t = e.target.closest ? e.target : e.target.parentElement;
   if (!t || t.closest('input, textarea, select, video, [contenteditable], .rx-pick, .nbox, .memenu, [data-no-swipe]') || swpHScroll(t)) return;
   const p = e.touches[0];
-  swp = { x: p.clientX, y: p.clientY, at: Date.now(), where };
+  swp = { x: p.clientX, y: p.clientY, where, dir: where === 'feed' ? -1 : 1, to: where === 'feed' ? 'messages' : 'feed', on: false, pts: [] };
 }, { passive: true });
 document.addEventListener('touchmove', e => {
-  if (!swp) return;
-  const p = e.touches[0], dx = p.clientX - swp.x, dy = p.clientY - swp.y;
-  if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) swp = null; // es un desplazamiento vertical
-}, { passive: true });
-document.addEventListener('touchend', e => {
-  const s = swp; swp = null;
-  if (!s || rxOpenEl || dmRxFor) return;
-  const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
-  if (Date.now() - s.at > 800 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-  if (s.where === 'feed' && dx < 0) {
-    actions.section({ dataset: { s: 'messages' } });
-    const d = $('.dm'); if (d) d.classList.add('swipe-in');
-  } else if (s.where === 'inbox' && dx > 0) {
-    actions.section({ dataset: { s: 'feed' } });
-    const m = $('.main'); if (m) m.classList.add('swipe-out');
+  const s = swp; if (!s || s.settling) return;
+  const p = e.touches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
+  if (!s.on) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    // Decide con el primer movimiento claro: de lado y hacia el lado bueno = gesto; si no, se deja desplazar
+    if (Math.abs(dx) <= Math.abs(dy) * 1.2 || Math.sign(dx) !== s.dir || rxOpenEl || dmRxFor) { swp = null; return; }
+    s.on = true; s.x0 = p.clientX; swpGhostOpen(s);
   }
-}, { passive: true });
+  if (e.cancelable) e.preventDefault(); // que la página no se desplace en vertical mientras arrastras
+  const d = s.dir < 0 ? Math.min(0, Math.max(-innerWidth, p.clientX - s.x0)) : Math.max(0, Math.min(innerWidth, p.clientX - s.x0));
+  s.dx = d;
+  s.pts.push({ x: p.clientX, t: performance.now() }); if (s.pts.length > 6) s.pts.shift();
+  swpPaint(s, d, 0);
+}, { passive: false });
+function swpEnd(cancelled) {
+  const s = swp; if (!s || !s.on || s.settling) { if (s && !s.settling) swp = null; return; }
+  s.settling = true;
+  const w = innerWidth, a = s.pts[0], b = s.pts[s.pts.length - 1];
+  const v = a && b && b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0; // px/ms
+  const go = !cancelled && (Math.abs(s.dx || 0) > w * 0.35 || (v * s.dir > 0.35 && Math.abs(s.dx || 0) > 30));
+  const left = go ? w - Math.abs(s.dx || 0) : Math.abs(s.dx || 0);
+  const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.round(Math.max(120, Math.min(300, left / Math.max(Math.abs(v), 1.2))));
+  const finish = () => {
+    if (swp !== s) return;
+    swp = null;
+    if (go) {
+      if (s.to === 'messages') S.dmWith = null;
+      actions.section({ dataset: { s: s.to } }); // repinta: la página nueva sustituye a la que se apartaba
+    }
+    swpCleanup(s);
+  };
+  swpPaint(s, go ? s.dir * w : 0, ms);
+  if (!ms) return finish();
+  s.ghost.addEventListener('transitionend', finish, { once: true });
+  setTimeout(finish, ms + 80); // por si el navegador no avisa del final
+}
+document.addEventListener('touchend', () => swpEnd(false), { passive: true });
+document.addEventListener('touchcancel', () => swpEnd(true), { passive: true });
 // Móvil: mantener pulsado el mensaje
 let dmPress = null, dmLongEnd = 0;
 document.addEventListener('touchstart', e => {
