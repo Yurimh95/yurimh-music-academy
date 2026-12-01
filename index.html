@@ -1281,6 +1281,10 @@ a[data-watch]{cursor:pointer;-webkit-touch-callout:none}
 .catbar input[type=search]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
 .catbar select{width:auto;flex:0 1 auto;max-width:210px;font-size:13.5px;padding:7px 10px;margin:0}
 .catcount{margin:0 0 8px 4px}
+.catpend{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 16px;border-radius:12px;background:rgba(var(--accent-rgb),.10);border:1px solid rgba(var(--accent-rgb),.28)}
+.catpend>svg{width:26px;height:26px;color:var(--accent);flex:none}
+.catpend b{display:block;font-size:22px;line-height:1.15;color:var(--strong)}
+.catpend span{font-size:13px;color:var(--muted)}
 .fold{margin:0 0 12px}
 .fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:6px 6px 8px;font-weight:700;color:var(--strong);user-select:none}
 .fold>summary::-webkit-details-marker{display:none}
@@ -6164,6 +6168,20 @@ function catRow(it, i) {
     ${playBtn(it.url, it)}
   </article>`;
 }
+/* Con un alumno elegido y el estado "Todas las suyas", "Pendientes" o "Vencidas" (2026-12-01, Yuri): arriba de la lista,
+   cuánto tiempo de escucha le queda pendiente entre las escuchas que se ven (respeta los demás filtros).
+   Las que aún no tienen duración se cuentan aparte; con "+" (solo se sumaron 100 temas) el total lleva "+". */
+function catPendSum(list, c) {
+  if (!c.student || !['', 'pend', 'over'].includes(c.status)) return '';
+  const pend = list.filter(it => { const a = catAssign(it.id, c.student); return a && !lDone(a); });
+  if (!pend.length) return '';
+  const sec = pend.reduce((s, it) => s + (Number(it.duration_sec) || 0), 0);
+  const noDur = pend.filter(it => !Number(it.duration_sec)).length;
+  const part = pend.some(it => it.duration_partial && Number(it.duration_sec));
+  const n = pend.length, who = esc(studentName(c.student));
+  const total = sec ? `${fmtSecs(sec)}${part || noDur ? '+' : ''}` : 'Sin duración';
+  return `<div class="catpend" data-catpend>${ic('clock')}<div><b>${total}</b><span>de escucha pendiente · ${n} escucha${n === 1 ? '' : 's'} de ${who}${noDur ? ` · ${noDur} sin duración` : ''}</span></div></div>`;
+}
 function catalogList() {
   if (!S.items.length) return `<div class="empty">El catálogo está vacío. Crea tu primer elemento.</div>`;
   const list = catFiltered().sort(itemSort), c = catState(), act = catActive();
@@ -6173,7 +6191,7 @@ function catalogList() {
     .filter(g => g.items.length);
   const closed = S.catClosed || (S.catClosed = new Set());
   const head = `<div class="track-head"><span>#</span><span></span><span>Título</span><span>${c.student ? esc(studentName(c.student)) : 'Alumnos'}</span><span>${c.student ? 'Fecha' : 'Estado'}</span><span></span></div>`;
-  return `<div class="sub catcount">${list.length === S.items.length ? `${list.length} escuchas` : `${list.length} de ${S.items.length} escuchas`}</div>`
+  return catPendSum(list, c) + `<div class="sub catcount">${list.length === S.items.length ? `${list.length} escuchas` : `${list.length} de ${S.items.length} escuchas`}</div>`
     + groups.map(g => `<details class="fold" data-fold="${g.id}" ${act || !closed.has(g.id) ? 'open' : ''}>
       <summary><span class="fold-name">${ic('folder')}${esc(g.name)}</span><span class="n">${g.items.length}</span></summary>
       <div class="tracklist teacher">${head}${g.items.map((it, i) => catRow(it, i)).join('')}</div></details>`).join('');

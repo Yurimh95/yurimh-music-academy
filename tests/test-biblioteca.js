@@ -69,8 +69,12 @@ const path = require('path');
   ok(JSON.stringify((await rows()).sort()) === JSON.stringify(['Cliffs of Dover', 'Kind of Blue']), 'Luis: todas las suyas');
   await t.selectOption('[data-cat=status]', 'done'); await t.waitForTimeout(80);
   ok(JSON.stringify(await rows()) === '["Kind of Blue"]', 'Luis: escuchadas');
+  ok(await t.locator('[data-catpend]').count() === 0, 'Con "Escuchadas" no sale el tiempo pendiente');
   await t.selectOption('[data-cat=status]', 'pend'); await t.waitForTimeout(80);
   ok(JSON.stringify(await rows()) === '["Cliffs of Dover"]', 'Luis: pendientes');
+  { const tx = (await t.textContent('#catList [data-catpend]') || '').replace(/\s+/g, ' ');
+    ok(tx.includes('7 min') && tx.includes('1 escucha de'), 'Arriba sale la suma de minutos pendientes de Luis: ' + tx); }
+  ok(await t.evaluate(() => document.querySelector('#catList').firstElementChild.matches('[data-catpend]')), 'El total va arriba del todo de la lista');
   await t.selectOption('[data-cat=status]', 'none'); await t.waitForTimeout(80);
   ok(JSON.stringify((await rows()).sort()) === JSON.stringify(['Catchy Ultimate', 'Judas Priest Essentials']), 'Luis: las que aún no tiene');
   await t.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-alumno-filtro.png') });
