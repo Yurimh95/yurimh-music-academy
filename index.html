@@ -1834,6 +1834,7 @@ html[data-theme="dark"] .lp-kicker{color:var(--neon)}
 .lp-hero h1{font-size:clamp(32px,4.6vw,50px);line-height:1.08;letter-spacing:-.02em;color:var(--strong);margin:0 0 16px}
 .lp-lead{font-size:18px;line-height:1.55;color:var(--text);margin:0 0 26px;max-width:540px}
 .lp-cta{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.lp-cta-note{font-size:15px;color:var(--text)}
 .btn.lg{font-size:16px;padding:13px 24px;border-radius:12px}
 .lp-demo{box-shadow:var(--glow)}
 .lp-demo-h{display:flex;gap:12px;align-items:center;margin-bottom:12px}.lp-demo-h b{display:block;color:var(--strong);font-size:16px}
@@ -1886,7 +1887,7 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
   .lp-hero{grid-template-columns:minmax(0,1fr);padding:28px 0 24px;gap:28px}
   .lp-why,.lp-steps,.lp-rank,.lp-price{grid-template-columns:minmax(0,1fr)}
   .lp-sec{padding:28px 0}.lp-lead{font-size:16.5px}
-  .lp-cta,.lp-cta .btn{width:100%}.lp-cta .sub{align-self:center}
+  .lp-cta,.lp-cta .btn{width:100%}.lp-cta .lp-cta-note{align-self:center}
   .lp-about{flex-direction:column;text-align:center;gap:22px;padding:28px 20px!important}.lp-about img{width:240px;height:240px}
 }
 .linkbtn{font:inherit;font-size:13.5px;font-weight:600;color:var(--accent-hi);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
@@ -4938,7 +4939,7 @@ function viewLanding() {
         <h1>Tocar es la mitad. La otra mitad es saber escuchar.</h1>
         <p class="lp-lead">Cada escucha la elige Yuri, con su contexto y seis preguntas. Tú respondes y él te explica lo que hay detrás: lo que se te ha escapado y por qué funciona lo que te ha llamado la atención.</p>
         <div class="lp-cta"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
-          <span class="sub">${MEMBER_PRICE} al mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
+          <span class="lp-cta-note">${MEMBER_PRICE} al mes · Garantía de ${MEMBER_REFUND_DAYS} días</span></div>
       </div>
       <div class="lp-card lp-demo" aria-label="Así es una escucha">
         <div class="lp-demo-h"><img class="lp-cover" src="https://i.ytimg.com/vi/rEGOihjqO9w/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><div><b>Rachmaninoff: Concierto para piano n.º 2, op. 18</b><span class="sub">Anna Fedorova · Concierto completo en directo · 38 min</span></div></div>
