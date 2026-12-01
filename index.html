@@ -1281,6 +1281,20 @@ a[data-watch]{cursor:pointer;-webkit-touch-callout:none}
 .catbar input[type=search]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
 .catbar select{width:auto;flex:0 1 auto;max-width:210px;font-size:13.5px;padding:7px 10px;margin:0}
 .catcount{margin:0 0 8px 4px}
+.sl-little{position:relative;overflow:hidden;display:flex;align-items:center;gap:20px;margin:0 0 16px;padding:18px 22px;border-radius:16px;
+  background:linear-gradient(120deg,rgba(var(--accent-rgb),.28),rgba(var(--accent-rgb),.08) 60%),var(--panel);border:1px solid rgba(var(--accent-rgb),.55);box-shadow:var(--glow)}
+.sl-little::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.10) 50%,transparent 70%);transform:translateX(-100%);animation:sllShine 4.5s ease-in-out 1s infinite;pointer-events:none}
+@keyframes sllShine{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.sll-big{display:flex;flex-direction:column;align-items:flex-start;flex:none}
+.sll-big b{font-size:40px;line-height:1.05;font-weight:800;color:var(--neon);text-shadow:0 0 18px rgba(var(--accent-rgb),.55)}
+html[data-theme="light"] .sll-big b{color:var(--accent)}
+.sll-k{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--strong)}
+.sll-txt{flex:1;min-width:0}
+.sll-txt p{margin:0 0 4px;font-size:16px;font-weight:600;color:var(--strong)}
+.sll-go{flex:none;font-size:16px;padding:12px 20px;position:relative;z-index:1;animation:sllPulse 2.2s ease-in-out infinite}
+.sll-go svg{width:18px;height:18px}
+@keyframes sllPulse{0%,100%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),.55)}50%{box-shadow:0 0 0 10px rgba(var(--accent-rgb),0)}}
+@media (max-width:760px){.sl-little{flex-wrap:wrap;gap:10px 16px;padding:16px}.sll-big b{font-size:34px}.sll-txt{flex-basis:calc(100% - 150px)}.sll-go{width:100%;justify-content:center}}
 .catpend{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 16px;border-radius:12px;background:rgba(var(--accent-rgb),.10);border:1px solid rgba(var(--accent-rgb),.28)}
 .catpend>svg{width:26px;height:26px;color:var(--accent);flex:none}
 .catpend b{display:block;font-size:22px;line-height:1.15;color:var(--strong)}
@@ -5831,10 +5845,31 @@ function slRefresh() { // repinta la lista y los filtros (por el botón "Quitar 
   f.outerHTML = slFiltersHtml();
   if (had) { const n = $('#slQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch { } }
 }
+/* "Solo te quedan X min" (2026-12-01, Yuri): al alumno solo se le enseña el tiempo pendiente cuando es poco (menos de 1 h,
+   SL_LITTLE), para animarle a escuchar YA sin agobiar con números grandes. Si no sale, no se echa en falta (no hay hueco fijo).
+   Cuenta las pendientes por escuchar, igual que catPendSum (las devueltas "Para revisar" ya están escuchadas: se corrigen, no se vuelven a oír).
+   Si alguna pendiente no tiene duración, no se sabe cuánto queda y no sale. El botón abre la primera por fecha límite. */
+const SL_LITTLE = 3600;
+function slLittleLeft() {
+  const pend = S.assigns.filter(a => !lDone(a) && !a.redo_at && a.item);
+  if (!pend.length || pend.some(a => !Number(a.item.duration_sec))) return '';
+  const sec = pend.reduce((s, a) => s + Number(a.item.duration_sec), 0);
+  if (sec >= SL_LITTLE) return '';
+  const min = Math.max(1, Math.round(sec / 60)), first = pend.slice().sort(dueSort)[0], n = pend.length;
+  const line = min <= 10 ? 'Menos de lo que tardas en afinar y calentar. ¡Hazlo ahora!'
+    : min <= 25 ? 'Lo que dura un descanso. Ponte los auriculares y dale al play.'
+    : min <= 45 ? 'Un capítulo de serie. Hoy toca música: ¡a por ello!'
+    : 'Una sola sentada y lo tienes al día. ¿Empiezas ya?';
+  return `<div class="sl-little" data-sllittle>
+    <div class="sll-big"><span class="sll-k">Solo te quedan</span><b>${esc(fmtSecs(sec))}</b><span class="sll-k">de escucha 🎧</span></div>
+    <div class="sll-txt"><p>${line}</p><span class="sub">${n === 1 ? '1 escucha pendiente' : `${n} escuchas pendientes`}</span></div>
+    <button type="button" class="btn primary sll-go" data-action="open-assign" data-id="${first.id}">${ic('play')} Escuchar ahora</button>
+  </div>`;
+}
 function studentListening() {
   const all = S.assigns;
   const pend = all.filter(a => !lDone(a)), done = all.filter(lDone);
-  return `${rankCard()}<div class="tabs">
+  return `${rankCard()}${slLittleLeft()}<div class="tabs">
       <button class="tab ${S.filter === 'pend' ? 'on' : ''}" data-action="filter" data-f="pend">Pendientes<span class="n">${pend.length}</span></button>
       <button class="tab ${S.filter === 'done' ? 'on' : ''}" data-action="filter" data-f="done">Escuchados<span class="n">${done.length}</span></button>
       <button class="tab ${S.filter === 'all' ? 'on' : ''}" data-action="filter" data-f="all">Todos<span class="n">${all.length}</span></button>
@@ -6173,7 +6208,8 @@ function catRow(it, i) {
    Las que aún no tienen duración se cuentan aparte; con "+" (solo se sumaron 100 temas) el total lleva "+". */
 function catPendSum(list, c) {
   if (!c.student || !['', 'pend', 'over'].includes(c.status)) return '';
-  const pend = list.filter(it => { const a = catAssign(it.id, c.student); return a && !lDone(a); });
+  // Las devueltas "Para revisar" no cuentan: ya están escuchadas, solo hay que corregir las respuestas (Yuri, 2026-12-01)
+  const pend = list.filter(it => { const a = catAssign(it.id, c.student); return a && !lDone(a) && !a.redo_at; });
   if (!pend.length) return '';
   const sec = pend.reduce((s, it) => s + (Number(it.duration_sec) || 0), 0);
   const noDur = pend.filter(it => !Number(it.duration_sec)).length;

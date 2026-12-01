@@ -75,6 +75,10 @@ const path = require('path');
   { const tx = (await t.textContent('#catList [data-catpend]') || '').replace(/\s+/g, ' ');
     ok(tx.includes('7 min') && tx.includes('1 escucha de'), 'Arriba sale la suma de minutos pendientes de Luis: ' + tx); }
   ok(await t.evaluate(() => document.querySelector('#catList').firstElementChild.matches('[data-catpend]')), 'El total va arriba del todo de la lista');
+  { const r = await t.evaluate(() => { const a = S.assigns.find(x => x.item_id === 'i2' && x.student_id === 's2'), k = { ...a };
+      Object.assign(a, { listened: true, redo_at: '2026-11-30' }); const h = catPendSum(S.items.filter(i => i.id === 'i2'), catState());
+      Object.assign(a, k); return h; });
+    ok(r === '', 'Las devueltas "Para revisar" no cuentan en el tiempo pendiente del profesor'); }
   await t.selectOption('[data-cat=status]', 'none'); await t.waitForTimeout(80);
   ok(JSON.stringify((await rows()).sort()) === JSON.stringify(['Catchy Ultimate', 'Judas Priest Essentials']), 'Luis: las que aún no tiene');
   await t.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-alumno-filtro.png') });
@@ -157,6 +161,23 @@ const path = require('path');
   ok(await s.evaluate(() => S.itemGenres.every(x => ['i1', 'i2'].includes(x.item_id))), 'Y solo los géneros de sus escuchas');
   ok((await s.textContent('#slList')).includes('Essentials') && (await s.textContent('#slList')).includes('Jazz'), 'En su lista ve la carpeta y los géneros');
   ok(await s.locator('#slQ').count() === 1, 'El buscador sale siempre');
+  // "Solo te quedan X min": solo con menos de 1 h pendiente y con todas las duraciones conocidas
+  { const lit = await s.evaluate(() => {
+      const keep = S.assigns, it = (sec, extra = {}) => ({ id: 'x' + Math.random(), item_id: 'iz', listened: false, answers: {}, item: { id: 'iz', title: 'Z', kind: 'song', duration_sec: sec }, ...extra });
+      const run = list => { S.assigns = list; const h = slLittleLeft(); return h; };
+      const r = {
+        short: run([it(600), it(900)]),
+        long: run([it(2400), it(1500)]),
+        noDur: run([it(600), it(null)]),
+        redo: run([it(600), it(4000, { listened: true, redo_at: '2026-11-30' })]),
+        none: run([it(600, { listened: true, answers: { highlights: 'a', likes: 'a', dislikes: 'a', learned: 'a', would_use: 'a', would_never_use: 'a' } })])
+      };
+      S.assigns = keep; return r; });
+    ok(lit.short.includes('25 min') && lit.short.includes('Escuchar ahora'), 'Con 25 min pendientes sale "Solo te quedan 25 min" y el botón');
+    ok(lit.long === '', 'Con 1 h o más no sale nada');
+    ok(lit.noDur === '', 'Si alguna pendiente no tiene duración, no sale');
+    ok(lit.redo.includes('10 min'), 'Las devueltas para revisar no suman (ya están escuchadas)');
+    ok(lit.none === '', 'Sin nada pendiente no sale'); }
   // Le asignan 2 más
   await s.evaluate(async () => {
     __DB.listening_assignments.push({ id: 'a8', item_id: 'i3', student_id: 's2', note: null, due_date: null, assigned_at: '2026-11-03', listened: false, listened_at: null, answers: {}, updated_at: '2026-11-03T10:00:00Z' },
