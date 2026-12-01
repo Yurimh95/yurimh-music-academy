@@ -178,6 +178,15 @@ const path = require('path');
     ok(lit.noDur === '', 'Si alguna pendiente no tiene duración, no sale');
     ok(lit.redo.includes('10 min'), 'Las devueltas para revisar no suman (ya están escuchadas)');
     ok(lit.none === '', 'Sin nada pendiente no sale'); }
+  { const fy = await s.evaluate(() => {
+      const keep = S.assigns, it = sec => ({ id: 'y' + sec, item_id: 'iz', listened: false, answers: {}, item: { id: 'iz', title: 'Zeta', kind: 'song', duration_sec: sec } });
+      S.assigns = [it(600), it(900)]; const d = document.createElement('div'); d.innerHTML = forYou();
+      const first = d.querySelector('.fy-chip'), little = first && first.matches('[data-fylittle]') ? first.textContent : '';
+      S.assigns = [it(2400), it(1500)]; d.innerHTML = forYou();
+      const big = { little: !!d.querySelector('[data-fylittle]'), normal: d.textContent.includes('Zeta') };
+      S.assigns = keep; return { little, big }; });
+    ok(fy.little.includes('Solo 25 min de escucha') && fy.little.includes('Escúchala ahora'), 'Para ti: con poco pendiente, la cápsula destacada va la primera');
+    ok(!fy.big.little && fy.big.normal, 'Para ti: con 1 h o más, la cápsula de siempre (título de la escucha)'); }
   // Le asignan 2 más
   await s.evaluate(async () => {
     __DB.listening_assignments.push({ id: 'a8', item_id: 'i3', student_id: 's2', note: null, due_date: null, assigned_at: '2026-11-03', listened: false, listened_at: null, answers: {}, updated_at: '2026-11-03T10:00:00Z' },
