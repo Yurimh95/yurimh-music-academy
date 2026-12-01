@@ -2058,6 +2058,8 @@ const S = {
   // Alumnos (profesor): vista del PC (lista + resumen o tabla; preferencia como el tema), alumno elegido, ficha abierta como pantalla y orden de la tabla
   stuView: (() => { try { return localStorage.getItem('ya-stuview') === 'table' ? 'table' : 'list'; } catch (e) { return 'list'; } })(),
   stuSel: null, stuPage: null, stuSort: { k: 'att', d: 1 },
+  // Escucha analítica del alumno: orden de Escuchados/Todos ('folders' o 'recent' = últimas entregadas primero; preferencia como el tema)
+  slSort: (() => { try { return localStorage.getItem('ya-slsort') === 'recent' ? 'recent' : 'folders'; } catch (e) { return 'folders'; } })(),
   // Pagos: meses de la gráfica (3, 6 o 12; preferencia como el tema) y orden de la tabla
   payRange: (() => { try { return [3, 12].includes(+localStorage.getItem('ya-payrange')) ? +localStorage.getItem('ya-payrange') : 6; } catch (e) { return 6; } })(),
   paySort: { k: 'att', d: 1 },
@@ -6000,6 +6002,9 @@ const answersMeter = n => `<span class="meter" title="${n}/6 respuestas"><i styl
    buscador y filtros (carpeta, género, tipo; solo los que tienen sus escuchas) y la lista agrupada por carpetas plegables
    (S.slClosed). Al escribir o filtrar solo se repinta #slList. */
 function slState() { return S.sl || (S.sl = { q: '', folder: '', genre: '', kind: '' }); }
+const slRecent = () => S.slSort === 'recent' && S.filter !== 'pend'; // en Pendientes siempre manda la fecha límite
+const sentAt = a => a.listened ? (a.listened_at || a.completed_at || null) : null; // cuándo envió sus respuestas
+const slHead = d => `<div class="track-head"><span>#</span><span></span><span>Título</span><span>Respuestas</span><span>${d}</span><span></span></div>`;
 const slActive = () => { const c = slState(); return !!(c.q.trim() || c.folder || c.genre || c.kind); };
 function studentListList() {
   const all = S.assigns, c = slState(), q = amNorm(c.q.trim()), act = slActive();
@@ -6009,12 +6014,17 @@ function studentListList() {
     && (!c.genre || itemHasGenre(a.item_id, c.genre))
     && (!c.kind || a.item.kind === c.kind)).sort(S.filter === 'pend' ? dueSort : (a, b) => itemSort(a.item, b.item)); // en Pendientes manda la fecha límite
   if (!list.length) return `<div class="empty">${!all.length ? 'Todavía no tienes nada asignado.' : act ? 'No hay escuchas con esos filtros.' : 'No hay elementos en esta pestaña.'}</div>`;
+  const count = `<div class="sub catcount">${list.length === tab.length ? `${list.length} escucha${list.length === 1 ? '' : 's'}` : `${list.length} de ${tab.length} escuchas`}</div>`;
+  if (slRecent()) { // "Últimas entregadas primero" (2026-12-01, una alumna): sin carpetas, la más reciente arriba y la fecha de entrega en la columna Fecha
+    const t = a => sentAt(a) ? new Date(sentAt(a)).getTime() : 0;
+    const rows = list.slice().sort((a, b) => t(b) - t(a) || (t(a) ? 0 : dueSort(a, b))); // lo no entregado, al final y por fecha límite
+    return count + `<div class="tracklist">${slHead('Entregada')}${rows.map((a, i) => studentCard(a, i, true)).join('')}</div>`;
+  }
   const groups = [...foldersSorted().map(f => ({ id: f.id, name: f.name, rows: list.filter(a => a.item.folder_id === f.id) })),
     { id: NO_FOLDER, name: S.folders.length ? 'Sin carpeta' : 'Todas', rows: list.filter(a => !folderName(a.item.folder_id)) }].filter(g => g.rows.length);
   const closed = S.slClosed || (S.slClosed = new Set());
-  const head = `<div class="track-head"><span>#</span><span></span><span>Título</span><span>Respuestas</span><span>Fecha</span><span></span></div>`;
-  return `<div class="sub catcount">${list.length === tab.length ? `${list.length} escucha${list.length === 1 ? '' : 's'}` : `${list.length} de ${tab.length} escuchas`}</div>`
-    + groups.map(g => `<details class="fold" data-fold="${g.id}" data-fold-scope="sl" ${act || !closed.has(g.id) ? 'open' : ''}>
+  const head = slHead('Fecha');
+  return count + groups.map(g => `<details class="fold" data-fold="${g.id}" data-fold-scope="sl" ${act || !closed.has(g.id) ? 'open' : ''}>
       <summary><span class="fold-name">${ic('folder')}${esc(g.name)}</span><span class="n">${g.rows.length}</span></summary>
       <div class="tracklist">${head}${g.rows.map((a, i) => studentCard(a, i)).join('')}</div></details>`).join('');
 }
@@ -6031,6 +6041,7 @@ function slFiltersHtml() {
       ${myFolders.length ? `<select data-sl="folder" aria-label="Carpeta"><option value="">Todas las carpetas</option>${myFolders.map(f => opt(f.id, f.name, c.folder)).join('')}</select>` : ''}
       ${gOpts ? `<select data-sl="genre" aria-label="Género"><option value="">Todos los géneros</option>${gOpts}</select>` : ''}
       ${myKinds.length > 1 ? `<select data-sl="kind" aria-label="Tipo"><option value="">Todos los tipos</option>${myKinds.map(([k, v]) => opt(k, v, c.kind)).join('')}</select>` : ''}
+      ${S.filter !== 'pend' ? `<select data-sl-sort aria-label="Orden"><option value="folders" ${S.slSort !== 'recent' ? 'selected' : ''}>Por carpetas</option><option value="recent" ${S.slSort === 'recent' ? 'selected' : ''}>Últimas entregadas primero</option></select>` : ''}
       ${slActive() ? `<button type="button" class="linkbtn" data-action="sl-clear">Quitar filtros</button>` : ''}
     </div>`;
 }
@@ -6084,14 +6095,15 @@ function itemMetaHtml(it) {
   return it.artist || f || g ? `<div class="imeta">${it.artist ? `<span class="tart">${esc(it.artist)}</span>` : ''}${f ? `<span class="fchip">${ic('folder')}${esc(f)}</span>` : ''}${g}</div>` : '';
 }
 // Fila tipo "tracklist": número, portada, título con icono de tipo, progreso, fecha y botón ▶
-function studentCard(a, i = 0) {
+function studentCard(a, i = 0, sent = false) { // sent: la columna Fecha da la de entrega (orden "Últimas entregadas primero")
   const it = a.item, d = dueInfo(a), n = answeredCount(a);
+  const when = sent && sentAt(a) ? `<span class="tdue" title="Entregada">${esc(fmtDateTime(sentAt(a)))}</span>` : '';
   return `<article class="track ${lDone(a) ? 'done' : ''} ${a.redo_at ? 'redo' : ''}" data-action="open-assign" data-id="${a.id}">
     <span class="tnum">${a.redo_at ? `<span class="tredo" title="Para revisar: tu profesor te pide que la revises">↺</span>` : lDone(a) ? `<span class="tdone" title="Escuchado">${ic('check')}</span>` : i + 1}</span>
     ${coverHtml(it)}
     <div class="tmain"><b>${esc(it.title)}</b><span class="tsub">${watchTag(it)}${kindIcon(it.kind)}${durHtml(it)}${artistHtml(it)}${genreChips(it.id)}<span class="tbrief">${it.brief ? esc(it.brief) : esc(KIND[it.kind] || '')}</span></span></div>
     <span class="tans">${answersMeter(n)}</span>
-    <span class="tdue ${d.cls}">${a.due_date ? esc(d.cls ? d.text : fmtDate(a.due_date)) : '—'}</span>
+    ${when || `<span class="tdue ${d.cls}">${a.due_date ? esc(d.cls ? d.text : fmtDate(a.due_date)) : '—'}</span>`}
     ${playBtn(it.url, it)}
   </article>`;
 }
@@ -8711,6 +8723,7 @@ document.addEventListener('change', e => {
     catRefresh();
   }
   if (e.target.id === 'modStu') { const m = modState(); m.stu = e.target.value; m.lim = MOD_PAGE; modRevRefresh(); }
+  if (e.target.matches('[data-sl-sort]')) { S.slSort = e.target.value === 'recent' ? 'recent' : 'folders'; try { localStorage.setItem('ya-slsort', S.slSort); } catch (er) {} slRefresh(); }
   if (e.target.matches('[data-sl]')) { slState()[e.target.dataset.sl] = e.target.value; slRefresh(); }
   if (e.target.matches('[data-lib-rename]')) libRename(e.target);
   if (e.target.matches('#hwForm input[name=pick]')) { hwGoalRefresh(); hwPickCount(); }

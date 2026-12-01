@@ -215,6 +215,27 @@ const path = require('path');
   ok((await srows()).length === 4 && await s.locator('[data-action=sl-clear]').count() === 0, '"Quitar filtros" lo deja todo como al principio');
   await s.click('#slList details.fold[data-fold=fo1] summary'); await s.waitForTimeout(80);
   await s.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-alumno.png'), fullPage: true });
+  // Orden "Últimas entregadas primero" (2026-12-01): sin carpetas, por fecha de envío, lo no entregado al final
+  await s.evaluate(() => { const set = (id, at) => { const a = S.assigns.find(x => x.id === id); a.listened = true; a.listened_at = at; };
+    const ids = S.assigns.map(a => a.id); set(ids[0], '2026-11-10T10:00:00Z'); set(ids[1], '2026-11-28T10:00:00Z');
+    S.assigns.slice(2).forEach(a => { a.listened = false; a.listened_at = null; }); render(); });
+  await s.waitForTimeout(80);
+  ok(await s.locator('[data-sl-sort]').count() === 1, 'En Todos sale el selector de orden');
+  await s.selectOption('[data-sl-sort]', 'recent'); await s.waitForTimeout(80);
+  { const exp = await s.evaluate(() => { const ids = S.assigns.map(a => a.item.title); return [ids[1], ids[0]]; });
+    const r = await srows();
+    ok(r[0] === exp[0] && r[1] === exp[1] && r.length === 4, 'La última entregada sale la primera; las no entregadas, al final');
+    ok(await s.locator('#slList details.fold').count() === 0 && (await s.textContent('#slList .track-head')).includes('Entregada'), 'Sin carpetas y con la columna "Entregada"');
+    ok((await s.textContent('#slList .track:first-of-type .tdue')).includes('28/11/2026'), 'Enseña la fecha de entrega'); }
+  ok(await s.evaluate(() => localStorage.getItem('ya-slsort')) === 'recent', 'Se recuerda en el dispositivo');
+  await s.click('[data-action=filter][data-f=pend]'); await s.waitForTimeout(80);
+  ok(await s.locator('[data-sl-sort]').count() === 0 && await s.locator('#slList details.fold').count() > 0, 'En Pendientes no sale: manda la fecha límite');
+  await s.click('[data-action=filter][data-f=done]'); await s.waitForTimeout(80);
+  ok((await srows()).length === 2 && await s.locator('#slList details.fold').count() === 0, 'En Escuchados también se aplica');
+  await s.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-alumno-recientes.png'), fullPage: true });
+  await s.selectOption('[data-sl-sort]', 'folders'); await s.waitForTimeout(80);
+  ok(await s.locator('#slList details.fold').count() > 0, 'Volver a "Por carpetas" las agrupa otra vez');
+  await s.click('[data-action=filter][data-f=all]'); await s.waitForTimeout(80);
   const sm = await start('s2', 390);
   await sm.click('[data-action=filter][data-f=all]'); await sm.waitForTimeout(100);
   ok(await sm.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Alumno en el móvil: sin scroll horizontal');
