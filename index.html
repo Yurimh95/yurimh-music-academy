@@ -4922,6 +4922,7 @@ function viewLanding() {
     ['¿Puedo dejarlo cuando quiera?', 'Sí. No hay permanencia: si un mes no renuevas, el acceso se cierra solo.'],
     ['¿Por qué hay plazas limitadas?', 'Porque Yuri responde y explica personalmente cada escucha a cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
     ['¿Hay que descargar algo?', 'No. Funciona en el navegador y se puede instalar en el móvil como una app, sin pasar por ninguna tienda.'],
+    ['Ya doy clases con Yuri, ¿tengo que pagar los ' + MEMBER_PRICE + '?', 'No. Si eres alumno de clases particulares, tienes la app completa incluida, sin pagar nada más.'],
     ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
   ];
   const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
@@ -4963,7 +4964,7 @@ function viewLanding() {
 
     <section class="lp-sec lp-about lp-card"><img src="yuri.jpg" alt="Yuri" loading="lazy"><div><h2>Quién es Yuri</h2>
       <p>Profesor de guitarra, compositor y productor de bandas sonoras. Da clases de guitarra, composición, teoría y producción, y en esta comunidad comparte la música que le ha formado como músico.</p>
-      <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener" aria-label="Instagram de Yuri: @yurimh_">${ic('insta')} @yurimh_</a></div></section>
+      <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
         <h2>Miembro de la comunidad</h2>
@@ -4973,7 +4974,7 @@ function viewLanding() {
         <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes"><h3>¿Quieres aprender a tocar o ir más allá?</h3>
-        <p>Clases particulares con Yuri de guitarra, composición, teoría y producción, con la app completa: escuchas, deberes y objetivos.</p>
+        <p>Clases particulares con Yuri de guitarra, composición, teoría y producción. Si das clases con él, la app completa va incluida: escuchas, deberes, objetivos y comunidad, sin pagar los ${MEMBER_PRICE} al mes.</p>
         <button class="btn" data-action="auth-mode" data-mode="register" data-join="class">Pedir clases particulares</button></div></section>
 
     <section class="lp-sec"><h2>Preguntas frecuentes</h2>
