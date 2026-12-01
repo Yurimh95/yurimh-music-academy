@@ -155,7 +155,7 @@ const navTo = async (p, s) => {
   await p.click('#dmForm button[type=submit]'); await p.waitForTimeout(600);
   const dm = await db(p, () => window.__DB.dm_messages.find(x => x.sender_id === 's1' && x.photos && x.photos.length));
   ok(!!dm && dm.body === '' && dm.photos.length === 3, 'Se envía un mensaje solo con 3 fotos');
-  ok(await p.locator(`.msg[data-dmid="${dm.id}"] .ph-grid.dm.n3`).count() === 1, 'El mensaje enseña la rejilla de 3');
+  ok(await p.locator(`.msg[data-dmid="${dm.id}"] .ph-grid.dmph.n3`).count() === 1, 'El mensaje enseña la rejilla de 3');
   ok(await p.locator(`.msg[data-dmid="${dm.id}"] .msg-body`).count() === 0, 'Sin texto no sale burbuja de texto vacía');
   ok((await p.locator('.dm-list, .dm-side, #app').first().textContent()).includes('📷 Foto'), 'En la lista de chats sale "📷 Foto"');
   await loaded(p, `.msg[data-dmid="${dm.id}"] .ph-grid`);

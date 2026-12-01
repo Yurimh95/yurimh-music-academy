@@ -1537,8 +1537,12 @@ html[data-theme="light"] .sll-big b{color:var(--accent)}
 .ph-more{position:absolute;inset:0;display:grid;place-items:center;background:rgba(2,6,16,.55);color:#fff;font-size:28px;font-weight:800}
 .ph-grid.cm{max-width:240px;margin:6px 0 2px;border-radius:12px}
 .ph-grid.peek{max-width:150px;margin:6px 0 0;border-radius:10px}
-.ph-grid.dm{width:min(280px,60vw);margin:0 0 6px;border-radius:10px}
-.msg-row.mine .ph-grid.dm{background:rgba(255,255,255,.15)}
+/* Chat: fotos enteras y pequeñas (Yuri, 2026-12-01). Ojo: no se llama "dm", que es la ventana de Mensajes */
+.ph-grid.dmph{width:min(260px,60vw);margin:0 0 6px;border-radius:10px}
+.ph-grid.dmph .ph-cell img{object-fit:contain}
+.msg-row.mine .ph-grid.dmph{background:rgba(255,255,255,.15)}
+/* Arrastrar fotos: el cuadro que las recibirá se marca */
+.ph-drop{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px}
 .ph-strip{display:flex;flex-wrap:wrap;gap:8px}
 .ph-strip:empty{display:none}
 .ph-chip{position:relative;width:72px;height:72px;flex:none;border-radius:10px;overflow:hidden;background:var(--field);border:1px solid var(--line)}
@@ -3621,7 +3625,11 @@ new MutationObserver(() => { if (!phScanQueued) { phScanQueued = true; requestAn
 function phGrid(kind, owner, rowId, photos, cls = '') {
   if (!photos || !photos.length) return '';
   const base = phBase(kind, owner, rowId), n = photos.length;
-  const one = n === 1 ? ` style="aspect-ratio:${Math.max(0.6, Math.min(2, photos[0].w / photos[0].h)).toFixed(3)}"` : '';
+  const r1 = n === 1 ? photos[0].w / photos[0].h : 1;
+  // En el chat, una sola foto se ve entera con su forma real y como mucho 300 px de alto
+  const one = n !== 1 ? '' : /\bdmph\b/.test(cls)
+    ? ` style="aspect-ratio:${Math.max(0.4, Math.min(2.5, r1)).toFixed(3)};width:min(${Math.round(Math.min(260, 300 * Math.max(0.4, r1)))}px,60vw)"`
+    : ` style="aspect-ratio:${Math.max(0.6, Math.min(2, r1)).toFixed(3)}"`;
   return `<div class="ph-grid n${Math.min(n, 4)} ${cls}" data-ph-base="${esc(base)}" data-ph-keys="${esc(photos.map(p => p.k).join(','))}"${one}>${photos.slice(0, 4).map((p, i) =>
     `<button type="button" class="ph-cell" data-action="ph-open" data-i="${i}" aria-label="Ver la foto ${i + 1} de ${n}"><img data-ph-src="${esc(base + p.k)}_t.jpg" alt="">${i === 3 && n > 4 ? `<span class="ph-more">+${n - 4}</span>` : ''}</button>`).join('')}</div>`;
 }
@@ -3856,6 +3864,16 @@ function phPasteTarget(t) {
   if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], .modal, .lightbox')) return null;
   return document.querySelector('#dmForm [data-action="ph-add"]');
 }
+function phDropFiles(btn, files) {
+  files = files.map((f, i) => f.name && f.name !== 'image.png' ? f
+    : new File([f], `pegada-${Date.now()}-${i}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }));
+  if (btn.dataset.action === 'md-add') return mdAddFiles(btn.dataset.key, files); // el Inicio también acepta un vídeo
+  files = files.filter(f => /^image\//.test(f.type));
+  if (!files.length) return toast('Aquí solo se pueden añadir fotos', 'bad');
+  const key = btn.dataset.ph;
+  if (key === 'feed-new' && vdHas(key)) return toast('Un post lleva fotos o un vídeo, no las dos cosas. Quita el vídeo para añadir fotos', 'bad');
+  phAddFiles(key, +btn.dataset.max || 1, files);
+}
 document.addEventListener('paste', e => {
   const cd = e.clipboardData; if (!cd) return;
   const imgs = [...(cd.files || [])].filter(f => /^image\//.test(f.type));
@@ -3863,12 +3881,27 @@ document.addEventListener('paste', e => {
   const btn = phPasteTarget(e.target);
   if (!btn) return;
   e.preventDefault();
-  const files = imgs.map((f, i) => f.name && f.name !== 'image.png' ? f
-    : new File([f], `pegada-${Date.now()}-${i}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }));
-  if (btn.dataset.action === 'md-add') return mdAddFiles(btn.dataset.key, files);
-  const key = btn.dataset.ph;
-  if (key === 'feed-new' && vdHas(key)) return toast('Un post lleva fotos o un vídeo, no las dos cosas. Quita el vídeo para añadir fotos', 'bad');
-  phAddFiles(key, +btn.dataset.max || 1, files);
+  phDropFiles(btn, imgs);
+});
+// Arrastrar fotos desde el escritorio o una carpeta al cuadro (Yuri, 2026-12-01). Soltar un archivo fuera
+// de un cuadro no hace nada (sin esto, el navegador abriría la foto y sacaría a la persona de la app).
+let phDropBox = null;
+const phDropMark = box => { if (phDropBox === box) return; if (phDropBox) phDropBox.classList.remove('ph-drop'); phDropBox = box; if (box) box.classList.add('ph-drop'); };
+const phDragFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+const phDropBoxOf = btn => btn && (btn.closest('.cm-new, form') || btn);
+document.addEventListener('dragover', e => {
+  if (!phDragFiles(e)) return;
+  e.preventDefault();
+  const btn = phPasteTarget(e.target);
+  e.dataTransfer.dropEffect = btn ? 'copy' : 'none';
+  phDropMark(phDropBoxOf(btn));
+});
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) phDropMark(null); }); // salió de la ventana
+document.addEventListener('drop', e => {
+  if (!phDragFiles(e)) return;
+  e.preventDefault(); phDropMark(null);
+  const btn = phPasteTarget(e.target), files = [...e.dataTransfer.files];
+  if (btn && files.length) phDropFiles(btn, files);
 });
 async function vdAddFile(key, file) {
   if (key === 'feed-new' && (phDraft('feed-new').length || phBusy('feed-new'))) return toast('Un post lleva fotos o un vídeo, no las dos cosas. Quita las fotos para añadir el vídeo', 'bad');
@@ -7256,7 +7289,7 @@ function threadInner(id) {
     const day = msgDay(m.created_at), sep = day !== lastDay ? `<div class="msg-day" role="separator">${day}</div>` : '';
     lastDay = day;
     return `${sep}<div class="msg-row ${mine ? 'mine' : ''}"><div class="msg-wrap"><div class="msg-line"><div class="msg" data-dmid="${m.id}">
-        ${m.story_id ? storyReplyHtml(m) : ''}${phOf('dm_message', m, 'dm')}${m.body ? `<div class="msg-body">${rtFormat(linkify(m.body))}</div>` : ''}${url ? linkCard(url) : ''}
+        ${m.story_id ? storyReplyHtml(m) : ''}${phOf('dm_message', m, 'dmph')}${m.body ? `<div class="msg-body">${rtFormat(linkify(m.body))}</div>` : ''}${url ? linkCard(url) : ''}
         <div class="msg-foot"><span title="${esc(new Date(m.created_at).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }))}">${msgTime(m.created_at)}</span>
           ${mine && m.read_at ? `<span class="seen" title="Visto" aria-label="Visto">${SEEN_ICON}</span>` : ''}
         </div>${dmMenuItems(m) ? `<button type="button" class="msg-more" data-dmmenu-open="${m.id}" title="Opciones" aria-label="Opciones del mensaje" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}</div>${can ? `<button type="button" class="msg-rxbtn" data-dmrx-open="${m.id}" title="Reaccionar" aria-label="Reaccionar">${EMOJI_ICON}</button>` : ''}</div>${dmRxChip(m.id)}</div></div>`;

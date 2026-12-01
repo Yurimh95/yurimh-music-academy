@@ -1,4 +1,4 @@
-// Pegar imágenes del portapapeles (Ctrl+V) en el Inicio, comentarios y mensajes privados (2026-12-01)
+// Pegar (Ctrl+V) o arrastrar imágenes en el Inicio, comentarios y mensajes privados (2026-12-01)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 (async () => {
@@ -63,6 +63,35 @@ const fs = require('fs'), path = require('path');
   ok(await p.evaluate(() => window.__DB.dm_messages.some(x => x.sender_id === 's1' && x.photos && x.photos.length === 3)), 'Chat: se envía con las 3 fotos');
   await paste(null, 1); await settle();
   ok(await chips('dm-t1') === 1, 'Chat: también se pega sin tener el cursor en la caja');
+  // --- Arrastrar y soltar ---
+  const drop = (sel, n = 1, type = 'image/png') => p.evaluate(({ sel, n, type, b64 }) => {
+    const el = document.querySelector(sel);
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    for (let i = 0; i < n; i++) dt.items.add(new File([bin], `foto${i}.${type === 'image/png' ? 'png' : 'pdf'}`, { type }));
+    const r = el.getBoundingClientRect(), o = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 };
+    const over = new DragEvent('dragover', o); el.dispatchEvent(over);
+    const marked = !!document.querySelector('.ph-drop');
+    const ev = new DragEvent('drop', o); el.dispatchEvent(ev);
+    return { prevented: ev.defaultPrevented, marked, left: !!document.querySelector('.ph-drop') };
+  }, { sel, n, type, b64: PNG });
+  let d = await drop('#dmForm textarea', 2); await settle();
+  ok(d.prevented && d.marked && !d.left, 'Arrastrar: el cuadro se marca mientras se arrastra y se desmarca al soltar');
+  ok(await chips('dm-t1') === 3, 'Arrastrar: 2 fotos soltadas en el chat se suman a la pegada');
+  d = await drop('.dm-thread, .msgs, .dm .thread', 1); await settle();
+  ok(await chips('dm-t1') === 4, 'Arrastrar: soltarla sobre la conversación también vale');
+  await p.click('#dmForm button[type=submit]'); await p.waitForTimeout(800);
+  const g = await p.evaluate(() => [...document.querySelectorAll('.ph-grid.dmph')].map(x => x.getBoundingClientRect()).map(r => [r.width, r.height]));
+  ok(g.length >= 2 && g.every(([w, h]) => w <= 262 && h <= 320), 'Chat: las fotos se ven pequeñas (no ocupan toda la pantalla): ' + JSON.stringify(g.map(a => a.map(Math.round))));
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('.ph-grid.dmph .ph-cell img')).objectFit) === 'contain', 'Chat: las fotos se ven enteras, sin recortar');
+  await p.evaluate(() => { S.section = 'feed'; render(); }); await p.waitForTimeout(300);
+  d = await drop('#feedForm textarea', 1); await settle();
+  ok(await chips('feed-new') === 1, 'Arrastrar: en el cuadro de publicar del Inicio también');
+  d = await drop('#feedForm textarea', 1, 'application/pdf'); await settle();
+  ok(await chips('feed-new') === 1, 'Arrastrar: un archivo que no es foto ni vídeo no se añade');
+  d = await drop('.feed .card, .feed > *', 1);
+  ok(d.prevented, 'Soltar una foto fuera de un cuadro no saca de la app');
+  await p.evaluate(() => { S.section = 'messages'; render(); openDm('t1'); }); await p.waitForTimeout(500);
   await p.screenshot({ path: path.join(__dirname, 'shots', 'pegar-chat.png') });
 
   ok(!errors.length, 'Sin errores en la consola' + (errors.length ? ': ' + errors.join(' | ') : ''));
