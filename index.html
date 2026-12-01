@@ -1456,7 +1456,9 @@ html[data-theme="light"] .sll-big b{color:var(--accent)}
   .dm-list{max-height:none}
   .dm.open .dm-list{display:none}
   .dm:not(.open) .dm-pane{display:none}
-  .dm-pane{height:calc(100vh - 170px);min-height:380px}
+  /* Chat abierto: hasta justo encima de la barra inferior (barra superior ~66 px, barra inferior ~64 px + zona segura, 10 px de aire) */
+  .main:has(.dm.open){padding-bottom:0}
+  .dm-pane{height:calc(100vh - 140px - env(safe-area-inset-bottom));height:calc(100dvh - 140px - env(safe-area-inset-bottom));min-height:320px}
   .dm-back{display:inline-grid}
 }
 
