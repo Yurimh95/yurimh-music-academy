@@ -1931,6 +1931,29 @@ html[data-theme="dark"] .stat.warn{border-color:rgba(var(--warn-rgb),.45)}
 html[data-theme="dark"] .stat.bad{border-color:rgba(var(--bad-rgb),.45)}
 html[data-theme="dark"] .stat.acc{border-color:rgba(var(--accent-rgb),.5)}
 html[data-theme="dark"] .dcard.mod{border-color:rgba(var(--warn-rgb),.45)}
+
+/* Bienvenida (2026-12-01): tarjeta "Primeros pasos" del Inicio y remitente "Yurimh Music Academy" */
+.av.academy{object-fit:contain;background:var(--panel2);padding:3px;box-sizing:border-box}
+html[data-theme] .panel.wlc{border-color:rgba(var(--accent-rgb),.45);margin-bottom:16px}
+.wlc-head{display:flex;align-items:center;gap:10px}
+.wlc-t{display:flex;flex-direction:column;flex:1;min-width:0}
+.wlc-t b{color:var(--strong);font-size:16px}
+.wlc-bar{height:6px;border-radius:99px;background:var(--field);margin:12px 0 4px;overflow:hidden}
+.wlc-bar i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width .3s}
+.wlc-steps{list-style:none;margin:0;padding:0}
+.wlc-steps li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.wlc-steps li:first-child{border-top:0}
+.wlc-ck{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;border:2px solid var(--line);color:var(--muted)}
+.wlc-steps li.next .wlc-ck{border-color:var(--accent);color:var(--accent)}
+.wlc-steps li.done .wlc-ck{border-color:var(--ok);background:var(--ok);color:var(--bg)}
+.wlc-steps li.done b{color:var(--muted);text-decoration:line-through}
+.wlc-body{flex:1;min-width:0}
+.wlc-body p{margin:2px 0 8px}
+.wlc-msg{margin-top:4px}
+.wlc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:26px}
+.wlc-steps li:not(.next):not(.done){align-items:center}
+.dm-auto{margin-left:6px}
+@media (max-width:760px){ .dm-auto{display:none} }
 </style>
 </head>
 <body>
@@ -2700,6 +2723,7 @@ const safeAvatar = a => typeof a === 'string' && a.length <= 40000 && /^data:ima
 const safeAvatarLg = a => typeof a === 'string' && a.length <= 160000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(a);
 // Nombre que se ve en lo social: apodo o nombre. El profesor ve además el nombre real.
 function whoName(id) {
+  if (id === ACADEMY_ID) return APP_NAME; // remitente del mensaje de bienvenida (no es una cuenta)
   const d = S.dir[id];
   const pub = d ? d.public_name : 'Alumno';
   if (isTeacher()) {
@@ -2720,6 +2744,7 @@ function avRingCls(id) {
 function avatarHtml(id, size = 32, ring = true) {
   const d = S.dir[id] || {};
   const st = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`;
+  if (id === ACADEMY_ID) return `<img class="av academy" style="${st}" src="logo.png" alt="">`;
   const cls = (d.role === 'teacher' ? ' teach' : '') + (ring ? avRingCls(id) : '');
   const da = ring ? ` data-av="${esc(id)}"` : '';
   if (safeAvatar(d.avatar)) return `<img class="av${cls}"${da} style="${st}" src="${esc(d.avatar)}" alt="">`;
@@ -4815,6 +4840,7 @@ async function route() {
   const ok = await loadData();
   if (ok) {
     histRestoreOnLoad();
+    welcomeInit();
     render(); rtStart(); backfillThumbs(); avatarLgBackfill();
     setTimeout(goalsCelebrate, 700); // logros nuevos que aún no ha visto
     setTimeout(rankCelebrate, 900); // rango nuevo (si hay un logro, espera a que se cierre)
@@ -4943,6 +4969,7 @@ function render() {
   if (!['feed', 'messages', 'board', 'listening', 'homework', 'profile', 'settings'].concat(t ? ['students', 'payments', 'agenda', 'mod'] : []).includes(S.section)) S.section = 'feed';
   if (S.section === 'feed' && render._sec !== 'feed') vdArmed.clear(); // al entrar en el Inicio, lo que se vea no arranca solo
   render._sec = S.section;
+  if (S.section === 'listening' && welcomeOn() && !S.profile.welcome.ls) welcomeSave({ ls: new Date().toISOString() }); // paso 4 de la bienvenida
   $('#app').innerHTML = `${pageHtml()}${tabbar(sections())}`;
   histSync();
   watchPostReads();
@@ -5296,7 +5323,7 @@ function feedView() {
   const list = S.fposts.slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
   // .home: en el PC ancho, rejilla de dos columnas (publicaciones | columna derecha fija con .rail); en pantallas
   // más estrechas .rail se queda en su sitio del flujo, entre las stories y la caja de publicar.
-  return `<div class="home">${storiesBar()}<aside class="rail">${isTeacher() ? homeRail() : forYou()}</aside><form id="feedForm" class="panel composer${vdHas('feed-new') ? ' has-vd' : ''}">
+  return `<div class="home">${storiesBar()}<aside class="rail">${isTeacher() ? homeRail() : forYou()}</aside>${welcomeCard()}<form id="feedForm" class="panel composer${vdHas('feed-new') ? ' has-vd' : ''}">
       ${avatarHtml(S.user.id, 38)}
       <div class="composer-main">
         <textarea name="body" maxlength="2000" rows="3" placeholder="¿Qué estás tocando? Comparte un riff, una duda o un enlace de Spotify o YouTube"></textarea>
@@ -7244,7 +7271,7 @@ function ageOf(iso) { // edad en años a partir de 'AAAA-MM-DD'
 }
 const isMinorProfile = p => { const a = ageOf(p.birth_date); return a === null || a < 18; }; // sin fecha = menor
 // Nombre y foto pulsables: abren la ficha pública de esa persona
-const whoLink = (id, inner) => `<span class="wholink" data-action="open-profile" data-id="${id}" role="button" tabindex="0">${inner}</span>`;
+const whoLink = (id, inner) => id === ACADEMY_ID ? `<span class="wholink">${inner}</span>` : `<span class="wholink" data-action="open-profile" data-id="${id}" role="button" tabindex="0">${inner}</span>`;
 
 /* ============================ COMPAÑEROS ============================
    S.mates: mis filas de classmates (solicitudes enviadas, recibidas y compañeros).
@@ -7335,12 +7362,90 @@ async function profileModal(id) {
   if (p.role === 'student') rankFillProfile(id);
 }
 
+/* ========================= BIENVENIDA (2026-12-01, Yuri) =========================
+   A cada usuario nuevo (alumno o miembro) le llegan, la primera vez que entra:
+   · Un mensaje automático de "Yurimh Music Academy" en Mensajes: un chat de solo lectura que se pinta aquí
+     (no es una fila de dm_messages ni una cuenta: ACADEMY_ID no es un id real). Cuenta como no leído hasta abrirlo.
+   · La tarjeta "Primeros pasos" en el Inicio, con 4 pasos que se tachan solos: perfil (foto + Sobre ti),
+     notificaciones, presentarse en el Inicio y abrir Escucha analítica. Se va al completarlos o con la ✕.
+   El estado va en profiles.welcome ({at, read, ls, closed}); las cuentas de antes tienen {skip: true}. */
+const ACADEMY_ID = 'academy';
+const welcomeOn = () => !!(S.user && S.profile && S.profile.role !== 'teacher' && S.profile.welcome && !S.profile.welcome.skip);
+const welcomeTeacher = () => Object.keys(S.dir || {}).find(id => S.dir[id].role === 'teacher') || null;
+function welcomeSave(fields) { // guarda en el perfil propio; en la vista de alumno solo en local
+  S.profile.welcome = { ...(S.profile.welcome || {}), ...fields };
+  if (S.preview) return;
+  sb.from('profiles').update({ welcome: S.profile.welcome }).eq('id', S.user.id)
+    .then(({ error }) => { if (error) console.warn('Bienvenida:', error.message); });
+}
+function welcomeInit() { if (welcomeOn() && !S.profile.welcome.at) welcomeSave({ at: new Date().toISOString() }); }
+function welcomeDm() {
+  if (!welcomeOn()) return null;
+  const w = S.profile.welcome;
+  return { id: 'welcome', sender_id: ACADEMY_ID, recipient_id: S.user.id, body: welcomeText(),
+    created_at: w.at || new Date().toISOString(), read_at: w.read || null };
+}
+function welcomeText() {
+  const p = S.profile, first = (p.nickname || p.display_name || '').trim().split(/\s+/)[0];
+  const tid = welcomeTeacher(), teacher = tid ? whoName(tid) : 'tu profesor', member = meMember();
+  return `¡Hola${first ? ', ' + first : ''}! 🎸 Te damos la bienvenida a ${APP_NAME}.
+
+Esto es una pequeña red social para aprender música juntos. Aquí ${member ? 'tendrás' : 'tendrás tus deberes,'} las escuchas, los avisos y los mensajes en un solo sitio, y conocerás a otros alumnos, desde los que acaban de empezar hasta los más avanzados, para ayudaros, compartir dudas y descubrimientos y comentar juntos lo que tenéis en común.
+
+*Para empezar, cuatro pasos* (en el Inicio tienes la lista, y se va tachando sola):
+
+1. *Dale vida a tu perfil* en <#profile>: una foto o imagen que te represente y, en "Sobre ti", tus gustos musicales, tu instrumento y tu equipo. Así los demás te reconocerán y encontrarás gente con tus mismos gustos.
+2. *Activa las notificaciones* en <#settings> (en el móvil, con el botón ⚙ de tu perfil) para no perderte avisos ni mensajes. Ahí también puedes instalar la app en el móvil. Si tienes iPhone, instálala primero: sin eso no se pueden activar.
+3. *Preséntate* en el <#feed>: qué música te gusta, tus grupos favoritos, qué te llevó a tocar y cómo empezaste.
+4. *Pásate por* <#listening>: ahí te irán llegando discos, canciones y playlists para escuchar con atención. Muchas las tendrán también otros compañeros, así que podréis comentarlas juntos.
+
+*Importante*: mientras no publiques, comentes ni reacciones, el resto de alumnos no te verá. No hay lista de alumnos ni buscador, así que si quieres que te conozcan, el primer paso es presentarte. ${member ? 'Tus respuestas de las escuchas son' : 'Tus deberes y tus respuestas de las escuchas son'} siempre privados: solo los ve ${teacher}.
+
+Cuando veas a alguien con gustos parecidos, pulsa en su nombre o su foto y agrégalo como compañero.
+
+Este mensaje es automático y no se puede contestar. Si tienes cualquier duda, escribe a ${teacher} en Mensajes.
+
+Buen rollo, respeto y a disfrutar 🤘`;
+}
+function welcomeSteps() {
+  const p = S.profile, w = p.welcome || {};
+  const push = S.push === 'install' ? { b: 'Instalar la app', a: 'data-action="install-open"', d: 'En iPhone, primero instala la app en la pantalla de inicio y luego actívalas desde Ajustes.' }
+    : S.push === 'off' ? { b: 'Activar notificaciones', a: 'data-action="push-on"', d: 'Para enterarte de los avisos, mensajes y escuchas nuevas aunque tengas la app cerrada.' }
+    : { b: 'Ir a Ajustes', a: 'data-action="section" data-s="settings"', d: S.push === 'denied' ? 'Las tienes bloqueadas en este navegador: permítelas en sus ajustes y vuelve a Ajustes.' : 'Este navegador no puede recibirlas. Instala la app en el móvil y actívalas desde Ajustes.' };
+  return [
+    { k: 'profile', done: !!(safeAvatar(p.avatar) && (p.bio || p.favorites)), t: 'Completa tu perfil',
+      d: 'Pon una foto y cuenta en "Sobre ti" qué música te gusta, qué tocas y con qué equipo.', b: 'Ir a mi perfil', a: 'data-action="section" data-s="profile"' },
+    { k: 'push', done: S.push === 'on', t: 'Activa las notificaciones', ...push },
+    { k: 'post', done: (S.fposts || []).some(x => x.author_id === S.user.id), t: 'Preséntate en el Inicio',
+      d: 'Qué música te gusta, tus grupos favoritos y qué te llevó a tocar. Mientras no publiques, comentes ni reacciones, el resto de alumnos no te verá.', b: 'Escribir mi presentación', a: 'data-action="welcome-post"' },
+    { k: 'ls', done: !!w.ls, t: 'Échale un ojo a Escucha analítica',
+      d: 'Aquí te llegarán discos, canciones y playlists para escuchar con atención y comentar con quien tenga las mismas.', b: 'Abrir Escucha analítica', a: 'data-action="section" data-s="listening"' }
+  ];
+}
+function welcomeCard() {
+  if (!welcomeOn() || S.profile.welcome.closed) return '';
+  const steps = welcomeSteps(), n = steps.filter(s => s.done).length;
+  if (n === steps.length) return '';
+  const next = steps.find(s => !s.done);
+  return `<section class="panel wlc" data-welcome>
+    <div class="wlc-head">${avatarHtml(ACADEMY_ID, 40)}<div class="wlc-t"><b>Primeros pasos</b><span class="sub">${esc(APP_NAME)} · ${n} de ${steps.length}</span></div>
+      <button class="x" data-action="welcome-close" title="Cerrar" aria-label="Cerrar los primeros pasos">×</button></div>
+    <div class="wlc-bar" aria-hidden="true"><i style="width:${Math.round(n / steps.length * 100)}%"></i></div>
+    <ol class="wlc-steps">${steps.map((s, i) => `<li class="${s.done ? 'done' : s === next ? 'next' : ''}">
+      <span class="wlc-ck" aria-hidden="true">${s.done ? '✓' : i + 1}</span>
+      <div class="wlc-body">${s.done ? `<b>${esc(s.t)}</b><span class="sub"> · hecho</span>`
+        : s === next ? `<b>${esc(s.t)}</b><p class="sub">${esc(s.d)}</p><button class="btn sm primary" ${s.a}>${esc(s.b)}</button>`
+        : `<div class="wlc-row"><b>${esc(s.t)}</b><button class="btn sm" ${s.a}>${esc(s.b)}</button></div>`}</div></li>`).join('')}</ol>
+    <button class="linkbtn wlc-msg" data-action="dm-open" data-id="${ACADEMY_ID}">Leer el mensaje de bienvenida</button>
+  </section>`;
+}
+
 /* ========================= MENSAJES PRIVADOS =========================
    S.dms: mensajes en los que participo (y, si soy profesor, los denunciados).
    S.dmWith: con quién tengo abierta la conversación. S.dmCan[id]: si puedo escribirle. */
 const dmPartner = m => m.sender_id === S.user.id ? m.recipient_id : m.sender_id;
-const myDms = () => S.dms.filter(m => m.sender_id === S.user.id || m.recipient_id === S.user.id);
-const unreadDms = () => S.dms.filter(m => m.recipient_id === S.user.id && !m.read_at).length;
+const myDms = () => { const w = welcomeDm(); return S.dms.filter(m => m.sender_id === S.user.id || m.recipient_id === S.user.id).concat(w ? [w] : []); };
+const unreadDms = () => { const w = welcomeDm(); return S.dms.filter(m => m.recipient_id === S.user.id && !m.read_at).length + (w && !w.read_at ? 1 : 0); };
 function dmConversations() { // [{ id, last, unread }] ordenadas por el último mensaje
   const by = {};
   myDms().forEach(m => {
@@ -7392,11 +7497,13 @@ function threadInner(id) {
   let lastDay = '';
   return msgs.map(m => {
     const mine = m.sender_id === S.user.id, url = firstLink(m.body);
-    const can = S.dmCan[id] !== false;
+    const can = S.dmCan[id] !== false && id !== ACADEMY_ID;
+    if (id === ACADEMY_ID) m = { ...m, body: '' }; // la bienvenida va con menciones pulsables (richText), abajo
+    const wbody = id === ACADEMY_ID ? `<div class="msg-body">${richText(welcomeText())}</div>` : '';
     const day = msgDay(m.created_at), sep = day !== lastDay ? `<div class="msg-day" role="separator">${day}</div>` : '';
     lastDay = day;
     return `${sep}<div class="msg-row ${mine ? 'mine' : ''}"><div class="msg-wrap"><div class="msg-line"><div class="msg" data-dmid="${m.id}">
-        ${m.story_id ? storyReplyHtml(m) : ''}${phOf('dm_message', m, 'dmph')}${m.body ? `<div class="msg-body">${rtFormat(linkify(m.body))}</div>` : ''}${url ? linkCard(url) : ''}
+        ${m.story_id ? storyReplyHtml(m) : ''}${phOf('dm_message', m, 'dmph')}${wbody}${m.body ?`<div class="msg-body">${rtFormat(linkify(m.body))}</div>` : ''}${url ? linkCard(url) : ''}
         <div class="msg-foot"><span title="${esc(new Date(m.created_at).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }))}">${msgTime(m.created_at)}</span>
           ${mine && m.read_at ? `<span class="seen" title="Visto" aria-label="Visto">${SEEN_ICON}</span>` : ''}
         </div>${dmMenuItems(m) ? `<button type="button" class="msg-more" data-dmmenu-open="${m.id}" title="Opciones" aria-label="Opciones del mensaje" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}</div>${can ? `<button type="button" class="msg-rxbtn" data-dmrx-open="${m.id}" title="Reaccionar" aria-label="Reaccionar">${EMOJI_ICON}</button>` : ''}</div>${dmRxChip(m.id)}</div></div>`;
@@ -7417,6 +7524,7 @@ function dmRxChip(mid) {
 }
 // Opciones de un mensaje (flechita en el PC; en el móvil salen al mantener pulsado, debajo de los emojis)
 function dmMenuItems(m) {
+  if (m.sender_id === ACADEMY_ID) return ''; // la bienvenida no se borra ni se denuncia
   if (m.sender_id === S.user.id) return `<button type="button" class="danger" data-action="dm-delete" data-id="${m.id}">🗑️ Borrar mensaje</button>`;
   if (isTeacherId(m.sender_id) || isTeacher()) return ''; // los mensajes del profe no se denuncian; el profe no denuncia (borra o bloquea el acceso)
   const reported = S.reports.some(r => r.target_type === 'dm_message' && r.target_id === m.id && r.reporter_id === S.user.id);
@@ -7642,6 +7750,13 @@ addEventListener('scroll', () => { if (dmRxFor) dmRxClose(); }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && dmRxFor) dmRxClose(); });
 
 function threadView(id) {
+  if (id === ACADEMY_ID) { // bienvenida: solo lectura, sin bloquear ni caja de escribir
+    const tid = welcomeTeacher();
+    return `<div class="dm-thread-head"><button class="iconbtn dm-back" data-action="dm-close" aria-label="Volver">←</button>
+        ${avatarHtml(id, 38)}<b>${esc(APP_NAME)}</b><span class="sub dm-auto">· mensaje automático</span></div>
+      <div class="dm-thread" id="dmThread">${threadInner(id)}</div>
+      <div class="dm-cant">Este chat es automático y no se puede contestar.${tid ? ` <button class="linkbtn" data-action="dm-open" data-id="${tid}">Escribir a ${esc(whoName(tid))}</button>` : ''}</div>`;
+  }
   const can = S.dmCan[id], teacherOther = isTeacherId(id);
   return `<div class="dm-thread-head">
       <button class="iconbtn dm-back" data-action="dm-close" aria-label="Volver">←</button>
@@ -7667,6 +7782,14 @@ async function markDmRead(id) {
   await sb.from('dm_messages').update({ read_at: now }).eq('recipient_id', S.user.id).eq('sender_id', id).is('read_at', null);
 }
 async function openDm(id) {
+  if (id === ACADEMY_ID) { // la bienvenida: se lee desde el principio y se marca como leída
+    if (!welcomeDm()) return;
+    S.dmWith = id; S.section = 'messages';
+    await closeModal(); render();
+    if (!S.profile.welcome.read) welcomeSave({ read: new Date().toISOString() });
+    refreshChrome(); updateDmList();
+    return;
+  }
   S.dmWith = id; S.section = 'messages';
   if (S.dmCan[id] === undefined) {
     const { data } = await sb.rpc('can_dm', { a: S.user.id, b: id });
@@ -8013,6 +8136,16 @@ const actions = {
   // ---- Mensajes privados ----
   'dm-new'() { newDmModal(); },
   'dm-open'(el) { openDm(el.dataset.id); },
+  'welcome-close'() { // la tarjeta se va; el mensaje de bienvenida sigue en Mensajes
+    welcomeSave({ closed: new Date().toISOString() });
+    const c = $('[data-welcome]'); if (c) c.remove();
+    toast('Puedes releer los primeros pasos en Mensajes', 'ok');
+  },
+  'welcome-post'() { // lleva a la caja de publicar del Inicio
+    if (S.section !== 'feed') { S.section = 'feed'; render(); }
+    const ta = $('#feedForm textarea'); if (!ta) return;
+    ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus({ preventScroll: true });
+  },
   'dm-close'() { S.dmWith = null; render(); },
   async 'dm-delete'(el) {
     if (!confirm('¿Borrar este mensaje? Desaparecerá también para la otra persona.')) return;
@@ -10469,7 +10602,8 @@ async function enterPreview(member = false) {
     email: 'alumno@ejemplo.com', role: 'student', approved: true, archived_at: null, created_at: iso(-60 * DAY),
     bio: 'Aprendiendo a tocar las canciones que me gustan.', instrument: 'electric', level: 'intermediate',
     favorites: 'Rock, blues y metal', gear: 'Guitarra eléctrica y un ampli pequeño',
-    birth_date: '2000-01-01', family_dm_ok: false, install_prompted_at: iso(-30 * DAY), app_installed_at: null, rank_seen: 5
+    birth_date: '2000-01-01', family_dm_ok: false, install_prompted_at: iso(-30 * DAY), app_installed_at: null, rank_seen: 5,
+    welcome: { at: iso(-2 * 3600e3) } // así el profesor ve la bienvenida (mensaje y primeros pasos) como un recién llegado
   };
   if (member) Object.assign(profile, { display_name: 'Miembro de prueba', email: 'miembro@ejemplo.com', membership: 'member',
     member_since: date(-10), member_until: dayKey(new Date(new Date(addMonthsIso(date(-10), 1) + 'T12:00') - DAY)) });

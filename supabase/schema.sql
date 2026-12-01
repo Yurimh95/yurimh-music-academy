@@ -4340,6 +4340,23 @@ revoke execute on function public.member_until_for(uuid, date), public.profiles_
 select cron.schedule('member-expiry', '0 7 * * *', $cron$select public.member_expiry()$cron$);
 
 -- =====================================================================
+--  BIENVENIDA (2026-12-01, Yuri): a cada usuario nuevo le llega un mensaje automático de
+--  "Yurimh Music Academy" (chat de solo lectura, se pinta en la app; no es una fila de dm_messages)
+--  y una tarjeta de "Primeros pasos" en el Inicio.
+--  profiles.welcome = {at: cuándo la vio por primera vez, read: leyó el mensaje, ls: abrió Escucha analítica,
+--  closed: cerró la tarjeta}. Lo cambia cada cual en su perfil. {"skip": true} = cuentas de antes (no la ven):
+--  al crear la columna se puso ese valor a las que había y luego el valor por defecto pasó a '{}'.
+-- =====================================================================
+alter table public.profiles add column if not exists welcome jsonb not null default '{"skip": true}'::jsonb;
+alter table public.profiles alter column welcome set default '{}'::jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_welcome_check') then
+    alter table public.profiles add constraint profiles_welcome_check
+      check (jsonb_typeof(welcome) = 'object' and pg_column_size(welcome) <= 1000);
+  end if;
+end $$;
+
+-- =====================================================================
 --  PORTADA DEL VÍDEO CADUCADO (2026-12-01, Yuri): al caducar el vídeo de un post se borra el .mp4,
 --  pero su portada (media: fvideo/<autor>/<post>/<clave>_t.jpg) se queda y el post la enseña
 --  oscurecida con "Vídeo caducado". feed_posts.video_poster = {k,w,h} del vídeo que hubo; solo lo
