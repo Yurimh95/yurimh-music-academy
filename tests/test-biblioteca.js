@@ -11,6 +11,11 @@ const path = require('path');
     page.on('console', m => { if (m.type() === 'error') errors.push(me + ' console: ' + m.text()); });
     page.on('dialog', d => d.accept());
     await page.addInitScript(`window.__ME="${me}"`);
+    // Comprueba que dentro de cada carpeta las filas van por duración (dir 1 = de menor a mayor) y las sin duración al final
+    await page.addInitScript(() => { window.foldDurOk = (sel, dir) => [...document.querySelectorAll(sel + ' details.fold')].every(f => {
+      const ds = [...f.querySelectorAll('.track .tmain b')].map(b => { const it = S.items.find(i => i.title === b.textContent) || ((S.assigns || []).find(a => a.item && a.item.title === b.textContent) || {}).item; return Number(it && it.duration_sec) || 0; });
+      const k = ds.findIndex(d => !d), w = k < 0 ? ds : ds.slice(0, k);
+      return (k < 0 || ds.slice(k).every(d => !d)) && w.every((d, i) => !i || dir * (d - w[i - 1]) >= 0); }); });
     return page;
   };
   // Estado común: 4 escuchas, 2 carpetas, géneros con subgéneros
@@ -104,16 +109,14 @@ const path = require('path');
   ok(!(await t.$eval('details.fold[data-fold=fo1]', d => d.open)), 'Una carpeta plegada sigue plegada al repintar');
   await t.click('#catList details.fold[data-fold=fo1] summary'); await t.waitForTimeout(80);
 
-  // Orden del catálogo (2026-12-01): por duración y, con alumno, por sus últimas entregadas
-  { const durs = await t.evaluate(() => S.items.map(i => [i.title, Number(i.duration_sec) || 0]));
-    const withD = durs.filter(x => x[1]).sort((a, b) => a[1] - b[1]).map(x => x[0]), noD = durs.filter(x => !x[1]).length;
+  // Orden del catálogo (2026-12-01): por duración DENTRO de cada carpeta y, con alumno, por sus últimas entregadas (sin carpetas)
+  { const nFolds = await t.locator('#catList details.fold').count();
     ok(!(await t.$$eval('[data-cat-sort] option', o => o.map(x => x.value))).includes('recent'), 'Sin alumno elegido no sale "Últimas entregadas"');
     await t.selectOption('[data-cat-sort]', 'short'); await t.waitForTimeout(80);
-    let r = await rows();
-    ok(JSON.stringify(r.slice(0, withD.length)) === JSON.stringify(withD) && r.length === durs.length && await t.locator('#catList details.fold').count() === 0, '"Más cortas primero": sin carpetas, de menor a mayor, las sin duración al final');
+    ok(await t.locator('#catList details.fold').count() === nFolds && await t.evaluate(() => foldDurOk('#catList', 1)), '"Más cortas primero": mismas carpetas, de menor a mayor dentro de cada una, las sin duración al final');
     await t.selectOption('[data-cat-sort]', 'long'); await t.waitForTimeout(80);
-    r = await rows();
-    ok(JSON.stringify(r.slice(0, withD.length)) === JSON.stringify(withD.slice().reverse()), '"Más largas primero" al revés' + (noD ? ' (y las sin duración siguen al final)' : ''));
+    ok(await t.locator('#catList details.fold').count() === nFolds && await t.evaluate(() => foldDurOk('#catList', -1)), '"Más largas primero" al revés, también dentro de cada carpeta');
+    let r;
     ok(await t.evaluate(() => localStorage.getItem('ya-catsort')) === 'long', 'Se recuerda en el dispositivo');
     await t.click('[data-spk=cat] .spk-btn'); await t.click('[data-spk=cat] .spk-opt[data-v=s1]'); await t.waitForTimeout(80);
     const exp = await t.evaluate(() => { const other = S.items.find(i => !S.assigns.some(a => a.item_id === i.id && a.student_id === 's1'));
@@ -268,11 +271,12 @@ const path = require('path');
   await s.click('[data-action=filter][data-f=pend]'); await s.waitForTimeout(80);
   ok(await s.locator('#slList details.fold').count() > 0 && !(await s.$$eval('[data-sl-sort] option', o => o.map(x => x.value))).includes('recent'), 'En Pendientes tiene su propio orden (por carpetas) y sin "Últimas entregadas"');
   // Por duración (2026-12-01, Yuri): las más cortas primero; sin duración, al final
-  { const exp = await s.evaluate(() => { const p = S.assigns.filter(a => !lDone(a)); p[0].item.duration_sec = 3000; p[1].item.duration_sec = 200; return [p[1].item.title, p[0].item.title]; });
+  { await s.evaluate(() => { const p = S.assigns.filter(a => !lDone(a)); p[0].item.duration_sec = 3000; p[1].item.duration_sec = 200; p[1].item.folder_id = p[0].item.folder_id; render(); });
+    const nF = await s.locator('#slList details.fold').count();
     await s.selectOption('[data-sl-sort]', 'short'); await s.waitForTimeout(80);
-    ok(JSON.stringify(await srows()) === JSON.stringify(exp) && await s.locator('#slList details.fold').count() === 0, 'Pendientes: "Más cortas primero" pone delante la más corta, sin carpetas');
+    ok(await s.locator('#slList details.fold').count() === nF && await s.evaluate(() => foldDurOk('#slList', 1)), 'Pendientes: "Más cortas primero" ordena dentro de cada carpeta');
     await s.selectOption('[data-sl-sort]', 'long'); await s.waitForTimeout(80);
-    ok(JSON.stringify(await srows()) === JSON.stringify(exp.slice().reverse()), '"Más largas primero" al revés');
+    ok(await s.evaluate(() => foldDurOk('#slList', -1)), '"Más largas primero" al revés');
     ok(await s.evaluate(() => localStorage.getItem('ya-slsortp')) === 'long' && await s.evaluate(() => localStorage.getItem('ya-slsort')) === 'recent', 'Pendientes recuerda su orden aparte'); }
   await s.selectOption('[data-sl-sort]', 'folders'); await s.waitForTimeout(80);
   await s.click('[data-action=filter][data-f=done]'); await s.waitForTimeout(80);

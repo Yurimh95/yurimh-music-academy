@@ -297,6 +297,16 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .gstage.full .gnum{background:var(--ok);border-color:var(--ok);color:#fff}
 .gst{flex:1;min-width:0}
 .gcount{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+/* Bloques de objetivos: rótulo plegable que agrupa sus etapas */
+.gblock{margin:0}
+.gblock>summary{display:flex;align-items:center;gap:10px;padding:10px 4px 9px;cursor:pointer;list-style:none;font-weight:750;font-size:15.5px;color:var(--strong);border-bottom:1px solid var(--line)}
+.gblock>summary::-webkit-details-marker{display:none}
+.gblock>summary>svg{width:16px;height:16px;color:var(--muted);transition:transform .15s}
+.gblock[open]>summary>svg{transform:rotate(180deg)}
+.gblock .gb-ic{font-size:18px;line-height:1}
+.gblock.full>summary .gcount{color:var(--ok)}
+.gblock>.gstages{margin:10px 0 6px}
+.gblock+.gblock,.gstage+.gblock{margin-top:4px}
 .goal span.hwcheck{cursor:default}
 .goal span.hwcheck:hover{border-color:var(--line-strong);color:transparent}
 .goal span.hwcheck[aria-pressed="true"]:hover{border-color:var(--ok);color:#fff}
@@ -304,6 +314,10 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .gcat{margin-top:14px}
 .gcat-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .gcat-head input{flex:1;font-weight:650}
+.gcat-head select{flex:none;width:auto;max-width:190px}
+.gcat-block{margin:22px 0 2px;font-size:16px;color:var(--strong);padding-bottom:6px;border-bottom:1px solid var(--line)}
+.gcat-block:first-of-type{margin-top:4px}
+@media (max-width:560px){.gcat-head{flex-wrap:wrap}.gcat-head select{max-width:none;flex:1 1 100%}}
 .modal.wide{max-width:760px}
 .splitbtn{position:relative;display:inline-flex}
 .splitbtn .sb-main{border-top-right-radius:0;border-bottom-right-radius:0}
@@ -6041,10 +6055,9 @@ function studentListList() {
   if (!list.length) return `<div class="empty">${!all.length ? 'Todavía no tienes nada asignado.' : act ? 'No hay escuchas con esos filtros.' : 'No hay elementos en esta pestaña.'}</div>`;
   const count = `<div class="sub catcount">${list.length === tab.length ? `${list.length} escucha${list.length === 1 ? '' : 's'}` : `${list.length} de ${tab.length} escuchas`}</div>`;
   const sk = slSortKey();
-  if (sk === 'short' || sk === 'long') { // por duración, sin carpetas; las que no tienen duración, al final
+  if (sk === 'short' || sk === 'long') { // por duración, dentro de cada carpeta (Yuri); las que no tienen duración, al final
     const d = a => Number(a.item.duration_sec) || 0, dir = sk === 'short' ? 1 : -1;
-    const rows = list.slice().sort((a, b) => (!d(a) - !d(b)) || dir * (d(a) - d(b)) || (S.filter === 'pend' ? dueSort(a, b) : itemSort(a.item, b.item)));
-    return count + `<div class="tracklist">${slHead('Fecha')}${rows.map((a, i) => studentCard(a, i)).join('')}</div>`;
+    list.sort((a, b) => (!d(a) - !d(b)) || dir * (d(a) - d(b)) || (S.filter === 'pend' ? dueSort(a, b) : itemSort(a.item, b.item)));
   }
   if (slRecent()) { // "Últimas entregadas primero" (2026-12-01, una alumna): sin carpetas, la más reciente arriba y la fecha de entrega en la columna Fecha
     const t = a => sentAt(a) ? new Date(sentAt(a)).getTime() : 0;
@@ -6474,7 +6487,7 @@ function catFiltered() {
   });
 }
 /* Orden del catálogo (2026-12-01, Yuri): por carpetas (por defecto), por duración y, con un alumno elegido, sus últimas entregadas.
-   Menos por carpetas, la lista sale sin carpetas. Las que no tienen duración (o que ese alumno no ha entregado) van al final. */
+   Por duración se ordena DENTRO de cada carpeta (Yuri); "Últimas entregadas" sale sin carpetas. Las que no tienen duración (o que ese alumno no ha entregado) van al final. */
 const CAT_SORTS = { folders: 'Por carpetas', short: 'Más cortas primero', long: 'Más largas primero', recent: 'Últimas entregadas primero' };
 const catSortKey = () => { const v = S.catSort; return CAT_SORTS[v] && !(v === 'recent' && !catState().student) ? v : 'folders'; };
 function catSorted(list) {
@@ -6578,7 +6591,7 @@ function catalogList() {
   const rec = catSortKey() === 'recent';
   const head = `<div class="track-head"><span>#</span><span></span><span>Título</span><span>${c.student ? esc(studentName(c.student)) : 'Alumnos'}</span><span>${rec ? 'Entregada' : c.student ? 'Fecha' : 'Estado'}</span><span></span></div>`;
   const top = catPendSum(list, c) + `<div class="sub catcount">${list.length === S.items.length ? `${list.length} escuchas` : `${list.length} de ${S.items.length} escuchas`}</div>`;
-  if (catSortKey() !== 'folders') return top + `<div class="tracklist teacher">${head}${list.map((it, i) => catRow(it, i, rec)).join('')}</div>`;
+  if (rec) return top + `<div class="tracklist teacher">${head}${list.map((it, i) => catRow(it, i, rec)).join('')}</div>`;
   return top + groups.map(g => `<details class="fold" data-fold="${g.id}" ${act || !closed.has(g.id) ? 'open' : ''}>
       <summary><span class="fold-name">${ic('folder')}${esc(g.name)}</span><span class="n">${g.items.length}</span></summary>
       <div class="tracklist teacher">${head}${g.items.map((it, i) => catRow(it, i)).join('')}</div></details>`).join('');
@@ -9782,6 +9795,9 @@ const goalSort = (a, b) => (a.stage || 0) - (b.stage || 0) || (a.sort || 0) - (b
 const goalsFor = sid => S.goalItems.filter(g => !g.student_id || g.student_id === sid).sort(goalSort);
 const goalDoneRow = (gid, sid) => S.goalDone.find(d => d.goal_id === gid && d.student_id === sid);
 const stageTitle = n => (S.goalStages.find(s => s.stage === n) || {}).title || '';
+// Bloques de la lista general (2026-12-01, Yuri): mismos valores que el check goals_stages_block_check
+const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra', i: '🎸' }, { k: 'composition', t: 'Composición y BSO', i: '🎬' }, { k: 'production', t: 'Producción y mezcla', i: '🎚️' }];
+const stageBlock = n => { const s = S.goalStages.find(x => x.stage === n); return (s && s.block) || 'guitar'; };
 const stageNums = () => [...new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage).concat(S.goalStages.map(s => s.stage)))].sort((a, b) => a - b);
 function goalGroups(sid, teacher) { // personales primero; luego las etapas en orden
   const list = goalsFor(sid), groups = [];
@@ -9817,13 +9833,27 @@ function goalRow(g, sid, teacher) {
 }
 function goalGroupsHtml(sid, teacher, openKeys) {
   const groups = goalGroups(sid, teacher), st = goalStats(sid);
-  return groups.map(gr => {
+  const stageHtml = gr => {
     const full = gr.items.length && gr.done === gr.items.length;
     const open = openKeys ? openKeys.includes(gr.key) : (gr.key === 'p' || (st.cur && st.cur.key === gr.key));
     return `<details class="gstage ${full ? 'full' : ''}" data-g="${gr.key}" ${open ? 'open' : ''}>
       <summary><span class="gnum">${full ? ic('check') : esc(gr.num)}</span><span class="gst">${esc(gr.title)}</span><span class="gcount">${gr.done}/${gr.items.length}</span></summary>
       <div class="hwlist">${gr.items.map(g => goalRow(g, sid, teacher)).join('') || '<p class="sub" style="margin:0">Aún no tiene objetivos personales.</p>'}
         ${teacher && gr.key === 'p' ? `<div><button class="btn sm" data-action="goal-new" data-sid="${sid}">+ Objetivo personal</button></div>` : ''}</div>
+    </details>`;
+  };
+  // Bloques (Guitarra, Composición y BSO, Producción y mezcla): plegados salvo el de la etapa actual.
+  // Con un solo bloque en uso, las etapas van sueltas como siempre.
+  const pers = groups.filter(g => g.key === 'p'), stages = groups.filter(g => g.key !== 'p');
+  const blocks = GOAL_BLOCKS.map(b => ({ ...b, groups: stages.filter(g => stageBlock(g.num) === b.k) })).filter(b => b.groups.length);
+  if (blocks.length < 2) return groups.map(stageHtml).join('');
+  return pers.map(stageHtml).join('') + blocks.map(b => {
+    const n = b.groups.reduce((a, g) => a + g.items.length, 0), d = b.groups.reduce((a, g) => a + g.done, 0);
+    const key = 'b-' + b.k;
+    const open = openKeys ? openKeys.includes(key) : !!(st.cur && b.groups.includes(st.cur));
+    return `<details class="gblock ${n && d === n ? 'full' : ''}" data-g="${key}" ${open ? 'open' : ''}>
+      <summary><span class="gb-ic" aria-hidden="true">${b.i}</span><span class="gst">${esc(b.t)}</span><span class="gcount">${d}/${n}</span>${ic('chev')}</summary>
+      <div class="gstages">${b.groups.map(stageHtml).join('')}</div>
     </details>`;
   }).join('');
 }
@@ -9846,7 +9876,7 @@ function goalsFichaHtml(sid) {
 let goalReturn = null; // { sid } o { catalog: true }: adónde volver al guardar o cancelar un objetivo
 function goalsModal(sid, keepState) {
   const s = S.students.find(x => x.id === sid); if (!s) return;
-  const prev = keepState && $('.modal [data-goals]') ? { y: $('.modal').scrollTop, open: $$('.modal details.gstage[open]').map(d => d.dataset.g) } : null;
+  const prev = keepState && $('.modal [data-goals]') ? { y: $('.modal').scrollTop, open: $$('.modal details.gstage[open], .modal details.gblock[open]').map(d => d.dataset.g) } : null;
   openModal(`<div class="modal-head"><h2>🎯 Objetivos de ${esc(whoName(sid))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <p style="margin:0 0 10px"><button class="linkbtn" data-action="open-student" data-id="${sid}">← Volver a la ficha</button></p>
     <div data-goals="${sid}">${goalBar(sid)}
@@ -9861,10 +9891,13 @@ function goalsCatalogModal(backSid) {
   const nums = stageNums();
   openModal(`<div class="modal-head"><h2>Lista general de objetivos</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     ${backSid ? `<p style="margin:0 0 10px"><button class="linkbtn" data-action="goals-open" data-id="${backSid}">← Volver a los objetivos de ${esc(whoName(backSid))}</button></p>` : ''}
-    <div data-gcat="${backSid || ''}"><p class="sub" style="margin:0 0 12px">La ven todos tus alumnos, cada uno con sus logros. Cambiar el título de una etapa se guarda al salir del campo.</p>
-    ${nums.map(n => { const items = S.goalItems.filter(g => !g.student_id && g.stage === n).sort(goalSort); return `
+    <div data-gcat="${backSid || ''}"><p class="sub" style="margin:0 0 12px">La ven todos tus alumnos, cada uno con sus logros. El título y el bloque de cada etapa se guardan al cambiarlos.</p>
+    ${nums.map((n, i) => { const items = S.goalItems.filter(g => !g.student_id && g.stage === n).sort(goalSort), b = stageBlock(n);
+      const bh = i === 0 || stageBlock(nums[i - 1]) !== b ? GOAL_BLOCKS.find(x => x.k === b) : null; return `
+      ${bh ? `<h3 class="gcat-block">${bh.i} ${esc(bh.t)}</h3>` : ''}
       <section class="gcat"><div class="gcat-head"><span class="gnum">${n}</span>
-        <input type="text" class="gstage-title" data-stage="${n}" maxlength="80" value="${esc(stageTitle(n))}" placeholder="Título de la etapa ${n}" aria-label="Título de la etapa ${n}" data-no-emoji></div>
+        <input type="text" class="gstage-title" data-stage="${n}" maxlength="80" value="${esc(stageTitle(n))}" placeholder="Título de la etapa ${n}" aria-label="Título de la etapa ${n}" data-no-emoji>
+        <select class="gstage-block" data-stage="${n}" aria-label="Bloque de la etapa ${n}">${GOAL_BLOCKS.map(x => `<option value="${x.k}" ${x.k === b ? 'selected' : ''}>${x.i} ${esc(x.t)}</option>`).join('')}</select></div>
         <div class="hwlist">${items.map(g => `<div class="hw goal"><div class="hwbody"><div class="hwtitle">${esc(g.title)}</div>${g.details ? `<div class="hwdet">${esc(g.details)}</div>` : ''}</div>
           <div class="hwtools"><button class="iconbtn sm" data-action="goal-edit" data-id="${g.id}" title="Editar" aria-label="Editar">${ic('edit')}</button>
           <button class="iconbtn sm" data-action="goal-delete" data-id="${g.id}" title="Borrar" aria-label="Borrar">×</button></div></div>`).join('')}
@@ -10284,14 +10317,16 @@ const goalActions = {
 };
 Object.assign(actions, goalActions);
 
-// Título de etapa: se guarda al salir del campo
+// Título y bloque de una etapa: se guardan al salir del campo o al elegir el bloque
 document.addEventListener('change', async e => {
-  const inp = e.target.closest && e.target.closest('.gstage-title'); if (!inp) return;
-  const stage = +inp.dataset.stage, title = inp.value.trim() || null;
-  const { data, error } = await sb.from('goals_stages').upsert({ stage, title }).select();
-  if (error) return toast('No se pudo guardar: ' + error.message, 'bad');
+  const inp = e.target.closest && e.target.closest('.gstage-title, .gstage-block'); if (!inp) return;
+  const stage = +inp.dataset.stage, isBlock = inp.classList.contains('gstage-block');
+  const row = { stage, title: isBlock ? stageTitle(stage) || null : inp.value.trim() || null, block: isBlock ? inp.value : stageBlock(stage) };
+  const { data, error } = await sb.from('goals_stages').upsert(row).select();
+  if (error) return toast('No se pudo guardar: ' + errEs(error), 'bad');
   S.goalStages = S.goalStages.filter(s => s.stage !== stage).concat(data || []);
-  toast('Etapa guardada', 'ok');
+  toast(isBlock ? 'Bloque guardado' : 'Etapa guardada', 'ok');
+  if (isBlock) { const gc = $('[data-gcat]'); render(); goalsCatalogModal(gc ? gc.dataset.gcat || null : null); } // repinta los rótulos de bloque
 });
 // Bloquear un correo o un dominio a mano (Ajustes → Privacidad → Correos bloqueados)
 document.addEventListener('submit', async e => {
@@ -10327,7 +10362,8 @@ document.addEventListener('submit', async e => {
     const same = S.goalItems.filter(g => sid ? g.student_id === sid : (!g.student_id && g.stage === stage));
     const sort = same.reduce((m, g) => Math.max(m, g.sort || 0), 0) + 10;
     if (!sid && !S.goalStages.some(s => s.stage === stage)) { // etapa nueva: se crea sin título (se pone en la lista)
-      const st = await sb.from('goals_stages').upsert({ stage, title: null }).select();
+      const prevSt = S.goalStages.filter(s => s.stage < stage).sort((a, b) => b.stage - a.stage)[0]; // hereda el bloque de la anterior
+      const st = await sb.from('goals_stages').upsert({ stage, title: null, block: (prevSt && prevSt.block) || 'guitar' }).select();
       if (!st.error) S.goalStages = S.goalStages.concat(st.data || []);
     }
     res = await sb.from('goals_items').insert({ student_id: sid, stage, title, details, sort }).select();
