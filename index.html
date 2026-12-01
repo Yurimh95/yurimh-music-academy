@@ -6037,9 +6037,10 @@ const answersMeter = n => `<span class="meter" title="${n}/6 respuestas"><i styl
    buscador y filtros (carpeta, género, tipo; solo los que tienen sus escuchas) y la lista agrupada por carpetas plegables
    (S.slClosed). Al escribir o filtrar solo se repinta #slList. */
 function slState() { return S.sl || (S.sl = { q: '', folder: '', genre: '', kind: '' }); }
-/* Orden de la lista (2026-12-01): "Por carpetas" (por defecto), "Últimas entregadas primero" (lo pidió una alumna; no en Pendientes)
+/* Orden de la lista (2026-12-01; siempre dentro de las carpetas salvo "Últimas entregadas"): el de siempre (por defecto: "Por título (A-Z)",
+   o "Por fecha límite" en Pendientes; Yuri no quiere que se llame "Por carpetas"), "Últimas entregadas primero" (lo pidió una alumna; no en Pendientes)
    y "Más cortas/largas primero" (Yuri: que se quiten antes las cortas). Pendientes recuerda su orden aparte (S.slSortP). */
-const SL_SORTS = { folders: 'Por carpetas', recent: 'Últimas entregadas primero', short: 'Más cortas primero', long: 'Más largas primero' };
+const SL_SORTS = { folders: 'Por título (A-Z)', recent: 'Últimas entregadas primero', short: 'Más cortas primero', long: 'Más largas primero' };
 const slSortKey = () => { const v = S.filter === 'pend' ? S.slSortP : S.slSort; return SL_SORTS[v] && !(v === 'recent' && S.filter === 'pend') ? v : 'folders'; };
 const slRecent = () => slSortKey() === 'recent';
 const sentAt = a => a.listened ? (a.listened_at || a.completed_at || null) : null; // cuándo envió sus respuestas
@@ -6085,7 +6086,7 @@ function slFiltersHtml() {
       ${myFolders.length ? `<select data-sl="folder" aria-label="Carpeta"><option value="">Todas las carpetas</option>${myFolders.map(f => opt(f.id, f.name, c.folder)).join('')}</select>` : ''}
       ${gOpts ? `<select data-sl="genre" aria-label="Género"><option value="">Todos los géneros</option>${gOpts}</select>` : ''}
       ${myKinds.length > 1 ? `<select data-sl="kind" aria-label="Tipo"><option value="">Todos los tipos</option>${myKinds.map(([k, v]) => opt(k, v, c.kind)).join('')}</select>` : ''}
-      <select data-sl-sort aria-label="Orden">${Object.entries(SL_SORTS).filter(([k]) => !(k === 'recent' && S.filter === 'pend')).map(([k, v]) => opt(k, v, slSortKey())).join('')}</select>
+      <select data-sl-sort aria-label="Orden">${Object.entries(SL_SORTS).filter(([k]) => !(k === 'recent' && S.filter === 'pend')).map(([k, v]) => opt(k, k === 'folders' && S.filter === 'pend' ? 'Por fecha límite' : v, slSortKey())).join('')}</select>
       ${slActive() ? `<button type="button" class="linkbtn" data-action="sl-clear">Quitar filtros</button>` : ''}
     </div>`;
 }
@@ -6488,7 +6489,7 @@ function catFiltered() {
 }
 /* Orden del catálogo (2026-12-01, Yuri): por carpetas (por defecto), por duración y, con un alumno elegido, sus últimas entregadas.
    Por duración se ordena DENTRO de cada carpeta (Yuri); "Últimas entregadas" sale sin carpetas. Las que no tienen duración (o que ese alumno no ha entregado) van al final. */
-const CAT_SORTS = { folders: 'Por carpetas', short: 'Más cortas primero', long: 'Más largas primero', recent: 'Últimas entregadas primero' };
+const CAT_SORTS = { folders: 'Por título (A-Z)', short: 'Más cortas primero', long: 'Más largas primero', recent: 'Últimas entregadas primero' };
 const catSortKey = () => { const v = S.catSort; return CAT_SORTS[v] && !(v === 'recent' && !catState().student) ? v : 'folders'; };
 function catSorted(list) {
   const k = catSortKey(), sid = catState().student;
@@ -9850,7 +9851,7 @@ function goalGroupsHtml(sid, teacher, openKeys) {
   return pers.map(stageHtml).join('') + blocks.map(b => {
     const n = b.groups.reduce((a, g) => a + g.items.length, 0), d = b.groups.reduce((a, g) => a + g.done, 0);
     const key = 'b-' + b.k;
-    const open = openKeys ? openKeys.includes(key) : !!(st.cur && b.groups.includes(st.cur));
+    const open = openKeys ? openKeys.includes(key) : !!(st.cur && b.groups.some(g => g.key === st.cur.key));
     return `<details class="gblock ${n && d === n ? 'full' : ''}" data-g="${key}" ${open ? 'open' : ''}>
       <summary><span class="gb-ic" aria-hidden="true">${b.i}</span><span class="gst">${esc(b.t)}</span><span class="gcount">${d}/${n}</span>${ic('chev')}</summary>
       <div class="gstages">${b.groups.map(stageHtml).join('')}</div>

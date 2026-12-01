@@ -131,7 +131,7 @@ const path = require('path');
     await t.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-catalogo-orden.png'), fullPage: true });
     await t.evaluate(() => { S.assigns = S.assigns.filter(a => a.id !== 'zz1'); });
     await t.click('[data-action=cat-clear]'); await t.waitForTimeout(80);
-    ok(await t.locator('#catList details.fold').count() > 0, 'Sin alumno, "Últimas entregadas" vuelve a "Por carpetas"');
+    ok(await t.locator('#catList details.fold').count() > 0, 'Sin alumno, "Últimas entregadas" vuelve al orden de siempre');
     await t.selectOption('[data-cat-sort]', 'folders'); await t.waitForTimeout(80); }
 
   // Carpetas: crear, renombrar, ordenar y borrar
@@ -283,7 +283,7 @@ const path = require('path');
   ok((await srows()).length === 2 && await s.locator('#slList details.fold').count() === 0, 'En Escuchados también se aplica');
   await s.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-alumno-recientes.png'), fullPage: true });
   await s.selectOption('[data-sl-sort]', 'folders'); await s.waitForTimeout(80);
-  ok(await s.locator('#slList details.fold').count() > 0, 'Volver a "Por carpetas" las agrupa otra vez');
+  ok(await s.locator('#slList details.fold').count() > 0, 'Volver al orden de siempre las agrupa otra vez');
   await s.click('[data-action=filter][data-f=all]'); await s.waitForTimeout(80);
   const sm = await start('s2', 390);
   await sm.click('[data-action=filter][data-f=all]'); await sm.waitForTimeout(100);
