@@ -858,7 +858,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 @media (max-width:980px){ .mod-grid{grid-template-columns:minmax(0,1fr)} }
 @media (max-width:560px){ .mod-stats{grid-template-columns:1fr 1fr;gap:8px} .mod-stats .stat{padding:10px} .stat-ic{width:34px;height:34px} .mod-stats .stat b{font-size:20px} .stat-tx span{font-size:12px}
   .adots{display:none} .mrow{gap:10px} .mrow-main b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3} .mrow.unread .mrow-st{display:none} /* el punto azul ya dice "sin leer" */
-  .mod-rev .catbar select{flex:1 1 100%;min-width:0} .mod-rev .catbar .btn{flex:1 1 100%;justify-content:center} .row.rep{flex-direction:column;align-items:stretch} .row.rep>.actions{justify-content:flex-end} }
+  .mod-rev .catbar select,.mod-rev .catbar .spk{flex:1 1 100%;min-width:0} .mod-rev .catbar .spk-btn{max-width:none;width:100%} .mod-rev .catbar .btn{flex:1 1 100%;justify-content:center} .row.rep{flex-direction:column;align-items:stretch} .row.rep>.actions{justify-content:flex-end} }
 .grid.one{grid-template-columns:1fr}
 .card.post.isnew{border-color:rgba(var(--accent-rgb),.45);background:linear-gradient(180deg,rgba(var(--accent-rgb),.08),transparent 70%),var(--panel)}
 .postbody{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0 4px;font-size:15px}
@@ -5281,7 +5281,7 @@ function modRevCard() {
     <div class="dhead mod-revhead"><div><h2>Respuestas de ${esc(MODULE_LISTENING)}</h2><div class="sub">Pulsa una para leerla; desde ahí pasas a la siguiente.</div></div>
       <div class="tabs sm"><button class="tab ${m.tab === 'unread' ? 'on' : ''}" data-action="mod-tab" data-t="unread">Sin leer<span class="n">${unread.length}</span></button><button class="tab ${m.tab === 'all' ? 'on' : ''}" data-action="mod-tab" data-t="all">Todas<span class="n">${all.length}</span></button></div></div>
     ${ok.length > 1 || (m.tab === 'unread' && unread.length > 1) ? `<div class="catbar">
-      ${ok.length > 1 ? `<select id="modStu" aria-label="Alumno"><option value="">Todos los alumnos</option>${ok.map(s => `<option value="${s.id}" ${m.stu === s.id ? 'selected' : ''}>${esc(s.display_name)}</option>`).join('')}</select>` : ''}
+      ${ok.length > 1 ? stuPickHtml('mod', m.stu, ok, 'Todos los alumnos') : ''}
       ${m.tab === 'unread' && unread.length > 1 ? `<button type="button" class="btn sm primary" data-action="mod-review" data-id="${unread[0].id}">${SEEN_ICON} Revisar las ${unread.length} seguidas</button>` : ''}</div>` : ''}
     ${list.length ? `<div class="mlist">${shown.map(modRevRow).join('')}</div>
       ${list.length > shown.length ? `<button type="button" class="btn more-btn" data-action="mod-more">Mostrar ${Math.min(MOD_PAGE, list.length - shown.length)} más <span class="sub">(quedan ${list.length - shown.length})</span></button>` : ''}`
@@ -6488,6 +6488,7 @@ function stuPickHtml(key, cur, studs, allLabel) {
 function spkClose(except) { $$('.spk.open').forEach(p => { if (p !== except) { p.classList.remove('open'); p.querySelector('.spk-btn').setAttribute('aria-expanded', 'false'); } }); }
 function spkPicked(key, v) {
   if (key === 'cat') { const c = catState(); c.student = v; c.status = ''; catRefresh(); } // los estados posibles cambian con o sin alumno
+  if (key === 'mod') { const m = modState(); m.stu = v; m.lim = MOD_PAGE; modRevRefresh(); } // cola de respuestas de Moderación
 }
 document.addEventListener('click', e => { if (!e.target.closest('.spk')) spkClose(); });
 document.addEventListener('keydown', e => {
@@ -8787,7 +8788,6 @@ document.addEventListener('change', e => {
     if (k === 'student') c.status = ''; // los estados posibles cambian con o sin alumno
     catRefresh();
   }
-  if (e.target.id === 'modStu') { const m = modState(); m.stu = e.target.value; m.lim = MOD_PAGE; modRevRefresh(); }
   if (e.target.matches('[data-sl-sort]')) { const v = SL_SORTS[e.target.value] ? e.target.value : 'folders', p = S.filter === 'pend';
     S[p ? 'slSortP' : 'slSort'] = v; try { localStorage.setItem(p ? 'ya-slsortp' : 'ya-slsort', v); } catch (er) {} slRefresh(); }
   if (e.target.matches('[data-sl]')) { slState()[e.target.dataset.sl] = e.target.value; slRefresh(); }

@@ -44,7 +44,8 @@ const path = require('path');
   await t.click('#modRev .tab[data-t=unread]'); await t.waitForTimeout(120);
 
   // Filtro por alumno
-  await t.selectOption('#modStu', 's2'); await t.waitForTimeout(120);
+  ok(await t.locator('[data-spk=mod] .spk-opt[data-v=s2] .av').count() === 1, 'El filtro de alumno de la cola lleva las fotos');
+  await t.click('[data-spk=mod] .spk-btn'); await t.click('[data-spk=mod] .spk-opt[data-v=s2]'); await t.waitForTimeout(120);
   ok(await t.locator('#modRev .mrow').count() === 7 && (await t.locator('#modRev .mrow').allTextContents()).every(x => x.includes('Luis')), 'Filtro: solo Luis (6 nuevas sin leer + la del seed)');
 
   // Revisar seguidas
@@ -67,7 +68,7 @@ const path = require('path');
   ok(await t.locator('.modal').count() === 0, 'Al terminar la cola se cierra la ventana');
   ok(await t.locator('#modRev .mod-empty').count() === 1, 'Luis al día: "Estás al día"');
   ok(await t.evaluate(() => __DB.listening_assignments.filter(a => a.student_id === 's2' && a.answers && Object.keys(a.answers).length && !a.teacher_read_at).length) === 0, 'Todas las de Luis quedan leídas en la base de datos');
-  await t.selectOption('#modStu', ''); await t.waitForTimeout(120);
+  await t.click('[data-spk=mod] .spk-btn'); await t.click('[data-spk=mod] .spk-opt[data-v=""]'); await t.waitForTimeout(120);
   ok((await t.locator('.stat').first().textContent()).includes('18'), 'La ficha baja a 18 sin leer');
 
   // Móvil
