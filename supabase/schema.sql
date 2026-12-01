@@ -4474,7 +4474,8 @@ grant  execute on function public.storage_orphans(int) to service_role;
 --  RECORDATORIOS PARA VOLVER (2026-12-01, Yuri): avisos push a alumnos y miembros a las 18:00 de SU hora.
 --  Como mucho uno al día; si coinciden, el más importante:
 --    1. nudge_homework:  deberes que vencen mañana sin marcar (solo alumnos con clases)
---    2. nudge_streak:    racha de 3+ días en peligro (hoy no ha terminado ninguna y tiene pendientes)
+--    2. nudge_streak:    racha de 3+ días en peligro; va aparte, a las 21:30, 2 por semana como mucho
+--                        (Yuri: muchos escuchan por la tarde-noche; a las 18:00 les saldría casi a diario)
 --    3. nudge_inactive:  7 días sin entrar a la app (otro a los 14; luego nada más)
 --    4. nudge_listening: escuchas pendientes y 4 días sin terminar ninguna (cada 4 días, 3 veces como mucho)
 --  Solo a quien tiene las notificaciones push activadas. No salen en la campanita: se marcan como leídas
@@ -4565,16 +4566,7 @@ begin
     end if;
   end if;
 
-  -- 2. Racha en peligro (3 días o más, hoy aún nada terminado y algo pendiente)
-  select * into s from public.listening_streak(p_user);
-  if s.at_risk and s.current_days >= 3 then
-    select count(*) into k from public.notifications where user_id = p_user and kind = 'nudge_streak';
-    return query select 'nudge_streak', null::uuid, public.nudge_pick(array[
-      format(E'«La gota horada la piedra.» — Ovidio\nLlevas %s días seguidos. Termina hoy una escucha y la racha sigue viva', s.current_days),
-      format(E'«Nada grande nace de repente.» — Epicteto\n%s días de racha, %s. Hoy aún no has terminado ninguna escucha', s.current_days, nm),
-      format(E'«Mientras se aplaza, la vida pasa.» — Séneca\nTu racha de %s días está en juego: con una escucha hoy basta', s.current_days)], k);
-    return;
-  end if;
+  -- (2. La racha en peligro va aparte, a las 21:30: nudge_streak_for)
 
   -- 3. Una semana sin entrar (y otra vez a las dos semanas)
   select count(*) into n from public.notifications
@@ -4618,19 +4610,49 @@ begin
 end;
 $$;
 
--- Cada hora (pg_cron): a quien le toquen las 18:00 en su zona horaria, si tiene push y hoy no ha recibido otro
+-- Racha en peligro (Yuri, 2026-12-01): a las 21:30, porque muchos escuchan por la tarde-noche al llegar a casa
+-- y a las 18:00 les saldría casi a diario. Solo si sigue sin terminar ninguna, racha de 3+ y 2 veces por semana como mucho.
+create or replace function public.nudge_streak_for(p_user uuid)
+returns table (kind text, target uuid, msg text) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare p public.profiles; nm text; k int; s record;
+begin
+  select * into p from public.profiles where id = p_user;
+  if not found or p.role <> 'student' or not p.approved or p.archived_at is not null then return; end if;
+  if (select count(*) from public.notifications where user_id = p_user and kind = 'nudge_streak'
+       and created_at > now() - interval '7 days') >= 2 then return; end if;
+  select * into s from public.listening_streak(p_user);
+  if not (s.at_risk and s.current_days >= 3) then return; end if;
+  nm := coalesce(nullif(trim(p.nickname), ''), split_part(trim(p.display_name), ' ', 1));
+  select count(*) into k from public.notifications where user_id = p_user and kind = 'nudge_streak';
+  return query select 'nudge_streak', null::uuid, public.nudge_pick(array[
+    format(E'«La gota horada la piedra.» — Ovidio\nLlevas %s días seguidos. Termina hoy una escucha y la racha sigue viva', s.current_days),
+    format(E'«Nada grande nace de repente.» — Epicteto\n%s días de racha, %s. Hoy aún no has terminado ninguna escucha', s.current_days, nm),
+    format(E'«Mientras se aplaza, la vida pasa.» — Séneca\nTu racha de %s días está en juego: con una escucha hoy basta', s.current_days)], k);
+end;
+$$;
+
+-- Cada media hora (pg_cron): a las 18:00 de cada zona horaria, deberes/inactividad/escuchas (nudge_for);
+-- a las 21:30, la racha (nudge_streak_for). Solo con push y uno al día como mucho.
+-- p_force: lanza a mano los de las 18:00 sin mirar la hora (la racha se prueba con nudge_streak_for).
 create or replace function public.nudges_run(p_force boolean default false)
 returns int language plpgsql security definer set search_path = public as $$
 declare r record; x record; c int := 0;
 begin
-  for r in select pr.user_id from public.user_presence pr
+  for r in select pr.user_id,
+                  case when p_force then 'day'
+                       when extract(hour from now() at time zone pr.tz) = 18 and extract(minute from now() at time zone pr.tz) < 30 then 'day'
+                       when extract(hour from now() at time zone pr.tz) = 21 and extract(minute from now() at time zone pr.tz) >= 30 then 'streak'
+                  end as slot
+             from public.user_presence pr
             join public.profiles p on p.id = pr.user_id
            where p.role = 'student' and p.approved and p.archived_at is null
-             and (p_force or extract(hour from now() at time zone pr.tz) = 18)
              and exists (select 1 from public.push_subscriptions s where s.user_id = pr.user_id)
              and not exists (select 1 from public.notifications n where n.user_id = pr.user_id
                               and n.kind like 'nudge\_%' and n.created_at > now() - interval '20 hours') loop
-    for x in select * from public.nudge_for(r.user_id) loop
+    if r.slot is null then continue; end if;
+    for x in select * from public.nudge_for(r.user_id) where r.slot = 'day'
+             union all select * from public.nudge_streak_for(r.user_id) where r.slot = 'streak' loop
       insert into public.notifications (user_id, kind, target_id, extra) values (r.user_id, x.kind, x.target, left(x.msg, 300));
       c := c + 1;
     end loop;
@@ -4638,6 +4660,6 @@ begin
   return c;
 end;
 $$;
-revoke execute on function public.nudge_pick(text[], int), public.nudge_cut(text, int), public.nudge_for(uuid), public.nudges_run(boolean)
-  from public, anon, authenticated;
-select cron.schedule('nudges', '0 * * * *', $cron$select public.nudges_run()$cron$);
+revoke execute on function public.nudge_pick(text[], int), public.nudge_cut(text, int), public.nudge_for(uuid),
+  public.nudge_streak_for(uuid), public.nudges_run(boolean) from public, anon, authenticated;
+select cron.schedule('nudges', '0,30 * * * *', $cron$select public.nudges_run()$cron$);
