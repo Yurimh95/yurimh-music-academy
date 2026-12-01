@@ -4922,7 +4922,7 @@ function viewLanding() {
     ['¿Puedo dejarlo cuando quiera?', 'Sí. No hay permanencia: si un mes no renuevas, el acceso se cierra solo.'],
     ['¿Por qué hay plazas limitadas?', 'Porque Yuri responde y explica personalmente cada escucha a cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
     ['¿Hay que descargar algo?', 'No. Funciona en el navegador y se puede instalar en el móvil como una app, sin pasar por ninguna tienda.'],
-    ['Ya doy clases con Yuri, ¿tengo que pagar los ' + MEMBER_PRICE + '?', 'No. Si eres alumno de clases particulares, tienes la app completa incluida, sin pagar nada más.'],
+    ['Ya doy clases con Yuri, ¿tengo que pagar los ' + MEMBER_PRICE + '?', 'No aparte: si eres alumno de clases particulares, la app completa entra en el precio de tus clases.'],
     ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
   ];
   const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
@@ -4974,7 +4974,7 @@ function viewLanding() {
         <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes"><h3>¿Quieres aprender a tocar o ir más allá?</h3>
-        <p>Clases particulares con Yuri de guitarra, composición, teoría y producción. Si das clases con él, la app completa va incluida: escuchas, deberes, objetivos y comunidad, sin pagar los ${MEMBER_PRICE} al mes.</p>
+        <p>Clases particulares con Yuri de guitarra, composición, teoría y producción. Si das clases con él, la app completa entra en el precio de las clases: escuchas, deberes, objetivos y comunidad, sin pagar aparte los ${MEMBER_PRICE} al mes.</p>
         <button class="btn" data-action="auth-mode" data-mode="register" data-join="class">Pedir clases particulares</button></div></section>
 
     <section class="lp-sec"><h2>Preguntas frecuentes</h2>
