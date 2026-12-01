@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   ok(await p.locator('.lp').count() === 1 && await p.locator('#authForm').count() === 0, 'Sin sesión: sale la presentación, no el inicio de sesión');
   const txt = await p.textContent('.lp');
   ok(txt.includes('Tocar es la mitad') && txt.includes('10 €') && txt.includes('Sin permanencia'), 'Título, precio y sin permanencia');
-  ok(txt.includes('Yuri lee personalmente tus respuestas'), 'Explica la revisión personal en tercera persona');
+  ok(txt.includes('Yuri te explica la escucha') && txt.includes('él te explica lo que hay detrás'), 'Lo que se vende es que Yuri explica cada escucha (tercera persona)');
   ok(!/mes de prueba|gratis|socio fundador/i.test(txt), 'Sin mes de prueba, gratis ni socio fundador');
   ok(await p.locator('.lp-qs li').count() === 6, 'Enseña las 6 preguntas de verdad');
   ok(txt.includes('Garantía de 7 días') && txt.includes('te devuelve el dinero completo'), 'Garantía de devolución bien visible');

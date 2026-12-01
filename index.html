@@ -4861,7 +4861,7 @@ function viewAuth(mode = 'login', msg = null, join = null) {
     <form id="authForm" data-mode="${mode}" class="stack" autocomplete="on">
       ${reg ? `<div class="f">Qué buscas<div class="join-pick" role="radiogroup">
         <label class="join-opt"><input type="radio" name="join" value="class" ${pick === 'class' ? 'checked' : ''}><span><b>Clases particulares</b><small>Clases con Yuri y la app completa: escuchas, deberes, objetivos y comunidad.</small></span></label>
-        <label class="join-opt"><input type="radio" name="join" value="member" ${pick === 'member' ? 'checked' : ''}><span><b>Ser miembro de la comunidad</b><small>Sin clases: escuchas guiadas con la revisión de Yuri, mensajes privados con él y la comunidad. ${MEMBER_PRICE} al mes, sin permanencia. Solo mayores de 18.</small></span></label>
+        <label class="join-opt"><input type="radio" name="join" value="member" ${pick === 'member' ? 'checked' : ''}><span><b>Ser miembro de la comunidad</b><small>Sin clases: escuchas guiadas con las explicaciones de Yuri, mensajes privados con él y la comunidad. ${MEMBER_PRICE} al mes, sin permanencia. Solo mayores de 18.</small></span></label>
       </div></div>
       <label class="f">Nombre<input type="text" name="name" required maxlength="60" autocomplete="name" placeholder="Cómo quieres que te vea tu profesor"></label>
       <label class="f">Fecha de nacimiento<input type="date" name="birth" required min="1920-01-02" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday">
@@ -4898,7 +4898,7 @@ function viewLanding() {
   const steps = [
     ['Recibes escuchas elegidas para ti', 'Álbumes, canciones y playlists, cada una con un texto que te sitúa: quién es el artista y qué lugar ocupa esa música.'],
     ['Escuchas y respondes', 'A tu ritmo, con atención, y respondes seis preguntas sobre lo que has oído.'],
-    ['Yuri revisa tus respuestas', 'Yuri lee personalmente tus respuestas: te las aprueba o te pide que revises lo que se pueda afinar.'],
+    ['Yuri te explica la escucha', 'A partir de tus respuestas, Yuri te comenta lo que hay en esa música: lo que se te ha escapado, por qué funciona lo que has notado y en qué fijarte la próxima vez.'],
     ['Lo comentas con la comunidad', 'Cada escucha tiene su conversación con el resto de miembros. Y con cada escucha terminada subes de rango.']
   ];
   const faq = [
@@ -4907,7 +4907,7 @@ function viewLanding() {
     ['¿Cómo pago?', `Crea tu cuenta eligiendo «Ser miembro». Yuri se pone en contacto contigo para el pago de ${MEMBER_PRICE} y, en cuanto lo recibe, te da acceso.`],
     ['¿Y si no me convence?', `Tienes ${MEMBER_REFUND_DAYS} días de garantía: si en ese tiempo ves que no es para ti, escríbele a Yuri y te devuelve el dinero completo.`],
     ['¿Puedo dejarlo cuando quiera?', 'Sí. No hay permanencia: si un mes no renuevas, el acceso se cierra solo.'],
-    ['¿Por qué hay plazas limitadas?', 'Porque Yuri lee personalmente las respuestas de cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
+    ['¿Por qué hay plazas limitadas?', 'Porque Yuri responde y explica personalmente cada escucha a cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
     ['¿Hay que descargar algo?', 'No. Funciona en el navegador y se puede instalar en el móvil como una app, sin pasar por ninguna tienda.'],
     ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
   ];
@@ -4921,7 +4921,7 @@ function viewLanding() {
       <div class="lp-hero-t">
         <p class="lp-kicker">Comunidad privada de escucha guiada</p>
         <h1>Tocar es la mitad. La otra mitad es saber escuchar.</h1>
-        <p class="lp-lead">Cada escucha la elige Yuri, con su contexto y las preguntas que importan, y lee tus respuestas.</p>
+        <p class="lp-lead">Cada escucha la elige Yuri, con su contexto y seis preguntas. Tú respondes y él te explica lo que hay detrás: lo que se te ha escapado y por qué funciona lo que te ha llamado la atención.</p>
         <div class="lp-cta"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
           <span class="sub">${MEMBER_PRICE} al mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
       </div>
@@ -4938,8 +4938,8 @@ function viewLanding() {
     <section class="lp-sec"><h2>Cómo funciona</h2>
       <ol class="lp-steps">${steps.map(([t, d], i) => `<li class="lp-card"><span class="lp-num">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol>
       <div class="lp-card lp-review"><div class="lp-review-h"><img src="logo.png" alt=""><b>Yuri</b><span class="chip warn">Para revisar</span></div>
-        <p>Muy bien visto el diálogo entre el piano y la orquesta. Vuelve a escuchar el comienzo: ¿qué consigue el piano con esos acordes que crecen antes de que entre la orquesta?</p>
-        <span class="sub">Ejemplo de comentario de revisión</span></div></section>
+        <p>Bien visto el diálogo entre el piano y la orquesta. Fíjate también en el comienzo: el piano toca solo unos acordes graves que crecen como campanas, y hasta después no entra la orquesta con el tema principal. Rachmaninoff retrasa el tema para crear expectación.</p>
+        <span class="sub">Ejemplo de explicación de Yuri</span></div></section>
 
     <section class="lp-sec lp-rank"><div><h2>Tu constancia, a la vista</h2>
         <p>Cada escucha terminada suma puntos y te sube de rango, de Bronce a Mito. Si escuchas varios días seguidos, tu medalla empieza a echar chispas.</p></div>
@@ -4954,10 +4954,10 @@ function viewLanding() {
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
         <h2>Miembro de la comunidad</h2>
         <p class="lp-amount"><b>${MEMBER_PRICE}</b><span>al mes</span></p>
-        <ul class="lp-incl">${['Escuchas guiadas elegidas para ti, con su contexto', 'Revisión personal de tus respuestas', 'Mensajes privados con Yuri para pedirle consejo', 'La comunidad: comentarios, publicaciones y stories', 'Rango, racha y medallas'].map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
+        <ul class="lp-incl">${['Escuchas guiadas elegidas para ti, con su contexto', 'Explicaciones de Yuri sobre cada escucha, a partir de tus respuestas', 'Mensajes privados con Yuri para pedirle consejo', 'La comunidad: comentarios, publicaciones y stories', 'Rango, racha y medallas'].map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
         <div class="lp-guar"><span class="gicon">${ic('shield')}</span><div><b>Garantía de ${MEMBER_REFUND_DAYS} días</b><span>Si en los primeros ${MEMBER_REFUND_DAYS} días ves que no es para ti, Yuri te devuelve el dinero completo.</span></div></div>
         <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
-        <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri lee personalmente las respuestas de cada miembro. Solo mayores de 18.</p></div>
+        <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes"><h3>¿Quieres aprender a tocar o ir más allá?</h3>
         <p>Clases particulares con Yuri de guitarra, composición, teoría y producción, con la app completa: escuchas, deberes y objetivos.</p>
         <button class="btn" data-action="auth-mode" data-mode="register" data-join="class">Pedir clases particulares</button></div></section>
