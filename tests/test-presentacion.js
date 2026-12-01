@@ -1,0 +1,58 @@
+// Página de presentación: lo primero que ve quien entra sin sesión. Unirme / Entrar / Pedir clases llevan al
+// registro o al inicio de sesión con la opción ya marcada. La app instalada (standalone) va directa al inicio de sesión.
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const errors = []; let fails = 0;
+  const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
+  const url = require('url').pathToFileURL(require('path').join(__dirname, 'test.html')).href;
+  async function open(vp = { width: 1300, height: 900 }, init = 'window.__LANDING=true') {
+    const ctx = await browser.newContext({ viewport: vp });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+    await page.addInitScript(init);
+    await page.goto(url); await page.waitForTimeout(500);
+    return page;
+  }
+  const shot = (p, n) => p.screenshot({ path: require('path').join(__dirname, 'shots', n), fullPage: true });
+
+  let p = await open();
+  ok(await p.locator('.lp').count() === 1 && await p.locator('#authForm').count() === 0, 'Sin sesión: sale la presentación, no el inicio de sesión');
+  const txt = await p.textContent('.lp');
+  ok(txt.includes('Tocar es la mitad') && txt.includes('10 €') && txt.includes('Sin permanencia'), 'Título, precio y sin permanencia');
+  ok(txt.includes('Yuri lee personalmente tus respuestas'), 'Explica la revisión personal en tercera persona');
+  ok(!/mes de prueba|gratis|socio fundador/i.test(txt), 'Sin mes de prueba, gratis ni socio fundador');
+  ok(await p.locator('.lp-qs li').count() === 6, 'Enseña las 6 preguntas de verdad');
+  ok(await p.locator('.lp-medals svg.emb').count() === 4, 'Medallas de rango pintadas');
+  ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Sin desbordarse a lo ancho');
+  await shot(p, 'presentacion.png');
+  await p.click('.lp-hero [data-join=member]'); await p.waitForTimeout(200);
+  ok(await p.locator('#authForm[data-mode=register]').count() === 1 && await p.locator('input[name=join][value=member]').isChecked(), 'Unirme: registro con "Ser miembro" marcado');
+  ok((await p.textContent('#authForm')).includes('10 € al mes') && !(await p.textContent('#authForm')).includes('gratis'), 'El registro dice 10 € al mes, sin mes gratis');
+  await p.click('[data-action=landing]'); await p.waitForTimeout(200);
+  ok(await p.locator('.lp').count() === 1, '"Qué es…" vuelve a la presentación');
+  await p.click('.lp-classes [data-join=class]'); await p.waitForTimeout(200);
+  ok(await p.locator('input[name=join][value=class]').isChecked(), 'Pedir clases: registro con "Clases particulares" marcado');
+  await p.click('[data-action=landing]'); await p.waitForTimeout(200);
+  await p.click('.lp-top [data-mode=login]'); await p.waitForTimeout(200);
+  ok(await p.locator('#authForm[data-mode=login]').count() === 1, 'Entrar: inicio de sesión');
+  await p.context().close();
+
+  p = await open({ width: 375, height: 812 });
+  ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Móvil: sin desbordarse');
+  await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await shot(p, 'presentacion-movil-claro.png');
+  await p.context().close();
+
+  // App instalada en el móvil: directa al inicio de sesión
+  p = await open(undefined, 'window.__LANDING=true; const mm=window.matchMedia; window.matchMedia=q=>q.includes("standalone")?{matches:true,addEventListener(){},removeEventListener(){}}:mm(q);');
+  ok(await p.locator('.lp').count() === 0 && await p.locator('#authForm').count() === 1, 'App instalada: va directa al inicio de sesión');
+  ok(await p.locator('[data-action=landing]').count() === 0, 'Y sin enlace a la presentación');
+  await p.context().close();
+
+  ok(errors.length === 0, 'Sin errores de JavaScript' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  await browser.close();
+  console.log(fails ? `\n${fails} FALLO(S)` : '\nTODO OK');
+  process.exit(fails ? 1 : 0);
+})();

@@ -1810,6 +1810,69 @@ summary{cursor:pointer;color:var(--accent-hi);font-size:14px;font-weight:600;use
 .msg.bad{color:var(--bad);border-color:rgba(var(--bad-rgb),.4);background:rgba(var(--bad-rgb),.07)}
 .msg.ok{color:var(--ok);border-color:rgba(var(--ok-rgb),.4);background:rgba(var(--ok-rgb),.07)}
 .msg.info{color:var(--accent-hi);border-color:rgba(var(--accent-rgb),.35);background:rgba(var(--accent-rgb),.07)}
+/* Página de presentación (viewLanding) */
+.lp{max-width:1080px;margin:0 auto;padding:0 20px 40px}
+.lp-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}
+.lp-brand{display:flex;align-items:center;gap:10px}.lp-brand img{width:38px;height:38px;border-radius:10px}
+.lp-brand b{color:var(--strong);font-size:16px}
+.lp-top-r{display:flex;align-items:center;gap:8px}
+.lp-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.lp-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center;padding:56px 0 40px}
+.lp-kicker{margin:0 0 12px;color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+html[data-theme="dark"] .lp-kicker{color:var(--neon)}
+.lp-hero h1{font-size:clamp(32px,4.6vw,50px);line-height:1.08;letter-spacing:-.02em;color:var(--strong);margin:0 0 16px}
+.lp-lead{font-size:18px;line-height:1.55;color:var(--text);margin:0 0 26px;max-width:540px}
+.lp-cta{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.btn.lg{font-size:16px;padding:13px 24px;border-radius:12px}
+.lp-demo{box-shadow:var(--glow)}
+.lp-demo-h{display:flex;gap:12px;align-items:center;margin-bottom:12px}.lp-demo-h b{display:block;color:var(--strong);font-size:16px}
+.lp-cover{flex:none;width:54px;height:54px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),var(--violet))}
+.lp-cover svg{width:26px;height:26px}
+.lp-brief{font-size:14px;line-height:1.55;color:var(--text);margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--panel2)}
+.lp-qs{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.lp-qs li{display:flex;gap:10px;align-items:baseline;font-size:14px;color:var(--text)}
+.lp-qn{flex:none;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:700;background:rgba(var(--accent-rgb),.12);color:var(--accent)}
+.lp-sec{padding:40px 0}
+.lp-sec>h2,.lp-sec h2{font-size:clamp(24px,3vw,32px);color:var(--strong);letter-spacing:-.01em;margin:0 0 20px}
+.lp-sec h3{font-size:17px;color:var(--strong);margin:12px 0 6px}
+.lp-sec p{color:var(--text);line-height:1.6;margin:0}
+.lp-p{font-size:17px;max-width:760px}
+.lp-why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.lp-why .gicon{width:42px;height:42px;border-radius:12px}.lp-why .gicon svg{width:23px;height:23px}
+.lp-steps{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.lp-steps li{display:flex;gap:14px}.lp-steps h3{margin-top:2px}
+.lp-num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),var(--neon))}
+.lp-review{max-width:620px;border-left:3px solid var(--warn)}
+.lp-review-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lp-review-h img{width:26px;height:26px;border-radius:50%}
+.lp-review-h b{color:var(--strong)}.lp-review p{margin-bottom:8px}
+.lp-rank{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:center}
+.lp-medals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.lp-medal{container-type:inline-size}.lp-medal svg{width:100%;height:auto;display:block}
+.lp-about{display:flex;gap:22px;align-items:center;margin:40px 0}.lp-about img{flex:none;width:96px;height:96px;border-radius:22px;box-shadow:var(--glow)}
+.lp-about h2{margin-bottom:8px!important}
+.lp-price{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;align-items:start}
+.lp-plan{border-color:rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
+.lp-plan h2{font-size:22px!important;margin-bottom:6px!important}
+.lp-amount{display:flex;align-items:baseline;gap:8px;margin:0 0 16px!important}.lp-amount b{font-size:44px;color:var(--strong);letter-spacing:-.02em}.lp-amount span{color:var(--muted)}
+.lp-incl{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:9px}
+.lp-incl li{display:flex;gap:10px;align-items:flex-start;color:var(--text)}.lp-incl svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--ok)}
+.lp-plan .btn{width:100%;margin-bottom:12px}.lp-plan .sub{font-size:13px;line-height:1.5}
+.lp-classes h3{margin-top:0}.lp-classes p{margin-bottom:14px}
+.lp-faq{display:grid;gap:8px;max-width:820px}
+.lp-faq details{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.lp-faq summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;list-style:none;font-weight:650;color:var(--strong)}
+.lp-faq summary::-webkit-details-marker{display:none}
+.lp-faq summary svg{flex:none;width:16px;height:16px;color:var(--muted);transition:transform .15s}.lp-faq details[open] summary svg{transform:rotate(180deg)}
+.lp-faq details p{padding:0 16px 14px}
+.lp-end{text-align:center;padding:50px 0 30px}.lp-end h2{font-size:clamp(24px,3vw,32px);color:var(--strong);margin:0 0 18px}
+.lp-foot{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:center;padding:24px 0 10px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}
+@media (max-width:860px){
+  .lp-hero{grid-template-columns:minmax(0,1fr);padding:28px 0 24px;gap:28px}
+  .lp-why,.lp-steps,.lp-rank,.lp-price{grid-template-columns:minmax(0,1fr)}
+  .lp-sec{padding:28px 0}.lp-lead{font-size:16.5px}
+  .lp-cta,.lp-cta .btn{width:100%}.lp-cta .sub{align-self:center}
+  .lp-about{flex-direction:column;text-align:center}
+}
 .linkbtn{font:inherit;font-size:13.5px;font-weight:600;color:var(--accent-hi);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
 .linkbtn:hover{text-decoration:underline;text-underline-offset:3px}
 .stack{display:flex;flex-direction:column;gap:10px}
@@ -4782,8 +4845,10 @@ function viewSetup() {
   </div></div>`;
 }
 
-function viewAuth(mode = 'login', msg = null) {
+function viewAuth(mode = 'login', msg = null, join = null) {
   const reg = mode === 'register';
+  if (join) S.authJoin = join; // lo que eligió en la presentación (Unirme / Pedir clases)
+  const pick = S.authJoin === 'member' ? 'member' : 'class';
   $('#app').innerHTML = `
   <div class="auth">${authBrand()}<div class="panel">
     <h1>${reg ? 'Crear cuenta' : 'Entrar'}</h1>
@@ -4791,8 +4856,8 @@ function viewAuth(mode = 'login', msg = null) {
     ${msg ? `<div class="msg ${msg.type}">${esc(msg.text)}</div>` : ''}
     <form id="authForm" data-mode="${mode}" class="stack" autocomplete="on">
       ${reg ? `<div class="f">Qué buscas<div class="join-pick" role="radiogroup">
-        <label class="join-opt"><input type="radio" name="join" value="class" checked><span><b>🎸 Clases particulares</b><small>Clases conmigo y la app completa: escuchas, deberes, objetivos y comunidad.</small></span></label>
-        <label class="join-opt"><input type="radio" name="join" value="member"><span><b>⭐ Ser miembro de la comunidad</b><small>Sin clases: escuchas analíticas con mi feedback y la comunidad. Primer mes gratis. Solo mayores de 18.</small></span></label>
+        <label class="join-opt"><input type="radio" name="join" value="class" ${pick === 'class' ? 'checked' : ''}><span><b>Clases particulares</b><small>Clases con Yuri y la app completa: escuchas, deberes, objetivos y comunidad.</small></span></label>
+        <label class="join-opt"><input type="radio" name="join" value="member" ${pick === 'member' ? 'checked' : ''}><span><b>Ser miembro de la comunidad</b><small>Sin clases: escuchas guiadas con la revisión de Yuri, mensajes privados con él y la comunidad. ${MEMBER_PRICE} al mes, sin permanencia. Solo mayores de 18.</small></span></label>
       </div></div>
       <label class="f">Nombre<input type="text" name="name" required maxlength="60" autocomplete="name" placeholder="Cómo quieres que te vea tu profesor"></label>
       <label class="f">Fecha de nacimiento<input type="date" name="birth" required min="1920-01-02" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday">
@@ -4807,14 +4872,105 @@ function viewAuth(mode = 'login', msg = null) {
         ? `<button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta</button>`
         : `<button class="linkbtn" data-action="auth-mode" data-mode="register">Crear cuenta</button> &nbsp;·&nbsp; <button class="linkbtn" data-action="forgot">He olvidado mi contraseña</button>`}
     </p>
+    ${landingSkip() ? '' : `<p class="center" style="margin:10px 0 0"><button class="linkbtn" data-action="landing">← Qué es ${esc(APP_NAME)}</button></p>`}
   </div></div>`;
+}
+
+/* ---------------------- Página de presentación ----------------------
+   (2026-12-01, Yuri) Lo primero que ve quien entra en el enlace sin sesión iniciada: qué es la
+   comunidad de miembros, para convencer al dudoso (claridad, pruebas y poco riesgo; nada de cuentas
+   atrás). Tercera persona ("Yuri lee tus respuestas"). La app instalada y las pruebas van directas
+   al inicio de sesión (landingSkip). Las piezas de la app (preguntas, medallas) se pintan en directo. */
+const MEMBER_PRICE = '10 €';
+const landingSkip = () => !!(window.APP_CONFIG && APP_CONFIG.NO_LANDING) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function viewLanding() {
+  const th = document.documentElement.dataset.theme;
+  const why = [
+    ['listening', 'Sal de tu burbuja', 'Todos acabamos escuchando los mismos estilos. Aquí entra música que no elegirías tú y que te abre la cabeza.'],
+    ['faders', 'Escucha como compositor y productor', 'No como fan: arreglos, estructura, producción, qué hace cada instrumento y por qué funciona.'],
+    ['note', 'Ideas para tu propia música', 'Dos de las seis preguntas son qué usarías y qué no usarías nunca. Cada escucha te deja recursos para tu instrumento y tus temas.'],
+    ['target', 'Criterio', 'Entender por qué algo te gusta o no, más allá de «me mola».']
+  ];
+  const steps = [
+    ['Recibes escuchas elegidas para ti', 'Álbumes, canciones y playlists, cada una con un texto que te sitúa: quién es el artista y qué lugar ocupa esa música.'],
+    ['Escuchas y respondes', 'A tu ritmo, con atención, y respondes seis preguntas sobre lo que has oído.'],
+    ['Yuri revisa tus respuestas', 'Yuri lee personalmente tus respuestas: te las aprueba o te pide que revises lo que se pueda afinar.'],
+    ['Lo comentas con la comunidad', 'Cada escucha tiene su conversación con el resto de miembros. Y con cada escucha terminada subes de rango.']
+  ];
+  const faq = [
+    ['¿Necesito saber teoría musical?', 'No. Las preguntas se responden con tus palabras. Cuanto más sepas, más profundo llegarás, pero no hace falta para empezar.'],
+    ['¿Cuánto tiempo me lleva?', 'Lo marcas tú. Una escucha puede ser una canción de dos minutos o un disco entero, y no hay mínimo diario.'],
+    ['¿Cómo pago?', `Crea tu cuenta eligiendo «Ser miembro». Yuri se pone en contacto contigo para el pago de ${MEMBER_PRICE} y, en cuanto lo recibe, te da acceso.`],
+    ['¿Puedo dejarlo cuando quiera?', 'Sí. No hay permanencia: si un mes no renuevas, el acceso se cierra solo.'],
+    ['¿Por qué hay plazas limitadas?', 'Porque Yuri lee personalmente las respuestas de cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
+    ['¿Hay que descargar algo?', 'No. Funciona en el navegador y se puede instalar en el móvil como una app, sin pasar por ninguna tienda.'],
+    ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
+  ];
+  const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
+  $('#app').innerHTML = `<div class="lp">
+    <header class="lp-top"><div class="lp-brand"><img src="logo.png" alt=""><b>${esc(APP_NAME)}</b></div>
+      <div class="lp-top-r"><button class="iconbtn auth-theme" data-action="theme" data-t="${th === 'light' ? 'dark' : 'light'}" title="Cambiar tema" aria-label="Cambiar tema">${ic(th === 'light' ? 'moon' : 'sun')}</button>
+        <button class="btn sm" data-action="auth-mode" data-mode="login">Entrar</button></div></header>
+
+    <section class="lp-hero">
+      <div class="lp-hero-t">
+        <p class="lp-kicker">Comunidad privada de escucha guiada</p>
+        <h1>Tocar es la mitad. La otra mitad es saber escuchar.</h1>
+        <p class="lp-lead">Cada escucha la elige Yuri, con su contexto y las preguntas que importan, y lee tus respuestas.</p>
+        <div class="lp-cta"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+          <span class="sub">${MEMBER_PRICE} al mes · Sin permanencia · Plazas limitadas</span></div>
+      </div>
+      <div class="lp-card lp-demo" aria-label="Así es una escucha">
+        <div class="lp-demo-h"><span class="lp-cover">${ic('album')}</span><div><b>Kind of Blue</b><span class="sub">Miles Davis · Álbum · 46 min</span></div></div>
+        <p class="lp-brief">Grabado en 1959 por el sexteto de Miles Davis, con John Coltrane, Cannonball Adderley y Bill Evans. Es el disco de jazz más vendido de la historia y la gran referencia del jazz modal.</p>
+        <ol class="lp-qs">${q}</ol>
+      </div>
+    </section>
+
+    <section class="lp-sec"><h2>Por qué te sirve</h2>
+      <div class="lp-why">${why.map(([i, t, d]) => `<div class="lp-card"><span class="gicon">${ic(i)}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
+
+    <section class="lp-sec"><h2>Cómo funciona</h2>
+      <ol class="lp-steps">${steps.map(([t, d], i) => `<li class="lp-card"><span class="lp-num">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol>
+      <div class="lp-card lp-review"><div class="lp-review-h"><img src="logo.png" alt=""><b>Yuri</b><span class="chip warn">Para revisar</span></div>
+        <p>Muy bien visto lo del contrabajo. Vuelve a escuchar el solo de piano de «Blue in Green»: ¿qué hace Bill Evans con los silencios?</p>
+        <span class="sub">Ejemplo de comentario de revisión</span></div></section>
+
+    <section class="lp-sec lp-rank"><div><h2>Tu constancia, a la vista</h2>
+        <p>Cada escucha terminada suma puntos y te sube de rango, de Bronce a Mito. Si escuchas varios días seguidos, tu medalla empieza a echar chispas.</p></div>
+      <div class="lp-medals">${[0, 2, 4, 7].map(t => `<div class="lp-medal">${emblemSvg(t)}</div>`).join('')}</div></section>
+
+    <section class="lp-sec"><h2>Para quién es</h2>
+      <p class="lp-p">Para músicos de cualquier nivel. Si llevas años tocando, te dará lo que ya no encuentras practicando: oído, criterio e ideas nuevas. Si llevas poco, te enseñará a escuchar bien desde el principio.</p></section>
+
+    <section class="lp-sec lp-about lp-card"><img src="logo.png" alt=""><div><h2>Quién es Yuri</h2>
+      <p>Profesor de guitarra, compositor y productor de bandas sonoras. Da clases de guitarra, composición, teoría y producción, y en esta comunidad comparte la música que le ha formado como músico.</p></div></section>
+
+    <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
+        <h2>Miembro de la comunidad</h2>
+        <p class="lp-amount"><b>${MEMBER_PRICE}</b><span>al mes</span></p>
+        <ul class="lp-incl">${['Escuchas guiadas elegidas para ti, con su contexto', 'Revisión personal de tus respuestas', 'Mensajes privados con Yuri para pedirle consejo', 'La comunidad: comentarios, publicaciones y stories', 'Rango, racha y medallas'].map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
+        <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+        <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri lee personalmente las respuestas de cada miembro. Solo mayores de 18.</p></div>
+      <div class="lp-card lp-classes"><h3>¿Quieres aprender a tocar o ir más allá?</h3>
+        <p>Clases particulares con Yuri de guitarra, composición, teoría y producción, con la app completa: escuchas, deberes y objetivos.</p>
+        <button class="btn" data-action="auth-mode" data-mode="register" data-join="class">Pedir clases particulares</button></div></section>
+
+    <section class="lp-sec"><h2>Preguntas frecuentes</h2>
+      <div class="lp-faq">${faq.map(([a, b]) => `<details><summary>${esc(a)}${ic('chev')}</summary><p>${esc(b)}</p></details>`).join('')}</div></section>
+
+    <section class="lp-end"><h2>Empieza a escuchar de verdad.</h2>
+      <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button></section>
+    <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
+  </div>`;
+  window.scrollTo(0, 0);
 }
 
 function viewPending() {
   $('#app').innerHTML = `
   <div class="auth">${authBrand()}<div class="panel center">
-    <h1>Cuenta pendiente de aprobación</h1>
-    <p class="lead" style="margin-top:8px">Hola, ${esc(S.profile.display_name)}. Tu profesor aún tiene que aprobar tu cuenta. Cuando lo haga, pulsa en comprobar.</p>
+    <h1>${S.profile.membership === 'member' ? 'Ya casi estás dentro' : 'Cuenta pendiente de aprobación'}</h1>
+    <p class="lead" style="margin-top:8px">Hola, ${esc(S.profile.display_name)}. ${S.profile.membership === 'member' ? `Yuri se pondrá en contacto contigo para el pago de ${MEMBER_PRICE}. En cuanto lo reciba, te dará acceso. Entonces, pulsa en comprobar.` : 'Tu profesor aún tiene que aprobar tu cuenta. Cuando lo haga, pulsa en comprobar.'}</p>
     <div class="actions" style="justify-content:center">
       <button class="btn" data-action="recheck">Comprobar de nuevo</button>
       <button class="btn ghost" data-action="logout">Salir</button>
@@ -4889,7 +5045,7 @@ function viewRecovery() {
 /* ----------------------------- Flujo / datos ------------------------ */
 async function route() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { S.user = null; S.profile = null; return viewAuth(); }
+  if (!session) { S.user = null; S.profile = null; return landingSkip() ? viewAuth() : viewLanding(); }
   S.user = session.user;
   const { data: prof, error } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
   if (error) return viewFatal('No se pudo leer tu perfil: ' + errEs(error));
@@ -8213,7 +8369,8 @@ const actions = {
     S.feedQueue = []; render();
     const f = $('.feed'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
-  'auth-mode'(el) { viewAuth(el.dataset.mode); },
+  'auth-mode'(el) { viewAuth(el.dataset.mode, null, el.dataset.join || null); window.scrollTo(0, 0); },
+  landing() { viewLanding(); },
   async forgot() {
     const email = prompt('Escribe el email de tu cuenta y te enviaremos un enlace para crear una nueva contraseña:');
     if (!email) return;
