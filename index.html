@@ -3823,6 +3823,31 @@ function mdAddFiles(key, files) {
   if (vdHas(key)) return toast('Un post lleva fotos o un vídeo, no las dos cosas. Quita el vídeo para añadir fotos', 'bad');
   phAddFiles(key, PH_MAX.feed, imgs);
 }
+// Pegar una imagen del portapapeles (Ctrl+V, captura de pantalla o "Copiar imagen" del navegador) en
+// cualquier cuadro que ya tenga botón de fotos: Inicio, comentarios, respuestas, avisos y mensajes privados
+// (Yuri, 2026-12-01). Si lo copiado también trae texto (Word, Excel…), se pega el texto, como siempre.
+function phPasteTarget(t) {
+  const box = t && t.closest && t.closest('.cm-new, form');
+  const btn = box && box.querySelector('[data-action="ph-add"], [data-action="md-add"]');
+  if (btn) return btn;
+  // En un chat abierto, aunque el cursor no esté en la caja
+  if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], .modal, .lightbox')) return null;
+  return document.querySelector('#dmForm [data-action="ph-add"]');
+}
+document.addEventListener('paste', e => {
+  const cd = e.clipboardData; if (!cd) return;
+  const imgs = [...(cd.files || [])].filter(f => /^image\//.test(f.type));
+  if (!imgs.length || (cd.getData('text/plain') || '').trim()) return;
+  const btn = phPasteTarget(e.target);
+  if (!btn) return;
+  e.preventDefault();
+  const files = imgs.map((f, i) => f.name && f.name !== 'image.png' ? f
+    : new File([f], `pegada-${Date.now()}-${i}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }));
+  if (btn.dataset.action === 'md-add') return mdAddFiles(btn.dataset.key, files);
+  const key = btn.dataset.ph;
+  if (key === 'feed-new' && vdHas(key)) return toast('Un post lleva fotos o un vídeo, no las dos cosas. Quita el vídeo para añadir fotos', 'bad');
+  phAddFiles(key, +btn.dataset.max || 1, files);
+});
 async function vdAddFile(key, file) {
   if (key === 'feed-new' && (phDraft('feed-new').length || phBusy('feed-new'))) return toast('Un post lleva fotos o un vídeo, no las dos cosas. Quita las fotos para añadir el vídeo', 'bad');
   vdClear(key);
