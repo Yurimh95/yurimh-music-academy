@@ -136,6 +136,7 @@ const MEMBERS = `(() => {
   ok(await p.locator('.showcase .sc-fade .hwcard').count() === 3 && await p.locator('.showcase .hwcheck').evaluateAll(b => b.every(x => x.closest('[inert]'))), 'Se ven deberes de ejemplo, que no se pueden tocar');
   await p.click('[data-action=hw-tab][data-t=goals]'); await w(p);
   ok(await p.locator('.showcase .sc-lock').count() === 1 && (await p.textContent('.showcase')).includes('objetivo'), 'Objetivos: también como escaparate');
+  ok(await p.locator('.showcase .sc-path .scp-st').count() === await p.evaluate(() => new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage)).size) && await p.locator('.showcase .sc-fade').count() === 0, 'Objetivos: se ven todas las etapas, sin cortar ni difuminar');
   await p.click('.showcase [data-action=want-classes]'); await w(p, 500);
   ok(((await p.locator('#dmForm textarea').inputValue()) || '').includes('clases particulares'), '"Quiero clases" abre el chat con el profesor con el mensaje escrito');
   await p.evaluate(() => { S.section = 'settings'; render(); }); await w(p);
