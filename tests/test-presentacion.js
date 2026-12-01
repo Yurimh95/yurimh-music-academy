@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
   ok(!/mes de prueba|socio fundador/i.test(txt) && !/gratis/i.test(await p.textContent('.lp-plan')), 'Miembros: sin mes de prueba, gratis ni socio fundador');
   ok(/primera clase gratis/i.test(await p.textContent('.lp-classes')) && (await p.textContent('.lp-classes')).includes('30 €'), 'Clases: 30 € la hora y primera clase gratis');
   ok(await p.locator('.lp-qs li').count() === 6, 'Enseña las 6 preguntas de verdad');
-  ok(txt.includes('Garantía de 7 días') && txt.includes('TE DEVUELVE EL DINERO COMPLETO'), 'Garantía de devolución bien visible');
+  ok(txt.includes('Garantía de 7 días') && txt.includes('te devuelve el dinero completo'), 'Garantía de devolución bien visible');
   ok(txt.includes('Rachmaninoff') && txt.includes('Nikolái Dahl'), 'La escucha de ejemplo es una real del catálogo, con su texto');
   ok(await p.locator('.lp-medals svg.emb').count() === 4, 'Medallas de rango pintadas');
   ok(await p.locator('.lp-about img[src="yuri.jpg"]').count() === 1 && (await p.locator('.lp-about img').boundingBox()).width >= 200, 'Quién es Yuri: su foto, grande');
