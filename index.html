@@ -2079,6 +2079,7 @@ const S = {
   stuSel: null, stuPage: null, stuSort: { k: 'att', d: 1 },
   // Escucha analítica del alumno: orden de la lista (SL_SORTS; Pendientes aparte; preferencia como el tema)
   slSort: (() => { try { return localStorage.getItem('ya-slsort') || 'folders'; } catch (e) { return 'folders'; } })(),
+  catSort: (() => { try { return localStorage.getItem('ya-catsort') || 'folders'; } catch (e) { return 'folders'; } })(), // catálogo del profesor (CAT_SORTS)
   slSortP: (() => { try { return localStorage.getItem('ya-slsortp') || 'folders'; } catch (e) { return 'folders'; } })(), // el de Pendientes, aparte
   // Pagos: meses de la gráfica (3, 6 o 12; preferencia como el tema) y orden de la tabla
   payRange: (() => { try { return [3, 12].includes(+localStorage.getItem('ya-payrange')) ? +localStorage.getItem('ya-payrange') : 6; } catch (e) { return 6; } })(),
@@ -6472,6 +6473,18 @@ function catFiltered() {
     return true;
   });
 }
+/* Orden del catálogo (2026-12-01, Yuri): por carpetas (por defecto), por duración y, con un alumno elegido, sus últimas entregadas.
+   Menos por carpetas, la lista sale sin carpetas. Las que no tienen duración (o que ese alumno no ha entregado) van al final. */
+const CAT_SORTS = { folders: 'Por carpetas', short: 'Más cortas primero', long: 'Más largas primero', recent: 'Últimas entregadas primero' };
+const catSortKey = () => { const v = S.catSort; return CAT_SORTS[v] && !(v === 'recent' && !catState().student) ? v : 'folders'; };
+function catSorted(list) {
+  const k = catSortKey(), sid = catState().student;
+  if (k === 'short' || k === 'long') { const d = it => Number(it.duration_sec) || 0, dir = k === 'short' ? 1 : -1;
+    return list.sort((a, b) => (!d(a) - !d(b)) || dir * (d(a) - d(b)) || itemSort(a, b)); }
+  if (k === 'recent') { const t = it => { const a = catAssign(it.id, sid), w = a && sentAt(a); return w ? new Date(w).getTime() : 0; };
+    return list.sort((a, b) => t(b) - t(a) || itemSort(a, b)); }
+  return list.sort(itemSort);
+}
 const catActive = () => { const c = catState(); return !!(c.q.trim() || c.folder || c.genre || c.kind || c.student || c.status); };
 // Selector de alumno con foto (un <select> no admite imágenes). key = quién lo usa ('cat' = filtros del catálogo).
 function stuPickHtml(key, cur, studs, allLabel) {
@@ -6511,10 +6524,11 @@ function catFiltersHtml() {
     <select data-cat="kind" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(KIND).map(([k, v]) => sel(k, v, c.kind)).join('')}</select>
     ${stuPickHtml('cat', c.student, studs, 'Todos los alumnos')}
     <select data-cat="status" aria-label="Estado">${Object.entries(statuses).map(([k, v]) => sel(k, v, c.status)).join('')}</select>
+    <select data-cat-sort aria-label="Orden">${Object.entries(CAT_SORTS).filter(([k]) => k !== 'recent' || c.student).map(([k, v]) => sel(k, v, catSortKey())).join('')}</select>
     ${catActive() ? `<button type="button" class="linkbtn" data-action="cat-clear">Quitar filtros</button>` : ''}
   </div>`;
 }
-function catRow(it, i) {
+function catRow(it, i, sent = false) { // sent: la columna Fecha da cuándo lo entregó ese alumno (orden "Últimas entregadas")
   const sid = catState().student;
   const as = S.assigns.filter(a => a.item_id === it.id);
   let ans, due;
@@ -6523,6 +6537,7 @@ function catRow(it, i) {
     ans = a ? (a.redo_at ? '<span class="chip warn">↺ En revisión</span>' : `<span class="chip ${a.listened ? 'ok' : isOverdue(a) ? 'bad' : ''}">${a.listened ? '✔ Escuchada' : isOverdue(a) ? 'Vencida' : '○ Pendiente'}</span>`)
       : `<button type="button" class="btn sm" data-action="cat-assign" data-id="${it.id}" title="Asignársela a ${esc(studentName(sid))}">+ Asignar</button>`;
     due = a ? (a.due_date ? `<span class="${d.cls}">${esc(fmtDate(a.due_date))}</span>` : `${answeredCount(a)}/6 respuestas`) : '<span class="sub">No la tiene</span>';
+    if (sent && a) due = sentAt(a) ? `<span title="Entregada">${esc(fmtDateTime(sentAt(a)))}</span>` : '<span class="sub">Sin entregar</span>';
   } else {
     const li = as.filter(lDone).length, ov = as.filter(isOverdue).length, n = as.filter(a => answeredCount(a) > 0).length;
     ans = `<span title="${as.length} asignado${as.length === 1 ? '' : 's'} · ${li} escuchado${li === 1 ? '' : 's'} · ${n} con respuestas">${ic('students')} ${as.length} · ${ic('check')} ${li}</span>`;
@@ -6554,15 +6569,17 @@ function catPendSum(list, c) {
 }
 function catalogList() {
   if (!S.items.length) return `<div class="empty">El catálogo está vacío. Crea tu primer elemento.</div>`;
-  const list = catFiltered().sort(itemSort), c = catState(), act = catActive();
+  const list = catSorted(catFiltered()), c = catState(), act = catActive();
   if (!list.length) return `<div class="empty">No hay escuchas con esos filtros.</div>`;
   const groups = [...foldersSorted().map(f => ({ id: f.id, name: f.name, items: list.filter(it => it.folder_id === f.id) })),
     { id: NO_FOLDER, name: S.folders.length ? 'Sin carpeta' : 'Todas', items: list.filter(it => !folderName(it.folder_id)) }]
     .filter(g => g.items.length);
   const closed = S.catClosed || (S.catClosed = new Set());
-  const head = `<div class="track-head"><span>#</span><span></span><span>Título</span><span>${c.student ? esc(studentName(c.student)) : 'Alumnos'}</span><span>${c.student ? 'Fecha' : 'Estado'}</span><span></span></div>`;
-  return catPendSum(list, c) + `<div class="sub catcount">${list.length === S.items.length ? `${list.length} escuchas` : `${list.length} de ${S.items.length} escuchas`}</div>`
-    + groups.map(g => `<details class="fold" data-fold="${g.id}" ${act || !closed.has(g.id) ? 'open' : ''}>
+  const rec = catSortKey() === 'recent';
+  const head = `<div class="track-head"><span>#</span><span></span><span>Título</span><span>${c.student ? esc(studentName(c.student)) : 'Alumnos'}</span><span>${rec ? 'Entregada' : c.student ? 'Fecha' : 'Estado'}</span><span></span></div>`;
+  const top = catPendSum(list, c) + `<div class="sub catcount">${list.length === S.items.length ? `${list.length} escuchas` : `${list.length} de ${S.items.length} escuchas`}</div>`;
+  if (catSortKey() !== 'folders') return top + `<div class="tracklist teacher">${head}${list.map((it, i) => catRow(it, i, rec)).join('')}</div>`;
+  return top + groups.map(g => `<details class="fold" data-fold="${g.id}" ${act || !closed.has(g.id) ? 'open' : ''}>
       <summary><span class="fold-name">${ic('folder')}${esc(g.name)}</span><span class="n">${g.items.length}</span></summary>
       <div class="tracklist teacher">${head}${g.items.map((it, i) => catRow(it, i)).join('')}</div></details>`).join('');
 }
@@ -8788,6 +8805,7 @@ document.addEventListener('change', e => {
     if (k === 'student') c.status = ''; // los estados posibles cambian con o sin alumno
     catRefresh();
   }
+  if (e.target.matches('[data-cat-sort]')) { S.catSort = CAT_SORTS[e.target.value] ? e.target.value : 'folders'; try { localStorage.setItem('ya-catsort', S.catSort); } catch (er) {} catRefresh(); }
   if (e.target.matches('[data-sl-sort]')) { const v = SL_SORTS[e.target.value] ? e.target.value : 'folders', p = S.filter === 'pend';
     S[p ? 'slSortP' : 'slSort'] = v; try { localStorage.setItem(p ? 'ya-slsortp' : 'ya-slsort', v); } catch (er) {} slRefresh(); }
   if (e.target.matches('[data-sl]')) { slState()[e.target.dataset.sl] = e.target.value; slRefresh(); }

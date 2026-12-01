@@ -104,6 +104,33 @@ const path = require('path');
   ok(!(await t.$eval('details.fold[data-fold=fo1]', d => d.open)), 'Una carpeta plegada sigue plegada al repintar');
   await t.click('#catList details.fold[data-fold=fo1] summary'); await t.waitForTimeout(80);
 
+  // Orden del catálogo (2026-12-01): por duración y, con alumno, por sus últimas entregadas
+  { const durs = await t.evaluate(() => S.items.map(i => [i.title, Number(i.duration_sec) || 0]));
+    const withD = durs.filter(x => x[1]).sort((a, b) => a[1] - b[1]).map(x => x[0]), noD = durs.filter(x => !x[1]).length;
+    ok(!(await t.$$eval('[data-cat-sort] option', o => o.map(x => x.value))).includes('recent'), 'Sin alumno elegido no sale "Últimas entregadas"');
+    await t.selectOption('[data-cat-sort]', 'short'); await t.waitForTimeout(80);
+    let r = await rows();
+    ok(JSON.stringify(r.slice(0, withD.length)) === JSON.stringify(withD) && r.length === durs.length && await t.locator('#catList details.fold').count() === 0, '"Más cortas primero": sin carpetas, de menor a mayor, las sin duración al final');
+    await t.selectOption('[data-cat-sort]', 'long'); await t.waitForTimeout(80);
+    r = await rows();
+    ok(JSON.stringify(r.slice(0, withD.length)) === JSON.stringify(withD.slice().reverse()), '"Más largas primero" al revés' + (noD ? ' (y las sin duración siguen al final)' : ''));
+    ok(await t.evaluate(() => localStorage.getItem('ya-catsort')) === 'long', 'Se recuerda en el dispositivo');
+    await t.click('[data-spk=cat] .spk-btn'); await t.click('[data-spk=cat] .spk-opt[data-v=s1]'); await t.waitForTimeout(80);
+    const exp = await t.evaluate(() => { const other = S.items.find(i => !S.assigns.some(a => a.item_id === i.id && a.student_id === 's1'));
+      S.assigns.push({ id: 'zz1', item_id: other.id, student_id: 's1', item: other, listened: false, answers: {}, assigned_at: '2026-11-01' });
+      const as = S.assigns.filter(a => a.student_id === 's1');
+      as.forEach((a, i) => { a.listened = i < 2; a.listened_at = i === 0 ? '2026-11-05T10:00:00Z' : i === 1 ? '2026-11-29T10:00:00Z' : null; });
+      return as.slice(0, 2).map(a => S.items.find(i => i.id === a.item_id).title).reverse(); });
+    await t.selectOption('[data-cat-sort]', 'recent'); await t.waitForTimeout(80);
+    r = await rows();
+    ok(exp.length === 2 && r[0] === exp[0] && r[1] === exp[1], 'Con alumno elegido: sus últimas entregadas primero');
+    ok((await t.textContent('#catList .track-head')).includes('Entregada') && (await t.textContent('#catList .track:first-of-type .tdue')).includes('29/11/2026'), 'Columna "Entregada" con la fecha');
+    await t.screenshot({ path: path.join(__dirname, 'shots', 'biblioteca-catalogo-orden.png'), fullPage: true });
+    await t.evaluate(() => { S.assigns = S.assigns.filter(a => a.id !== 'zz1'); });
+    await t.click('[data-action=cat-clear]'); await t.waitForTimeout(80);
+    ok(await t.locator('#catList details.fold').count() > 0, 'Sin alumno, "Últimas entregadas" vuelve a "Por carpetas"');
+    await t.selectOption('[data-cat-sort]', 'folders'); await t.waitForTimeout(80); }
+
   // Carpetas: crear, renombrar, ordenar y borrar
   await t.click('[data-action=folders-edit]'); await t.waitForTimeout(120);
   await t.fill('#folderForm [name=name]', "Yuri's Tops"); await t.press('#folderForm [name=name]', 'Enter'); await t.waitForTimeout(150);
