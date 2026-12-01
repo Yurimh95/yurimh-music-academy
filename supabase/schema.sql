@@ -4584,12 +4584,12 @@ begin
     return query select 'nudge_inactive', null::uuid, case when n = 0 then
       public.nudge_pick(array[
         format(E'«No es que tengamos poco tiempo, sino que perdemos mucho.» — Séneca\nHace una semana que no pasas por la academia, %s. Hay novedades esperándote', nm),
-        format(E'«Carpe diem.» — Horacio\nUna semana sin verte por aquí, %s. Entra a ver qué se cuece en el Inicio', nm),
+        format(E'«No vivas como si fueras a vivir diez mil años.» — Marco Aurelio\nUna semana sin verte por aquí, %s. Entra a ver qué se cuece en el Inicio', nm),
         format(E'«Primero di quién quieres ser; luego haz lo que tengas que hacer.» — Epicteto\nHace una semana que no entras, %s. Tu guitarra te espera', nm)], k)
     else
       public.nudge_pick(array[
-        format(E'«Recuerda cuánto tiempo llevas aplazándolo.» — Marco Aurelio\nDos semanas sin verte, %s. La academia sigue aquí cuando quieras volver', nm),
-        format(E'«Abraza todas las horas.» — Séneca\nHace dos semanas que no entras, %s. Vuelve cuando quieras: te esperan música, avisos y compañeros', nm)], k)
+        format(E'«La suerte está echada.» — Julio César, al cruzar el Rubicón\nDos semanas fuera, %s. Hoy es buen día para cruzar el tuyo: vuelve a la academia', nm),
+        format(E'«Ven a tomarlas.» — Leónidas, en las Termópilas\nDos semanas sin verte, %s. Tu guitarra y tus escuchas siguen aquí: ve a por ellas', nm)], k)
     end;
     return;
   end if;
