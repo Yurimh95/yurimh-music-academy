@@ -1828,6 +1828,10 @@ html[data-theme="dark"] .lp-kicker{color:var(--neon)}
 .lp-demo-h{display:flex;gap:12px;align-items:center;margin-bottom:12px}.lp-demo-h b{display:block;color:var(--strong);font-size:16px}
 .lp-cover{flex:none;width:54px;height:54px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),var(--violet))}
 .lp-cover svg{width:26px;height:26px}
+.lp-guar{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:0 0 16px;border-radius:12px;background:rgba(var(--ok-rgb),.08);border:1px solid rgba(var(--ok-rgb),.35)}
+.lp-guar .gicon{color:var(--ok);background:rgba(var(--ok-rgb),.12);border-color:rgba(var(--ok-rgb),.35);box-shadow:none}
+.lp-guar b{display:block;color:var(--strong)}.lp-guar span{font-size:13.5px;color:var(--text)}
+img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-brief{font-size:14px;line-height:1.55;color:var(--text);margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--panel2)}
 .lp-qs{list-style:none;margin:0;padding:0;display:grid;gap:7px}
 .lp-qs li{display:flex;gap:10px;align-items:baseline;font-size:14px;color:var(--text)}
@@ -4881,7 +4885,7 @@ function viewAuth(mode = 'login', msg = null, join = null) {
    comunidad de miembros, para convencer al dudoso (claridad, pruebas y poco riesgo; nada de cuentas
    atrás). Tercera persona ("Yuri lee tus respuestas"). La app instalada y las pruebas van directas
    al inicio de sesión (landingSkip). Las piezas de la app (preguntas, medallas) se pintan en directo. */
-const MEMBER_PRICE = '10 €';
+const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7; // garantía (Yuri): devuelve el dinero si no convence
 const landingSkip = () => !!(window.APP_CONFIG && APP_CONFIG.NO_LANDING) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function viewLanding() {
   const th = document.documentElement.dataset.theme;
@@ -4901,6 +4905,7 @@ function viewLanding() {
     ['¿Necesito saber teoría musical?', 'No. Las preguntas se responden con tus palabras. Cuanto más sepas, más profundo llegarás, pero no hace falta para empezar.'],
     ['¿Cuánto tiempo me lleva?', 'Lo marcas tú. Una escucha puede ser una canción de dos minutos o un disco entero, y no hay mínimo diario.'],
     ['¿Cómo pago?', `Crea tu cuenta eligiendo «Ser miembro». Yuri se pone en contacto contigo para el pago de ${MEMBER_PRICE} y, en cuanto lo recibe, te da acceso.`],
+    ['¿Y si no me convence?', `Tienes ${MEMBER_REFUND_DAYS} días de garantía: si en ese tiempo ves que no es para ti, escríbele a Yuri y te devuelve el dinero completo.`],
     ['¿Puedo dejarlo cuando quiera?', 'Sí. No hay permanencia: si un mes no renuevas, el acceso se cierra solo.'],
     ['¿Por qué hay plazas limitadas?', 'Porque Yuri lee personalmente las respuestas de cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
     ['¿Hay que descargar algo?', 'No. Funciona en el navegador y se puede instalar en el móvil como una app, sin pasar por ninguna tienda.'],
@@ -4918,11 +4923,11 @@ function viewLanding() {
         <h1>Tocar es la mitad. La otra mitad es saber escuchar.</h1>
         <p class="lp-lead">Cada escucha la elige Yuri, con su contexto y las preguntas que importan, y lee tus respuestas.</p>
         <div class="lp-cta"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
-          <span class="sub">${MEMBER_PRICE} al mes · Sin permanencia · Plazas limitadas</span></div>
+          <span class="sub">${MEMBER_PRICE} al mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
       </div>
       <div class="lp-card lp-demo" aria-label="Así es una escucha">
-        <div class="lp-demo-h"><span class="lp-cover">${ic('album')}</span><div><b>Kind of Blue</b><span class="sub">Miles Davis · Álbum · 46 min</span></div></div>
-        <p class="lp-brief">Grabado en 1959 por el sexteto de Miles Davis, con John Coltrane, Cannonball Adderley y Bill Evans. Es el disco de jazz más vendido de la historia y la gran referencia del jazz modal.</p>
+        <div class="lp-demo-h"><img class="lp-cover" src="https://i.ytimg.com/vi/rEGOihjqO9w/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><div><b>Rachmaninoff: Concierto para piano n.º 2, op. 18</b><span class="sub">Anna Fedorova · Concierto completo en directo · 38 min</span></div></div>
+        <p class="lp-brief">Rachmaninoff compuso su Concierto para piano n.º 2, op. 18, entre 1900 y 1901, tras pasar varios años sumido en una depresión y un bloqueo creativo que siguieron al desastroso estreno de su Primera Sinfonía. El tratamiento con el médico Nikolái Dahl le ayudó a recuperar la confianza y volver a componer. Rachmaninoff le dedicó el concierto, cuyo éxito marcó su regreso como compositor.</p>
         <ol class="lp-qs">${q}</ol>
       </div>
     </section>
@@ -4933,7 +4938,7 @@ function viewLanding() {
     <section class="lp-sec"><h2>Cómo funciona</h2>
       <ol class="lp-steps">${steps.map(([t, d], i) => `<li class="lp-card"><span class="lp-num">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol>
       <div class="lp-card lp-review"><div class="lp-review-h"><img src="logo.png" alt=""><b>Yuri</b><span class="chip warn">Para revisar</span></div>
-        <p>Muy bien visto lo del contrabajo. Vuelve a escuchar el solo de piano de «Blue in Green»: ¿qué hace Bill Evans con los silencios?</p>
+        <p>Muy bien visto el diálogo entre el piano y la orquesta. Vuelve a escuchar el comienzo: ¿qué consigue el piano con esos acordes que crecen antes de que entre la orquesta?</p>
         <span class="sub">Ejemplo de comentario de revisión</span></div></section>
 
     <section class="lp-sec lp-rank"><div><h2>Tu constancia, a la vista</h2>
@@ -4950,6 +4955,7 @@ function viewLanding() {
         <h2>Miembro de la comunidad</h2>
         <p class="lp-amount"><b>${MEMBER_PRICE}</b><span>al mes</span></p>
         <ul class="lp-incl">${['Escuchas guiadas elegidas para ti, con su contexto', 'Revisión personal de tus respuestas', 'Mensajes privados con Yuri para pedirle consejo', 'La comunidad: comentarios, publicaciones y stories', 'Rango, racha y medallas'].map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
+        <div class="lp-guar"><span class="gicon">${ic('shield')}</span><div><b>Garantía de ${MEMBER_REFUND_DAYS} días</b><span>Si en los primeros ${MEMBER_REFUND_DAYS} días ves que no es para ti, Yuri te devuelve el dinero completo.</span></div></div>
         <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri lee personalmente las respuestas de cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes"><h3>¿Quieres aprender a tocar o ir más allá?</h3>

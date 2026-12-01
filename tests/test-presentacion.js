@@ -24,6 +24,8 @@ const { chromium } = require('playwright');
   ok(txt.includes('Yuri lee personalmente tus respuestas'), 'Explica la revisión personal en tercera persona');
   ok(!/mes de prueba|gratis|socio fundador/i.test(txt), 'Sin mes de prueba, gratis ni socio fundador');
   ok(await p.locator('.lp-qs li').count() === 6, 'Enseña las 6 preguntas de verdad');
+  ok(txt.includes('Garantía de 7 días') && txt.includes('te devuelve el dinero completo'), 'Garantía de devolución bien visible');
+  ok(txt.includes('Rachmaninoff') && txt.includes('Nikolái Dahl'), 'La escucha de ejemplo es una real del catálogo, con su texto');
   ok(await p.locator('.lp-medals svg.emb').count() === 4, 'Medallas de rango pintadas');
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Sin desbordarse a lo ancho');
   await shot(p, 'presentacion.png');
