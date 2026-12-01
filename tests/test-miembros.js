@@ -136,7 +136,10 @@ const MEMBERS = `(() => {
   ok(await p.locator('.showcase .sc-fade .hwcard').count() === 3 && await p.locator('.showcase .hwcheck').evaluateAll(b => b.every(x => x.closest('[inert]'))), 'Se ven deberes de ejemplo, que no se pueden tocar');
   await p.click('[data-action=hw-tab][data-t=goals]'); await w(p);
   ok(await p.locator('.showcase .sc-lock').count() === 1 && (await p.textContent('.showcase')).includes('objetivo'), 'Objetivos: también como escaparate');
-  ok(await p.locator('.showcase .sc-path .scp-st').count() === await p.evaluate(() => new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage)).size) && await p.locator('.showcase .sc-fade').count() === 0, 'Objetivos: se ven todas las etapas, sin cortar ni difuminar');
+  ok(await p.locator('.showcase .sc-open details.gstage').count() === await p.evaluate(() => new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage)).size), 'Objetivos: todas las etapas, difuminadas como bloqueadas');
+  const closed = p.locator('.showcase .sc-open details.gstage:not([open]) summary').first();
+  if (await closed.count()) { await closed.click(); await w(p, 150); }
+  ok(await p.locator('.showcase .sc-open details.gstage[open]').count() >= 2, 'Se puede abrir cualquier etapa para explorarla');
   await p.click('.showcase [data-action=want-classes]'); await w(p, 500);
   ok(((await p.locator('#dmForm textarea').inputValue()) || '').includes('clases particulares'), '"Quiero clases" abre el chat con el profesor con el mensaje escrito');
   await p.evaluate(() => { S.section = 'settings'; render(); }); await w(p);

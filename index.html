@@ -325,12 +325,9 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .showcase .sc-lock{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:16px;border:1px solid rgba(var(--accent-rgb),.45);border-radius:12px;background:rgba(var(--accent-rgb),.08);margin:0 0 14px}
 .showcase .sc-lock .sc-t{flex:1;min-width:220px}.showcase .sc-lock b{display:block;color:var(--strong);font-size:16px;margin-bottom:3px}
 .showcase .sc-fade{max-height:560px;overflow:hidden;pointer-events:none;user-select:none;opacity:.55;filter:saturate(.6);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
-.sc-path-h{margin:0 0 8px}
-.sc-path{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
-.scp-st{background:var(--panel);border:1px solid var(--pline);border-radius:12px;padding:12px}
-.scp-h{display:flex;align-items:center;gap:8px;margin:0 0 8px}.scp-h b{color:var(--strong);font-size:14.5px}
-.scp-items{display:flex;flex-wrap:wrap;gap:5px}
-.scp-i{font-size:12.5px;line-height:1.3;padding:4px 8px;border-radius:999px;background:var(--panel2);color:var(--text)}
+/* Objetivos (Yuri, 2026-12-01): igual de difuminado y "bloqueado", como lo ve un alumno, pero entero: se baja y se abre cada etapa */
+.showcase .sc-fade.sc-open{max-height:none;overflow:visible;-webkit-mask-image:none;mask-image:none;opacity:.6;pointer-events:auto}
+.showcase .sc-open .gstage>summary{cursor:pointer}
 .mem-box{padding:10px 12px;border-radius:10px;background:var(--panel2);margin:0 0 8px}
 .mem-box.warn{background:rgba(var(--warn-rgb),.1)}.mem-box.bad{background:rgba(var(--bad-rgb),.1)}
 /* Alumnos v2 (2026-11-28): lista + resumen o tabla en el PC, filas cortas en el móvil y la ficha como pantalla */
@@ -6727,18 +6724,9 @@ function memberShowcase() {
       <div class="sc-lock"><div class="sc-t"><b>${lock[0]}</b><span class="sub">${lock[1]}</span></div>
         <button class="btn primary" data-action="want-classes">${ic('lock')} Quiero clases</button></div>
       ${tab === 'goals'
-        ? (goals ? scPathHtml() : '<div class="empty">Pronto verás aquí la lista de objetivos.</div>')
+        ? (goals ? `<div class="sc-fade sc-open"><div class="gstages">${goalGroupsHtml(S.user.id, false)}</div></div>` : '<div class="empty">Pronto verás aquí la lista de objetivos.</div>')
         : `<div class="sc-fade" aria-hidden="true" inert><div class="hwlist hwgrid">${fake.map(hwCard).join('')}</div></div>`}
     </div>`;
-}
-// Objetivos (Yuri, 2026-12-01): el camino completo a la vista, todas las etapas con sus objetivos, para que
-// cualquiera, empiece de cero o lleve 20 años tocando, vea lo que puede aprender (antes solo asomaba lo más básico).
-function scPathHtml() {
-  const nums = stageNums().filter(n => S.goalItems.some(g => !g.student_id && g.stage === n));
-  const total = S.goalItems.filter(g => !g.student_id).length;
-  return `<div class="sc-path-h sub">${nums.length} etapas · ${total} objetivos</div>
-    <div class="sc-path">${nums.map(n => `<section class="scp-st"><div class="scp-h"><span class="gnum">${n}</span><b>${esc(stageTitle(n) || 'Etapa ' + n)}</b></div>
-      <div class="scp-items">${S.goalItems.filter(g => !g.student_id && g.stage === n).sort(goalSort).map(g => `<span class="scp-i">${esc(g.title)}</span>`).join('')}</div></section>`).join('')}</div>`;
 }
 async function wantClasses() { // abre el chat con el profesor con el mensaje escrito (no se envía solo)
   const t = Object.values(S.dir).find(d => d.role === 'teacher'); if (!t) return;
