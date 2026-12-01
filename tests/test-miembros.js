@@ -1,11 +1,11 @@
-// Miembros (2026-12-01): cuentas de la comunidad sin clases. Registro, aprobación con mes de prueba,
+// Miembros (2026-12-01): cuentas de la comunidad sin clases. Registro, aprobación con su primer pago (sin mes de prueba),
 // pagos de suscripción que alargan el acceso, archivado automático, reactivar pagando y escaparate de Deberes.
 const { chromium } = require('playwright');
 const path = require('path'), url = require('url');
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓ ' + m); } else { fail++; console.log('  ✗ ' + m); } };
 
-// s4: miembro pendiente de aprobar (adulto). s5: miembro aprobado en su mes de prueba (para entrar como él).
+// s4: miembro pendiente de aprobar (adulto). s5: miembro aprobado que pagó hace 5 días (para entrar como él).
 const MEMBERS = `(() => {
   const today = new Date(), k = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const since = new Date(today); since.setDate(since.getDate() - 5);
@@ -14,6 +14,7 @@ const MEMBERS = `(() => {
   Object.defineProperty(window, '__DB_SEED', { configurable: true, get() { return seed; }, set(v) {
     v.profiles.push({ id: 's4', display_name: 'Sara', email: 'sara@x.com', role: 'student', approved: false, nickname: null, avatar: null, birth_date: '1995-04-04', family_dm_ok: false, membership: 'member', member_since: null, member_until: null, install_prompted_at: '2026-01-01' });
     v.profiles.push({ id: 's5', display_name: 'Pablo', email: 'pablo@x.com', role: 'student', approved: true, nickname: null, avatar: null, birth_date: '1990-01-01', family_dm_ok: false, membership: 'member', member_since: k(since), member_until: k(until), install_prompted_at: '2026-01-01' });
+    v.payments_records.push({ id: 'pm5', student_id: 's5', kind: 'subscription', period: k(since).slice(0, 8) + '01', paid_on: k(since), amount: 10, months: 1, created_at: since.toISOString() });
     seed = v; } });
 })();`;
 
@@ -62,24 +63,32 @@ const MEMBERS = `(() => {
   await p.click('.phead'); await w(p, 150);
   ok(await p.locator('.sb-menu').count() === 0, 'Se cierra al pulsar fuera');
   await p.click('.stu-prow:has-text("Sara") .sb-main'); await w(p);
+  ok(await p.locator('#paySubForm[data-approve]').count() === 1 && !(await st(p, 's4')).approved, 'Aprobar como miembro pide primero el pago (sin mes de prueba)');
+  ok((await p.textContent('.modal')).includes('Para entrar tiene que pagar'), 'Y explica que el pago es lo que da acceso');
+  await p.evaluate(() => closeModal()); await w(p);
+  ok(!(await st(p, 's4')).approved, 'Si cancelas, no queda aprobado');
+  await p.click('.stu-prow:has-text("Sara") .sb-main'); await w(p);
+  await p.fill('#paySubForm [name=amount]', '10');
+  await p.click('#paySubForm button[type=submit]'); await w(p, 400);
   let s4 = await st(p, 's4');
   const exp1 = await p.evaluate(() => { const t = dayKey(new Date()); return dayKey(new Date(new Date(addMonthsIso(t, 1) + 'T12:00') - 864e5)); });
-  ok(s4.approved && s4.since === await p.evaluate(() => dayKey(new Date())) && s4.until === exp1, 'Al aprobarlo empieza su mes de prueba (hasta un mes después menos un día)');
-  ok((await p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '))).includes('mes de prueba'), 'El aviso dice hasta cuándo dura la prueba');
+  ok(s4.approved && s4.membership === 'member' && s4.since === await p.evaluate(() => dayKey(new Date())) && s4.until === exp1, 'Con el pago queda aprobado, con un mes desde el día del pago');
+  ok((await p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '))).includes('acceso hasta el'), 'El aviso dice hasta cuándo tiene acceso');
   ok((await p.textContent('.stu-bar')).includes('2 miembros'), 'La lista dice cuántos son miembros');
   await p.click('.stu-prow:has-text("Nuevo") .sb-arrow'); await w(p, 150);
   await p.click('.stu-prow:has-text("Nuevo") .sb-menu [data-as=member]'); await w(p);
+  await p.click('#paySubForm button[type=submit]'); await w(p, 400);
   const s3 = await st(p, 's3');
-  ok(s3.approved && s3.membership === 'member' && !!s3.until, 'Quien pidió clases se puede aprobar directamente como miembro (con su mes de prueba)');
+  ok(s3.approved && s3.membership === 'member' && !!s3.until, 'Quien pidió clases se puede aprobar directamente como miembro (con su pago)');
   await p.evaluate(() => { __DB.profiles.push({ id: 's6', display_name: 'Eva', email: 'eva@x.com', role: 'student', approved: false, nickname: null, avatar: null, birth_date: '1992-02-02', family_dm_ok: false, membership: 'member', member_since: null, member_until: null }); });
   await p.evaluate(async () => { await loadData(true); render(); }); await w(p);
   await p.click('.stu-prow:has-text("Eva") .sb-arrow'); await w(p, 150);
   await p.screenshot({ path: path.join(__dirname, 'shots', 'miembros-aprobar.png') });
   await p.click('.stu-prow:has-text("Eva") .sb-menu [data-as=class]'); await w(p);
   const s6 = await st(p, 's6');
-  ok(s6.approved && !s6.membership && !s6.until, 'Y quien pidió ser miembro se puede aprobar como alumno de clases');
+  ok(s6.approved && !s6.membership && !s6.until, 'Y quien pidió ser miembro se puede aprobar como alumno de clases (sin pago)');
   await p.evaluate(() => studentDetailModal('s4')); await w(p);
-  ok(await p.locator('.stu-page .mem-box').count() === 1 && (await p.textContent('.stu-page .mem-box')).includes('Mes de prueba'), 'Ficha: bloque de miembro con su mes de prueba');
+  ok(await p.locator('.stu-page .mem-box').count() === 1 && (await p.textContent('.stu-page .mem-box')).includes('Hasta el') && !(await p.textContent('.stu-page')).includes('prueba'), 'Ficha: bloque de miembro con hasta cuándo tiene acceso, sin prueba');
   ok(await p.locator('.stu-page [data-sp=hw], .stu-page [data-sp=goals], #calNameInput').count() === 0, 'Ficha de un miembro: sin deberes, objetivos ni Google Calendar');
   await p.evaluate(() => { S.stuPage = null; S.section = 'homework'; render(); }); await w(p);
   ok(await p.locator('[data-action=hw-sel][data-id=s4], [data-action=hw-sel][data-id=s5]').count() === 0, 'Deberes (profesor): los miembros no salen');
@@ -88,17 +97,17 @@ const MEMBERS = `(() => {
   await p.evaluate(() => closeModal());
   await p.evaluate(() => { S.section = 'payments'; render(); }); await w(p);
   const row = p.locator('tr.payrow:has-text("Sara")');
-  ok((await row.textContent()).includes('Mes de prueba') && (await row.textContent()).includes('Suscripción'), 'Pagos: el miembro sale con su suscripción y su prueba');
+  ok((await row.textContent()).includes('Suscripción') && !(await row.textContent()).includes('prueba'), 'Pagos: el miembro sale con su suscripción');
   await row.locator('[data-action=pay-sub]').click(); await w(p);
-  await p.fill('#paySubForm [name=months]', '2'); await p.fill('#paySubForm [name=amount]', '10');
+  await p.fill('#paySubForm [name=months]', '2'); await p.fill('#paySubForm [name=amount]', '20');
   await p.click('#paySubForm button[type=submit]'); await w(p, 400);
   s4 = await st(p, 's4');
   const exp2 = await p.evaluate(s => dayKey(new Date(new Date(addMonthsIso(addMonthsIso(s, 1), 2) + 'T12:00') - 864e5)), s4.since);
-  ok(s4.until === exp2, 'Un pago de 2 meses en la prueba suma 2 meses desde que se acabaría');
+  ok(s4.until === exp2, 'Un pago de 2 meses suma 2 meses desde que se le acabaría');
   ok((await p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '))).includes('Acceso hasta el'), 'El aviso dice hasta cuándo tiene acceso');
-  ok((await p.textContent('tr.payrow:has-text("Sara")')).includes('10 €') && (await p.textContent('tr.payrow:has-text("Sara")')).includes('2 meses'), 'El pago sale en la fila con su importe y sus meses');
-  await p.locator('tr.payrow:has-text("Sara") [data-action=pay-undo]').click(); await w(p, 400);
-  ok((await st(p, 's4')).until === exp1, 'Al desmarcar el pago vuelve a su mes de prueba');
+  ok((await p.textContent('tr.payrow:has-text("Sara")')).includes('20 €') && (await p.textContent('tr.payrow:has-text("Sara")')).includes('2 meses'), 'El pago sale en la fila con su importe y sus meses');
+  await p.evaluate(async () => { const r = S.payRecords.find(x => x.student_id === 's4' && x.months === 2); if (!confirm) return; await sb.from('payments_records').delete().eq('id', r.id); S.payRecords = S.payRecords.filter(x => x !== r); await memberRefresh('s4'); render(); }); await w(p, 400);
+  ok((await st(p, 's4')).until === exp1, 'Al quitar ese pago vuelve a lo que cubría el primero');
 
   console.log('Fin de acceso y reactivar pagando');
   await p.evaluate(() => { const x = __DB.profiles.find(q => q.id === 's5'); const d = new Date(); d.setDate(d.getDate() + 3); x.member_until = dayKey(d); });
@@ -121,8 +130,10 @@ const MEMBERS = `(() => {
   console.log('Cambiar de tipo de cuenta');
   await p.evaluate(() => studentDetailModal('s1')); await w(p);
   await p.click('.stu-page [data-action=member-set][data-v=member]'); await w(p, 300);
+  ok(await p.locator('#paySubForm').count() === 1, 'Al pasar un alumno a miembro se abre la ventana de su primer pago');
+  await p.click('#paySubForm button[type=submit]'); await w(p, 400);
   let s2 = await st(p, 's1');
-  ok(s2.membership === 'member' && !!s2.since && !!s2.until, 'Un alumno de clases pasa a miembro con su mes de prueba');
+  ok(s2.membership === 'member' && !!s2.until, 'Un alumno de clases pasa a miembro con el acceso que da su pago');
   await p.evaluate(() => studentDetailModal('s1')); await w(p);
   await p.click('.stu-page [data-action=member-set][data-v=class]'); await w(p, 300);
   s2 = await st(p, 's1');
@@ -143,7 +154,7 @@ const MEMBERS = `(() => {
   await p.click('.showcase [data-action=want-classes]'); await w(p, 500);
   ok(((await p.locator('#dmForm textarea').inputValue()) || '').includes('clases particulares'), '"Quiero clases" abre el chat con el profesor con el mensaje escrito');
   await p.evaluate(() => { S.section = 'settings'; render(); }); await w(p);
-  ok((await p.textContent('.settings')).includes('Miembro de la comunidad') && (await p.textContent('.settings')).includes('Mes de prueba'), 'Ajustes: el miembro ve hasta cuándo tiene acceso');
+  ok((await p.textContent('.settings')).includes('Miembro de la comunidad') && (await p.textContent('.settings')).includes('Hasta el') && !(await p.textContent('.settings')).includes('prueba'), 'Ajustes: el miembro ve hasta cuándo tiene acceso');
   const hacks = await p.evaluate(async () => {
     const a = await sb.from('profiles').update({ membership: null }).eq('id', 's5').select();
     const b = await sb.from('profiles').update({ member_until: '2099-12-31' }).eq('id', 's5').select();
@@ -174,7 +185,7 @@ const MEMBERS = `(() => {
   await p.click('[data-action=hw-tab][data-t=goals]'); await w(p);
   ok(await p.locator('.showcase .sc-lock').count() === 1, 'Objetivos: también como escaparate');
   await p.evaluate(() => { S.section = 'settings'; render(); }); await w(p);
-  ok((await p.textContent('.settings')).includes('Mes de prueba'), 'Ajustes: su mes de prueba');
+  ok((await p.textContent('.settings')).includes('Hasta el'), 'Ajustes: hasta cuándo tiene acceso');
   await p.evaluate(() => { S.section = 'feed'; render(); }); await w(p);
   ok(!(await p.textContent('#app')).includes('Escalas pentatónicas'), 'Sin los deberes ni la clase del alumno de prueba');
   await p.click('.pvbar [data-action=preview-off]'); await w(p, 500);

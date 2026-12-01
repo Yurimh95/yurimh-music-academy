@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <title>Yurimh Music Academy</title>
+<!-- Ficha al compartir el enlace (WhatsApp, Instagram, Telegram…): título, descripción e imagen (og.jpg) -->
+<meta name="description" content="Comunidad privada de escucha guiada. Cada escucha la elige Yuri, con su contexto y seis preguntas, y te explica lo que hay detrás.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yurimh Music Academy">
+<meta property="og:title" content="Yurimh Music Academy · Tocar es la mitad. La otra mitad es saber escuchar.">
+<meta property="og:description" content="Comunidad privada de escucha guiada. Cada escucha la elige Yuri, con su contexto y seis preguntas, y te explica lo que hay detrás.">
+<meta property="og:url" content="https://yurimh95.github.io/yurimh-music-academy/">
+<meta property="og:image" content="https://yurimh95.github.io/yurimh-music-academy/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="icon-round.png">
 <!-- Instalable como app en el móvil (PWA) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1852,7 +1863,7 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-rank{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:center}
 .lp-medals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .lp-medal{container-type:inline-size}.lp-medal svg{width:100%;height:auto;display:block}
-.lp-about{display:flex;gap:24px;align-items:center;margin:40px 0}.lp-about img{flex:none;width:132px;height:132px;border-radius:50%;object-fit:cover;border:2px solid rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
+.lp-about{display:flex;gap:32px;align-items:center;margin:40px 0}.lp-about img{flex:none;width:220px;height:220px;border-radius:50%;object-fit:cover;border:2px solid rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
 .lp-about h2{margin-bottom:8px!important}
 .lp-price{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;align-items:start}
 .lp-plan{border-color:rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
@@ -1875,7 +1886,7 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
   .lp-why,.lp-steps,.lp-rank,.lp-price{grid-template-columns:minmax(0,1fr)}
   .lp-sec{padding:28px 0}.lp-lead{font-size:16.5px}
   .lp-cta,.lp-cta .btn{width:100%}.lp-cta .sub{align-self:center}
-  .lp-about{flex-direction:column;text-align:center}
+  .lp-about{flex-direction:column;text-align:center}.lp-about img{width:190px;height:190px}
 }
 .linkbtn{font:inherit;font-size:13.5px;font-weight:600;color:var(--accent-hi);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
 .linkbtn:hover{text-decoration:underline;text-underline-offset:3px}
@@ -4937,7 +4948,7 @@ function viewLanding() {
 
     <section class="lp-sec"><h2>Cómo funciona</h2>
       <ol class="lp-steps">${steps.map(([t, d], i) => `<li class="lp-card"><span class="lp-num">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol>
-      <div class="lp-card lp-review"><div class="lp-review-h"><img src="yuri.jpg" alt="" loading="lazy"><b>Yuri</b><span class="chip warn">Para revisar</span></div>
+      <div class="lp-card lp-review"><div class="lp-review-h"><img src="logo.png" alt="" data-tavatar><b>Yuri</b><span class="chip warn">Para revisar</span></div>
         <p>Bien visto el diálogo entre el piano y la orquesta. Fíjate también en el comienzo: el piano toca solo unos acordes graves que crecen como campanas, y hasta después no entra la orquesta con el tema principal. Rachmaninoff retrasa el tema para crear expectación.</p>
         <span class="sub">Ejemplo de explicación de Yuri</span></div></section>
 
@@ -4970,6 +4981,8 @@ function viewLanding() {
     <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
   </div>`;
   window.scrollTo(0, 0);
+  // La foto de perfil de Yuri en la app (la misma que ven los alumnos), para el comentario de ejemplo
+  sb.rpc('teacher_avatar').then(({ data }) => { const im = $('[data-tavatar]'); if (im && safeAvatar(data)) im.src = data; }).catch(() => {});
 }
 
 function viewPending() {
@@ -6963,8 +6976,8 @@ function stuMobileList(ok, I) {
 matchMedia('(max-width:760px)').addEventListener('change', () => { if (((S.section === 'students' && !S.stuPage) || S.section === 'payments') && !$('#modalRoot').firstChild) render(); });
 const isPending = s => !s.approved && !s.archived_at;
 /* ===== Miembros (2026-12-01, Yuri): cuentas de la comunidad sin clases particulares =====
-   Por dentro son alumnos (role 'student') con profiles.membership = 'member'. Acceso: un mes de prueba desde
-   que el profesor los aprueba (member_since) y un mes más por cada pago de suscripción apuntado en Pagos;
+   Por dentro son alumnos (role 'student') con profiles.membership = 'member'. Acceso: SIN mes de prueba (Yuri):
+   cada pago de suscripción apuntado en Pagos da sus meses (aprobar como miembro pide el primer pago);
    member_until (último día con acceso) lo calcula la base de datos. Cada mañana se avisa 3 días antes y el
    último día, y al pasarse se archiva la cuenta sola. Ven Deberes y Objetivos como escaparate (memberShowcase). */
 const isMember = p => !!p && p.membership === 'member';
@@ -6978,14 +6991,13 @@ function addMonthsIso(iso, n) { // como date + interval 'n months' de Postgres: 
 function memberState(p) {
   if (!isMember(p) || !p.member_until) return null;
   const today = dayKey(new Date()), days = Math.round((new Date(p.member_until + 'T12:00') - new Date(today + 'T12:00')) / 864e5);
-  const trial = !!p.member_since && dayKey(new Date(new Date(addMonthsIso(p.member_since, 1) + 'T12:00') - 864e5)) === p.member_until;
   const txt = days < 0 ? 'Acceso caducado' : days === 0 ? 'Último día hoy' : days <= 3 ? `Acaba en ${days} día${days > 1 ? 's' : ''} (${shortDay(p.member_until)})` : `Hasta el ${fmtDate(p.member_until)}`;
-  const short = (trial ? 'Prueba' : 'Miembro') + ' · ' + (days < 0 ? 'caducado' : days === 0 ? 'último día' : 'hasta ' + shortDay(p.member_until)); // para listas estrechas
-  return { until: p.member_until, days, trial, short, cls: days <= 0 ? 'bad' : days <= 3 ? 'warn' : '', txt: (trial ? 'Mes de prueba · ' : '') + txt };
+  const short = 'Miembro · ' + (days < 0 ? 'caducado' : days === 0 ? 'último día' : 'hasta ' + shortDay(p.member_until)); // para listas estrechas
+  return { until: p.member_until, days, short, cls: days <= 0 ? 'bad' : days <= 3 ? 'warn' : '', txt };
 }
 const memberChip = p => { const m = memberState(p); return isMember(p) ? `<span class="chip member ${m && m.cls ? m.cls : ''}">⭐ Miembro${m ? ' · ' + esc(m.txt) : ''}</span>` : ''; };
 // Aprobar (Yuri, 2026-12-01): botón con desplegable. Pulsarlo aprueba lo que pidió al registrarse; la flecha deja elegir.
-const AP_AS = { class: ['Aprobar como alumno', 'Clases particulares: deberes, objetivos y Agenda'], member: ['Aprobar como miembro', 'Comunidad sin clases: empieza su mes de prueba'] };
+const AP_AS = { class: ['Aprobar como alumno', 'Clases particulares: deberes, objetivos y Agenda'], member: ['Aprobar como miembro', 'Comunidad sin clases: apuntas su primer pago y entra'] };
 function approveBtn(x) {
   const req = isMember(x) ? 'member' : 'class', open = S.apMenu === x.id;
   return `<span class="splitbtn${open ? ' open' : ''}"><button class="btn sm primary sb-main" data-action="approve" data-id="${x.id}" data-as="${req}" title="${AP_AS[req][1]}">${AP_AS[req][0]}</button><button class="btn sm primary sb-arrow" data-action="approve-menu" data-id="${x.id}" aria-haspopup="menu" aria-expanded="${open}" aria-label="Elegir cómo aprobar">${ic('chev')}</button>
@@ -6996,7 +7008,7 @@ const subPays = id => S.payRecords.filter(r => r.student_id === id && r.kind ===
 function memberFichaHtml(s) {
   const m = memberState(s), pays = subPays(s.id), pl = planOf(s.id);
   return `<h3 style="margin-top:16px">⭐ Miembro de la comunidad</h3>
-    <div class="mem-box ${m ? m.cls : ''}"><b>${m ? esc(m.txt) : 'Su mes de prueba empieza al aprobarlo'}</b>
+    <div class="mem-box ${m ? m.cls : ''}"><b>${m ? esc(m.txt) : 'Sin pagos apuntados: no tiene acceso'}</b>
       <div class="sub">${s.member_since ? `Miembro desde el ${fmtDate(s.member_since)}` : 'Aún sin empezar'}${pl && pl.amount != null ? ` · ${money(pl.amount)} al mes` : ''}</div></div>
     <div class="chips"><button class="btn sm primary" data-action="pay-sub" data-id="${s.id}">Apuntar pago</button>
       <button class="chip" style="cursor:pointer" data-action="pay-plan" data-id="${s.id}">💶 ${pl && pl.amount != null ? money(pl.amount) + ' / mes' : 'Poner precio'}</button></div>
@@ -7005,18 +7017,19 @@ function memberFichaHtml(s) {
       <button class="linkbtn" data-action="member-set" data-id="${s.id}" data-v="class">Pasarlo a alumno de clases</button></p>`;
 }
 // Apuntar (o, con rec, corregir) un pago de suscripción
-function paySubModal(id, rec = null) {
+function paySubModal(id, rec = null, approve = false) { // approve: aprobar como miembro con su primer pago
   const s = S.students.find(x => x.id === id); if (!s) return;
   const pl = planOf(id), m = memberState(s), today = dayKey(new Date()), amt = rec ? rec.amount : pl && pl.amount;
-  openModal(`<div class="modal-head"><h2>${rec ? 'Editar el pago' : 'Pago'} de ${esc(studentName(id))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
-    <form id="paySubForm" data-id="${id}"${rec ? ` data-rid="${rec.id}"` : ''}>
-      ${rec ? '' : `<p class="sub" style="margin:0 0 12px">${m ? `Ahora: <b>${esc(m.txt)}</b>. ` : ''}${s.archived_at ? 'Está archivado: si el pago le cubre hasta hoy, vuelve a entrar al momento.' : 'Los meses se suman desde el día en que se le acabaría el acceso.'}</p>`}
+  openModal(`<div class="modal-head"><h2>${approve ? 'Aprobar como miembro a ' + esc(studentName(id)) : (rec ? 'Editar el pago' : 'Pago') + ' de ' + esc(studentName(id))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
+    <form id="paySubForm" data-id="${id}"${rec ? ` data-rid="${rec.id}"` : ''}${approve ? ' data-approve="1"' : ''}>
+      ${rec ? '' : approve ? `<p class="sub" style="margin:0 0 12px">Para entrar tiene que pagar. Apunta su primer pago: al guardarlo queda aprobado, con acceso desde el día del pago.</p>`
+        : `<p class="sub" style="margin:0 0 12px">${m ? `Ahora: <b>${esc(m.txt)}</b>. ` : ''}${s.archived_at ? 'Está archivado: si el pago le cubre hasta hoy, vuelve a entrar al momento.' : m && m.days >= 0 ? 'Los meses se suman desde el día en que se le acabaría el acceso.' : 'Los meses cuentan desde el día del pago.'}</p>`}
       <label class="f" style="max-width:220px">Día del pago<input type="date" name="day" max="${today}" value="${rec ? rec.paid_on : today}" required></label>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
         <label class="f" style="max-width:160px">Meses que paga<input type="number" name="months" min="1" max="12" step="1" inputmode="numeric" value="${rec ? rec.months || 1 : 1}" required></label>
         <label class="f" style="max-width:160px">Importe (€)<input type="number" name="amount" min="0" max="99999" step="0.01" inputmode="decimal" value="${amt != null ? esc(String(amt)) : ''}"></label>
       </div>
-      <div class="actions"><button class="btn" type="submit">${rec ? 'Guardar' : 'Apuntar pago'}</button><button class="btn ghost" type="button" data-action="close">Cancelar</button></div>
+      <div class="actions"><button class="btn" type="submit">${rec ? 'Guardar' : approve ? 'Apuntar pago y aprobar' : 'Apuntar pago'}</button><button class="btn ghost" type="button" data-action="close">Cancelar</button></div>
     </form>`);
   $('.modal').classList.add('narrow');
 }
@@ -8633,7 +8646,7 @@ const actions = {
     itemModal(el.dataset.id);
     toast(`Asignado a ${payload.length} alumno${payload.length > 1 ? 's' : ''}`, 'ok');
   },
-  async approve(el) { S.apMenu = null; await setApproved(el.dataset.id, true, el.dataset.as); },
+  async approve(el) { S.apMenu = null; if (el.dataset.as === 'member') { render(); return paySubModal(el.dataset.id, null, true); } await setApproved(el.dataset.id, true, el.dataset.as); }, // miembro: sin pago no entra
   'approve-menu'(el) { S.apMenu = S.apMenu === el.dataset.id ? null : el.dataset.id; render(); }, // as: "class" | "member" (lo eliges tú al aprobar; viene marcado lo que pidió)
   async archive(el) {
     const s = S.students.find(x => x.id === el.dataset.id);
@@ -8935,9 +8948,9 @@ async function setApproved(id, value, as) {
   const { data, error } = await sb.from('profiles').update(patch).eq('id', id).select();
   if (error || !data.length) return toast('Error al actualizar' + (error ? ': ' + errEs(error) : ''), 'bad');
   const st = S.students.find(s => s.id === id);
-  st.approved = value; ['membership', 'member_since', 'member_until'].forEach(k => { if (k in data[0]) st[k] = data[0][k]; }); // miembros: empieza su mes de prueba
+  st.approved = value; ['membership', 'member_since', 'member_until'].forEach(k => { if (k in data[0]) st[k] = data[0][k]; }); // miembros: su acceso lo da el pago
   render();
-  toast(!value ? 'Acceso revocado' : isMember(st) ? `Miembro aprobado: mes de prueba hasta el ${fmtDate(st.member_until)}` : 'Alumno aprobado', 'ok');
+  toast(!value ? 'Acceso revocado' : isMember(st) ? (st.member_until ? `Miembro aprobado: acceso hasta el ${fmtDate(st.member_until)}` : 'Miembro aprobado, sin pagos: apunta su pago para que tenga acceso') : 'Alumno aprobado', 'ok');
 }
 
 document.addEventListener('click', e => { // desplegable de Aprobar: se cierra al pulsar fuera
@@ -9926,14 +9939,15 @@ Object.assign(actions, {
     const s = S.students.find(x => x.id === el.dataset.id), member = el.dataset.v === 'member'; if (!s) return;
     if (!confirm(member ? `¿Pasar a ${s.display_name} a miembro de la comunidad?
 
-Dejará de ver sus deberes y objetivos (no se borran) y empezará un mes de prueba. Después tendrás que apuntar sus pagos de suscripción en Pagos.`
+Dejará de ver sus deberes y objetivos (no se borran). Su acceso de miembro lo dan los pagos: después se abre la ventana para apuntar el primero. Sin pago, mañana se archivará la cuenta.`
       : `¿Pasar a ${s.display_name} a alumno de clases?
 
 Volverá a ver Deberes y Objetivos y su acceso ya no caducará.`)) return;
     const { data, error } = await sb.from('profiles').update({ membership: member ? 'member' : null }).eq('id', s.id).select('id, membership, member_since, member_until');
     if (error || !data || !data.length) return toast('No se pudo cambiar' + (error ? ': ' + errEs(error) : ''), 'bad');
     Object.assign(s, data[0]); render();
-    toast(member ? `${s.display_name} es ahora miembro: mes de prueba hasta el ${fmtDate(s.member_until)}` : `${s.display_name} es ahora alumno de clases`, 'ok');
+    if (member && !s.member_until) return paySubModal(s.id);
+    toast(member ? `${s.display_name} es ahora miembro: acceso hasta el ${fmtDate(s.member_until)}` : `${s.display_name} es ahora alumno de clases`, 'ok');
   },
   'pay-class'(el) { payInsert(el.dataset.id, 'class'); },
   async 'pay-undo'(el) {
@@ -10655,6 +10669,7 @@ document.addEventListener('submit', async e => {
       : await sb.from('payments_records').insert({ student_id: id, kind: 'subscription', ...row }).select();
     if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
     S.payRecords = S.payRecords.filter(r => r.id !== data[0].id).concat(data[0]);
+    if (f.dataset.approve) { await closeModal(); return setApproved(id, true, 'member'); } // primero el pago, luego entra
     const wasOff = !!(S.students.find(x => x.id === id) || {}).archived_at;
     await memberRefresh(id); await closeModal(); render();
     const st = S.students.find(x => x.id === id) || {};
@@ -10915,7 +10930,7 @@ function previewGuard(c) {
 const previewPublicProfile = () => { const p = S.profile; return { id: PREVIEW_ID, public_name: p.display_name, avatar: null, role: 'student', bio: p.bio, instrument: p.instrument, level: p.level, favorites: p.favorites, gear: p.gear }; };
 function previewBar() {
   const m = S.preview && S.preview.member;
-  return `<div class="pvbar" role="status"><div class="t">${ic('eye')}<div><b>Vista de ${m ? 'miembro' : 'alumno'}</b> <span class="sub">· ${m ? 'miembro ficticio (sin clases, en su mes de prueba)' : 'alumno ficticio'} con datos de ejemplo. Puedes pulsar lo que quieras: no se guarda nada.</span></div></div>
+  return `<div class="pvbar" role="status"><div class="t">${ic('eye')}<div><b>Vista de ${m ? 'miembro' : 'alumno'}</b> <span class="sub">· ${m ? 'miembro ficticio (sin clases)' : 'alumno ficticio'} con datos de ejemplo. Puedes pulsar lo que quieras: no se guarda nada.</span></div></div>
     <button class="btn sm primary" data-action="preview-off">Salir</button></div>`;
 }
 // member = true: "Ver como miembro" (2026-12-01): el mismo alumno ficticio, pero miembro de la comunidad en su mes de

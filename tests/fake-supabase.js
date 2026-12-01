@@ -353,9 +353,9 @@
   const madridToday = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
   const isoAdd = (iso, months, days=0) => { const [y,m,d]=iso.split('-').map(Number); const last=new Date(y,m-1+months+1,0).getDate(); const x=new Date(y,m-1+months,Math.min(d,last)+days); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   function memberUntil(id, since){
-    if(!since) return null; let u=isoAdd(since,1,-1);
+    let u=null; // sin mes de prueba: solo cuentan los pagos (null = sin acceso)
     DB.payments_records.filter(r=>r.student_id===id&&r.kind==='subscription').sort((a,b)=>a.paid_on.localeCompare(b.paid_on)||(a.created_at||'').localeCompare(b.created_at||''))
-      .forEach(r=>{ const from=isoAdd(u,0,1)>r.paid_on?isoAdd(u,0,1):r.paid_on; u=isoAdd(from,r.months||1,-1); });
+      .forEach(r=>{ const from=u===null?r.paid_on:(isoAdd(u,0,1)>r.paid_on?isoAdd(u,0,1):r.paid_on); u=isoAdd(from,r.months||1,-1); });
     return u;
   }
   function memberCalc(p){
@@ -363,15 +363,15 @@
     else { p.member_since=null; p.member_until=null; }
   }
   function paySync(sid){
-    const p=DB.profiles.find(x=>x.id===sid); if(!p||p.membership!=='member'||!p.member_since) return;
-    if(p.archived_at && memberUntil(sid,p.member_since)>=madridToday()){ p.archived_at=null; p.approved=true; }
+    const p=DB.profiles.find(x=>x.id===sid); if(!p||p.membership!=='member') return;
+    if(p.archived_at && p.member_since && memberUntil(sid,p.member_since)>=madridToday()){ p.archived_at=null; p.approved=true; }
     memberCalc(p); emit('profiles','UPDATE',p);
   }
   window.__memberExpiry = () => { // member_expiry() de cada mañana
     const today=madridToday();
-    DB.profiles.filter(p=>p.role==='student'&&p.membership==='member'&&p.approved&&!p.archived_at&&p.member_until).forEach(p=>{
+    DB.profiles.filter(p=>p.role==='student'&&p.membership==='member'&&p.approved&&!p.archived_at).forEach(p=>{
       const teachers=DB.profiles.filter(t=>t.role==='teacher');
-      if(p.member_until<today){ p.archived_at=new Date().toISOString(); p.approved=false; teachers.forEach(t=>notify(t.id,'member_archived',p.id,p.id,p.member_until)); }
+      if(!p.member_until||p.member_until<today){ /* sin pagos no hay acceso */ p.archived_at=new Date().toISOString(); p.approved=false; teachers.forEach(t=>notify(t.id,'member_archived',p.id,p.id,p.member_until)); }
       else if(p.member_until===today||p.member_until===isoAdd(today,0,3)){ const k=p.member_until===today?'member_last_day':'member_expiring';
         notify(p.id,k,null,p.id,p.member_until); teachers.forEach(t=>notify(t.id,k,p.id,p.id,p.member_until)); }
     });
@@ -544,6 +544,7 @@
   const rpc = (name,args) => Promise.resolve().then(()=>{
     // email_wait_seconds la puede llamar cualquiera (también sin sesión): solo devuelve un número
     if(name==='email_wait_seconds') return window.__EMAIL_WAIT===undefined?{data:0,error:null}:(window.__EMAIL_WAIT===null?{data:null,error:{message:'function public.email_wait_seconds() does not exist'}}:{data:window.__EMAIL_WAIT,error:null});
+    if(name==='teacher_avatar'){ const t=DB.profiles.find(p=>p.role==='teacher'&&p.avatar); return {data:t?t.avatar:null,error:null}; } // pública: solo la foto del profesor
     if(!me) return {data:null,error:{message:'No autenticado'}};
     if(name==='listening_catalog_points') return {data: isApproved()?catPts():null, error:null};
     if(name==='get_listening_badge'){ // v4: puntos, récord y nivel de llama (0-3), nunca los días de hoy

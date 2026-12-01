@@ -4159,11 +4159,12 @@ alter table public.profiles add constraint profiles_color_vision_check
 --   · Por dentro son alumnos (role 'student'), así que heredan toda la privacidad que ya hay.
 --     La diferencia es profiles.membership = 'member' (null = alumno de clases). Lo elige
 --     la persona al registrarse (metadato 'membership'); después solo lo cambia el profesor.
---   · Acceso: un mes de prueba desde que el profesor la aprueba (member_since) y, por cada pago
---     de suscripción apuntado en Pagos (payments_records.kind 'subscription', months = meses que
---     cubre), los meses que pague a partir del día en que se le acabaría (o del día del pago, si
---     ya se le había acabado). member_until = último día con acceso. Lo calcula la base de datos
---     (member_until_for) cada vez que cambia el perfil o sus pagos; nadie lo escribe a mano.
+--   · Acceso: SIN mes de prueba (Yuri, 2026-12-01: pagar es lo que da acceso). Cada pago de
+--     suscripción apuntado en Pagos (payments_records.kind 'subscription', months = meses que
+--     cubre) da esos meses desde el día del pago o, si aún tenía acceso, desde el día en que se le
+--     acabaría. member_since = día en que se le aprobó. member_until = último día con acceso (null =
+--     sin pagos: sin acceso). Lo calcula la base de datos (member_until_for) cada vez que cambia el
+--     perfil o sus pagos; nadie lo escribe a mano.
 --   · Cada mañana (pg_cron 'member-expiry'): aviso 3 días antes y el último día (al miembro y al
 --     profesor) y, pasado el último día, la cuenta se archiva sola (aviso 'member_archived' al
 --     profesor). Apuntar un pago a un miembro archivado que le dé acceso hasta hoy o más lo reactiva.
@@ -4252,23 +4253,22 @@ begin
 end;
 $$;
 
--- Último día con acceso: un mes de prueba desde p_since y, por orden, cada pago de suscripción
--- suma sus meses desde el día en que se le acabaría (o desde el día del pago, si ya se le había acabado)
+-- Último día con acceso: por orden, cada pago de suscripción suma sus meses desde el día del pago
+-- o, si aún tenía acceso, desde el día en que se le acabaría. Sin pagos, null (sin acceso).
+-- p_since ya no cuenta (antes daba un mes de prueba); se mantiene la firma.
 create or replace function public.member_until_for(p_id uuid, p_since date)
 returns date language plpgsql stable security definer set search_path = public as $$
 declare u date; r record;
 begin
-  if p_since is null then return null; end if;
-  u := (p_since + interval '1 month')::date - 1;
   for r in select paid_on, coalesce(months, 1) as m from public.payments_records
            where student_id = p_id and kind = 'subscription' order by paid_on, created_at loop
-    u := (greatest(u + 1, r.paid_on) + make_interval(months => r.m))::date - 1;
+    u := (case when u is null then r.paid_on else greatest(u + 1, r.paid_on) end + make_interval(months => r.m))::date - 1;
   end loop;
   return u;
 end;
 $$;
 
--- Antes de guardar un perfil: al aprobar a un miembro empieza su mes de prueba; las fechas se recalculan siempre.
+-- Antes de guardar un perfil: al aprobar a un miembro se apunta el día (member_since); su acceso se recalcula siempre.
 -- Se llama "profiles_zmember_trg" para ir después de los guards (los triggers van por orden alfabético).
 create or replace function public.profiles_member()
 returns trigger language plpgsql security definer set search_path = public as $$ -- definer: member_until_for no se puede llamar desde fuera
@@ -4295,8 +4295,8 @@ begin
   if not ((tg_op <> 'DELETE' and new.kind = 'subscription') or (tg_op <> 'INSERT' and old.kind = 'subscription')) then return null; end if;
   sid := case when tg_op = 'DELETE' then old.student_id else new.student_id end;
   select * into p from public.profiles where id = sid;
-  if not found or p.membership is distinct from 'member' or p.member_since is null then return null; end if;
-  if p.archived_at is not null and public.member_until_for(sid, p.member_since) >= today then
+  if not found or p.membership is distinct from 'member' then return null; end if;
+  if p.archived_at is not null and p.member_since is not null and public.member_until_for(sid, p.member_since) >= today then
     update public.profiles set archived_at = null, approved = true where id = sid;
   else
     update public.profiles set member_since = member_since where id = sid; -- profiles_member recalcula member_until
@@ -4322,8 +4322,8 @@ returns void language plpgsql security definer set search_path = public as $$
 declare today date := (now() at time zone 'Europe/Madrid')::date; r record; t uuid; k text;
 begin
   for r in select id, member_until from public.profiles
-           where role = 'student' and membership = 'member' and approved and archived_at is null and member_until is not null loop
-    if r.member_until < today then
+           where role = 'student' and membership = 'member' and approved and archived_at is null loop
+    if coalesce(r.member_until, today - 1) < today then -- sin pagos no hay acceso
       update public.profiles set archived_at = now() where id = r.id;
       for t in select id from public.profiles where role = 'teacher' loop
         perform public.notify(t, 'member_archived', r.id, r.id, to_char(r.member_until, 'YYYY-MM-DD'));
@@ -4666,3 +4666,14 @@ $$;
 revoke execute on function public.nudge_pick(text[], int), public.nudge_cut(text, int), public.nudge_for(uuid),
   public.nudge_streak_for(uuid), public.nudges_run(boolean) from public, anon, authenticated;
 select cron.schedule('nudges', '0,30 * * * *', $cron$select public.nudges_run()$cron$);
+
+-- =====================================================================
+--  PÁGINA DE PRESENTACIÓN (2026-12-01, Yuri): quien entra sin sesión ve la foto de perfil del profesor
+--  (la misma que en la app) en el comentario de ejemplo. Solo devuelve esa foto; anon puede llamarla a propósito.
+-- =====================================================================
+create or replace function public.teacher_avatar()
+returns text language sql stable security definer set search_path = public as $$
+  select avatar from public.profiles where role = 'teacher' and avatar is not null order by created_at limit 1
+$$;
+revoke execute on function public.teacher_avatar() from public;
+grant execute on function public.teacher_avatar() to anon, authenticated;
