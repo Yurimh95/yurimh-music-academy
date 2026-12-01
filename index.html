@@ -3205,8 +3205,18 @@ function rtStart() {
 }
 function rtStop() { if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } rtWasLive = false; }
 async function rtResync() { if (S.preview) return; if (S.profile && S.profile.approved && await loadData(true)) softRender(); }
+/* Última entrada y zona horaria (para los recordatorios de las 18:00 de cada uno, nudges_run en la base de datos).
+   Además marca como leídos esos recordatorios: no salen en la campanita. Como mucho una vez cada 10 min. */
+let presenceAt = 0;
+function presenceTouch() {
+  if (S.preview || !S.user || !S.profile || !S.profile.approved || Date.now() - presenceAt < 600000) return;
+  presenceAt = Date.now();
+  let tz = null; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { }
+  sb.rpc('presence_touch', { p_tz: tz }).then(r => { if (r && r.error) presenceAt = 0; }, () => { presenceAt = 0; });
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
+  presenceTouch();
   if (hiddenAt && Date.now() - hiddenAt > 60000) rtResync(); // vuelves a la pestaña tras más de 1 minuto
   hiddenAt = 0;
 });
@@ -4841,7 +4851,7 @@ async function route() {
   if (ok) {
     histRestoreOnLoad();
     welcomeInit();
-    render(); rtStart(); backfillThumbs(); avatarLgBackfill();
+    render(); rtStart(); backfillThumbs(); avatarLgBackfill(); presenceTouch();
     setTimeout(goalsCelebrate, 700); // logros nuevos que aún no ha visto
     setTimeout(rankCelebrate, 900); // rango nuevo (si hay un logro, espera a que se cierre)
     const fromNotif = new URLSearchParams(location.search).has('n');
@@ -7386,11 +7396,12 @@ function welcomeDm() {
     created_at: w.at || new Date().toISOString(), read_at: w.read || null };
 }
 function welcomeText() {
-  const p = S.profile, first = (p.nickname || p.display_name || '').trim().split(/\s+/)[0];
+  // Su nombre (apodo o primer nombre). En la vista de alumno/miembro el nombre es inventado ("Alumno de prueba"), así que va sin nombre
+  const p = S.profile, first = S.preview ? '' : (p.nickname || p.display_name || '').trim().split(/\s+/)[0];
   const tid = welcomeTeacher(), teacher = tid ? whoName(tid) : 'tu profesor', member = meMember();
   return `¡Hola${first ? ', ' + first : ''}! 🎸 Te damos la bienvenida a ${APP_NAME}.
 
-Esto es una pequeña red social para aprender música juntos. Aquí ${member ? 'tendrás' : 'tendrás tus deberes,'} las escuchas, los avisos y los mensajes en un solo sitio, y conocerás a otros alumnos, desde los que acaban de empezar hasta los más avanzados, para ayudaros, compartir dudas y descubrimientos y comentar juntos lo que tenéis en común.
+Esto es una pequeña red social para aprender música juntos. Aquí ${member ? 'tendrás' : 'tendrás tus deberes,'} las escuchas, los avisos y los mensajes en un solo sitio, y conocerás a otros compañeros, desde los que acaban de empezar hasta los más avanzados, para ayudaros, compartir dudas y descubrimientos y comentar juntos lo que tenéis en común.
 
 *Para empezar, cuatro pasos* (en el Inicio tienes la lista, y se va tachando sola):
 
@@ -7399,7 +7410,7 @@ Esto es una pequeña red social para aprender música juntos. Aquí ${member ? '
 3. *Preséntate* en el <#feed>: qué música te gusta, tus grupos favoritos, qué te llevó a tocar y cómo empezaste.
 4. *Pásate por* <#listening>: ahí te irán llegando discos, canciones y playlists para escuchar con atención. Muchas las tendrán también otros compañeros, así que podréis comentarlas juntos.
 
-*Importante*: mientras no publiques, comentes ni reacciones, el resto de alumnos no te verá. No hay lista de alumnos ni buscador, así que si quieres que te conozcan, el primer paso es presentarte. ${member ? 'Tus respuestas de las escuchas son' : 'Tus deberes y tus respuestas de las escuchas son'} siempre privados: solo los ve ${teacher}.
+*Importante*: mientras no publiques, comentes ni reacciones, tus compañeros no te verán. No hay ninguna lista de gente ni buscador, así que si quieres que te conozcan, el primer paso es presentarte. ${member ? 'Tus respuestas de las escuchas son siempre privadas: solo las ve' : 'Tus deberes y tus respuestas de las escuchas son siempre privados: solo los ve'} ${teacher}.
 
 Cuando veas a alguien con gustos parecidos, pulsa en su nombre o su foto y agrégalo como compañero.
 
@@ -7417,7 +7428,7 @@ function welcomeSteps() {
       d: 'Pon una foto y cuenta en "Sobre ti" qué música te gusta, qué tocas y con qué equipo.', b: 'Ir a mi perfil', a: 'data-action="section" data-s="profile"' },
     { k: 'push', done: S.push === 'on', t: 'Activa las notificaciones', ...push },
     { k: 'post', done: (S.fposts || []).some(x => x.author_id === S.user.id), t: 'Preséntate en el Inicio',
-      d: 'Qué música te gusta, tus grupos favoritos y qué te llevó a tocar. Mientras no publiques, comentes ni reacciones, el resto de alumnos no te verá.', b: 'Escribir mi presentación', a: 'data-action="welcome-post"' },
+      d: 'Qué música te gusta, tus grupos favoritos y qué te llevó a tocar. Mientras no publiques, comentes ni reacciones, tus compañeros no te verán.', b: 'Escribir mi presentación', a: 'data-action="welcome-post"' },
     { k: 'ls', done: !!w.ls, t: 'Échale un ojo a Escucha analítica',
       d: 'Aquí te llegarán discos, canciones y playlists para escuchar con atención y comentar con quien tenga las mismas.', b: 'Abrir Escucha analítica', a: 'data-action="section" data-s="listening"' }
   ];
@@ -7825,7 +7836,9 @@ async function newDmModal() {
 /* =========================== NOTIFICACIONES =========================== */
 // Los mensajes privados no salen en la campanita (tienen su propio contador en Mensajes).
 // Su fila sigue existiendo en la base de datos porque es la que dispara el aviso push al móvil.
-const bellNotifs = () => S.notifs.filter(n => n.kind !== 'dm');
+// Tampoco los recordatorios para volver (nudge_*): solo tienen sentido en el móvil, y al entrar se dan por leídos.
+const isNudge = n => /^nudge_/.test(n.kind);
+const bellNotifs = () => S.notifs.filter(n => n.kind !== 'dm' && !isNudge(n));
 const unreadNotifs = () => notifCondense(bellNotifs().filter(n => !n.read_at)).length; // los avisos juntos cuentan como uno
 const RX_EMOJI = Object.fromEntries(REACTIONS.map(r => [r.k, r.e]));
 function notifText(n) {
@@ -7865,6 +7878,10 @@ function notifText(n) {
     case 'video_quota': return n.extra === '100' ? '🎬 Se ha gastado el presupuesto de vídeo de este mes: no se pueden subir vídeos hasta el día 1' : '🎬 Este mes ya se ha usado el <b>70 %</b> del presupuesto de vídeo';
     case 'classmate_request': return `${who} te ha enviado una solicitud para ser compañeros`;
     case 'classmate_accept': return `${who} ha aceptado tu solicitud. Ya sois compañeros`;
+    case 'nudge_homework': case 'nudge_streak': case 'nudge_inactive': case 'nudge_listening': { // extra = "cita
+cuerpo"
+      const [t, b] = String(n.extra || '').split('
+'); return `<b>${esc(t || '')}</b>${b ? ' ' + esc(b) : ''}`; }
     default: return 'Novedad';
   }
 }
@@ -8054,6 +8071,9 @@ async function openNotif(n) {
     case 'story_reaction': S.section = 'feed'; render(); if (S.stories.some(x => x.id === n.target_id)) storyOpen(S.user.id, n.target_id, true); else toast('Esa story ya ha caducado'); break;
     case 'mention_story': S.section = 'feed'; render(); { const st = S.stories.find(x => x.id === n.target_id); if (st && storyLive(st)) storyOpen(st.author_id, st.id, true); else toast('Esa story ya ha caducado'); } break;
     case 'video_quota': S.section = 'settings'; render(); break;
+    case 'nudge_homework': S.section = 'homework'; S.hwTab = 'tasks'; render(); break;
+    case 'nudge_streak': case 'nudge_listening': S.section = 'listening'; render(); break;
+    case 'nudge_inactive': S.section = 'feed'; render(); break;
     default: render();
   }
 }
