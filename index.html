@@ -6,11 +6,11 @@
 <meta name="color-scheme" content="dark light">
 <title>Yurimh Music Academy</title>
 <!-- Ficha al compartir el enlace (WhatsApp, Instagram, Telegram…): título, descripción e imagen (og.jpg) -->
-<meta name="description" content="Comunidad privada de escucha guiada. Cada escucha la elige Yuri, con su contexto y seis preguntas, y te explica lo que hay detrás.">
+<meta name="description" content="La academia de música de Yuri: clases particulares, escucha analítica, deberes, objetivos y una comunidad de alumnos. Aprende a convertirte en un buen músico.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yurimh Music Academy">
-<meta property="og:title" content="Yurimh Music Academy · Tocar es la mitad. La otra mitad es saber escuchar.">
-<meta property="og:description" content="Comunidad privada de escucha guiada. Cada escucha la elige Yuri, con su contexto y seis preguntas, y te explica lo que hay detrás.">
+<meta property="og:title" content="Yurimh Music Academy · Aprende a convertirte en un buen músico">
+<meta property="og:description" content="La academia de música de Yuri: clases particulares, escucha analítica, deberes, objetivos y una comunidad de alumnos.">
 <meta property="og:url" content="https://yurimh95.github.io/yurimh-music-academy/">
 <meta property="og:image" content="https://yurimh95.github.io/yurimh-music-academy/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -1852,6 +1852,15 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-sec h3{font-size:17px;color:var(--strong);margin:12px 0 6px}
 .lp-sec p{color:var(--text);line-height:1.6;margin:0}
 .lp-p{font-size:17px;max-width:760px}
+.lp-cta-b{display:flex;gap:10px;flex-wrap:wrap}
+.lp-end .lp-cta-b{justify-content:center}
+.lp-demo-k{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lp-feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.lp-feat-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lp-feat .gicon{width:42px;height:42px;border-radius:12px}.lp-feat .gicon svg{width:23px;height:23px}
+.lp-tag{font-size:19px!important;color:var(--strong)!important;font-weight:650;margin:-8px 0 8px!important}
+.lp-h3{font-size:19px!important;margin:30px 0 14px!important}
+@media (max-width:860px){.lp-feat{grid-template-columns:minmax(0,1fr)}.lp-cta-b,.lp-cta-b .btn{width:100%}}
 .lp-why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .lp-why .gicon{width:42px;height:42px;border-radius:12px}.lp-why .gicon svg{width:23px;height:23px}
 .lp-steps{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
@@ -4908,11 +4917,19 @@ function viewLanding() {
     ['note', 'Ideas para tu propia música', 'Dos de las seis preguntas son qué usarías y qué no usarías nunca. Cada escucha te deja recursos para tu instrumento y tus temas.'],
     ['target', 'Criterio', 'Entender por qué algo te gusta o no, más allá de «me mola».']
   ];
+  const feats = [
+    ['listening', 'Escucha analítica', 'Escuchas elegidas por Yuri, con su contexto y seis preguntas. Tú respondes y él te explica lo que hay detrás.', 'Lo que más se usa'],
+    ['feed', 'La comunidad', 'Compañeros que comparten lo que tocan: publicaciones, fotos, vídeos y stories, con sus comentarios y reacciones.', ''],
+    ['chat', 'Mensajes con Yuri', 'Para pedirle consejo cuando lo necesites, también entre clase y clase.', ''],
+    ['homework', 'Deberes', 'Lo que practicas entre clase y clase, con su fecha y tu progreso a la vista.', 'Con clases'],
+    ['target', 'Objetivos', 'Un camino por etapas, de los primeros acordes a la composición y la producción, que Yuri va marcando contigo.', 'Con clases'],
+    ['trophy', 'Rango y racha', 'Cada escucha terminada suma puntos y tu constancia se ve en tu medalla.', '']
+  ];
   const steps = [
     ['Recibes escuchas elegidas para ti', 'Álbumes, canciones y playlists, cada una con un texto que te sitúa: quién es el artista y qué lugar ocupa esa música.'],
     ['Escuchas y respondes', 'A tu ritmo, con atención, y respondes seis preguntas sobre lo que has oído.'],
     ['Yuri te explica la escucha', 'A partir de tus respuestas, Yuri te comenta lo que hay en esa música: lo que se te ha escapado, por qué funciona lo que has notado y en qué fijarte la próxima vez.'],
-    ['Lo comentas con la comunidad', 'Cada escucha tiene su conversación con el resto de miembros. Y con cada escucha terminada subes de rango.']
+    ['Lo comentas con la comunidad', 'Cada escucha tiene su conversación con el resto de la comunidad. Y con cada escucha terminada subes de rango.']
   ];
   const faq = [
     ['¿Necesito saber teoría musical?', 'No. Las preguntas se responden con tus palabras. Cuanto más sepas, más profundo llegarás, pero no hace falta para empezar.'],
@@ -4934,23 +4951,29 @@ function viewLanding() {
 
     <section class="lp-hero">
       <div class="lp-hero-t">
-        <p class="lp-kicker">Comunidad privada de escucha guiada</p>
-        <h1>Tocar es la mitad. La otra mitad es saber escuchar.</h1>
-        <p class="lp-lead">Cada escucha la elige Yuri, con su contexto y seis preguntas. Tú respondes y él te explica lo que hay detrás: lo que se te ha escapado y por qué funciona lo que te ha llamado la atención.</p>
-        <div class="lp-cta"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+        <p class="lp-kicker">La academia de música de Yuri</p>
+        <h1>Aprende a convertirte en un buen músico.</h1>
+        <p class="lp-lead">Yurimh Music Academy es la comunidad de alumnos de Yuri: clases particulares, escucha analítica, deberes, objetivos y compañeros con los que compartir lo que tocas. Todo en una misma app.</p>
+        <div class="lp-cta"><div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+          <button class="btn lg" data-action="auth-mode" data-mode="register" data-join="class">Clases particulares</button></div>
           <span class="sub">${MEMBER_PRICE} al mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
       </div>
-      <div class="lp-card lp-demo" aria-label="Así es una escucha">
+      <div class="lp-card lp-demo" aria-label="Así es una escucha analítica"><p class="lp-demo-k">Así es una escucha analítica</p>
         <div class="lp-demo-h"><img class="lp-cover" src="https://i.ytimg.com/vi/rEGOihjqO9w/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><div><b>Rachmaninoff: Concierto para piano n.º 2, op. 18</b><span class="sub">Anna Fedorova · Concierto completo en directo · 38 min</span></div></div>
         <p class="lp-brief">Rachmaninoff compuso su Concierto para piano n.º 2, op. 18, entre 1900 y 1901, tras pasar varios años sumido en una depresión y un bloqueo creativo que siguieron al desastroso estreno de su Primera Sinfonía. El tratamiento con el médico Nikolái Dahl le ayudó a recuperar la confianza y volver a componer. Rachmaninoff le dedicó el concierto, cuyo éxito marcó su regreso como compositor.</p>
         <ol class="lp-qs">${q}</ol>
       </div>
     </section>
 
-    <section class="lp-sec"><h2>Por qué te sirve</h2>
-      <div class="lp-why">${why.map(([i, t, d]) => `<div class="lp-card"><span class="gicon">${ic(i)}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
+    <section class="lp-sec"><h2>Todo lo que hay dentro</h2>
+      <div class="lp-feat">${feats.map(([i, t, d, tag]) => `<div class="lp-card"><div class="lp-feat-h"><span class="gicon">${ic(i)}</span>${tag ? `<span class="chip">${esc(tag)}</span>` : ''}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
 
-    <section class="lp-sec"><h2>Cómo funciona</h2>
+    <section class="lp-sec"><p class="lp-kicker">Lo que más se usa</p><h2>La escucha analítica</h2>
+      <p class="lp-p lp-tag">Tocar es la mitad. La otra mitad es saber escuchar.</p>
+      <h3 class="lp-h3">Por qué te sirve</h3>
+      <div class="lp-why">${why.map(([i, t, d]) => `<div class="lp-card"><span class="gicon">${ic(i)}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div>
+
+      <h3 class="lp-h3">Cómo funciona</h3>
       <ol class="lp-steps">${steps.map(([t, d], i) => `<li class="lp-card"><span class="lp-num">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol>
       <div class="lp-card lp-review"><div class="lp-review-h"><img alt="" data-tavatar style="opacity:0"><b>Yuri</b><span class="chip warn">Para revisar</span></div>
         <p>Bien visto el diálogo entre el piano y la orquesta. Fíjate también en el comienzo: el piano toca solo unos acordes graves que crecen como campanas, y hasta después no entra la orquesta con el tema principal. Rachmaninoff retrasa el tema para crear expectación.</p>
@@ -4961,10 +4984,10 @@ function viewLanding() {
       <div class="lp-medals">${[0, 2, 4, 7].map(t => `<div class="lp-medal">${emblemSvg(t)}</div>`).join('')}</div></section>
 
     <section class="lp-sec"><h2>Para quién es</h2>
-      <p class="lp-p">Para músicos de cualquier nivel. Si llevas años tocando, te dará lo que ya no encuentras practicando: oído, criterio e ideas nuevas. Si llevas poco, te enseñará a escuchar bien desde el principio.</p></section>
+      <p class="lp-p">Para músicos de cualquier nivel que quieren llegar a ser buenos músicos. Si empiezas, las clases te dan la base y la app te acompaña entre clase y clase. Si llevas años tocando, la escucha analítica y la comunidad te dan lo que ya no encuentras practicando: oído, criterio e ideas nuevas.</p></section>
 
     <section class="lp-sec lp-about lp-card"><img src="yuri.jpg" alt="Yuri" loading="lazy"><div><h2>Quién es Yuri</h2>
-      <p>Profesor de guitarra, compositor y productor de bandas sonoras, con más de 20 años de experiencia. Su objetivo es formar músicos autónomos y creativos: no enseña solo técnica, sino a desarrollar tu propio criterio musical y a seguir creciendo por tu cuenta. En esta comunidad comparte la música que le ha formado como músico.</p>
+      <p>Profesor de guitarra, compositor y productor de bandas sonoras, con más de 20 años de experiencia. Su objetivo es formar músicos autónomos y creativos: no enseña solo técnica, sino a desarrollar tu propio criterio musical y a seguir creciendo por tu cuenta. En su academia acompaña a sus alumnos también fuera de clase y comparte la música que le ha formado como músico.</p>
       <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
@@ -4984,8 +5007,9 @@ function viewLanding() {
     <section class="lp-sec"><h2>Preguntas frecuentes</h2>
       <div class="lp-faq">${faq.map(([a, b]) => `<details><summary>${esc(a)}${ic('chev')}</summary><p>${esc(b)}</p></details>`).join('')}</div></section>
 
-    <section class="lp-end"><h2>Empieza a escuchar de verdad.</h2>
-      <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button></section>
+    <section class="lp-end"><h2>Empieza hoy a convertirte en mejor músico.</h2>
+      <div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+        <button class="btn lg" data-action="auth-mode" data-mode="register" data-join="class">Pedir mi primera clase gratis</button></div></section>
     <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><a class="linkbtn" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">Instagram</a><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
   </div>`;
   window.scrollTo(0, 0);
