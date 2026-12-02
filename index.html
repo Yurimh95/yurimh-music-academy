@@ -5012,7 +5012,7 @@ function viewLanding() {
     ['¿Cuánto cuestan las clases particulares?', `${CLASS_PRICE} la hora, y la primera clase es gratis. Lo habitual es una clase de 2 horas a la semana, que son ${CLASS_MONTH} al mes. La app completa entra en ese precio.`],
     ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
   ];
-  const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
+  const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.k === 'highlights' ? '¿Qué destacas del tema?' : x.q)}</li>`).join(''); // en la ficha de ejemplo, «del tema» suena mejor
   // Fuente del cartel oficial, solo para «PRIMERA CLASE GRATIS» (Google Fonts, solo esas letras)
   if (!$('#lpFont')) document.head.insertAdjacentHTML('beforeend', '<link id="lpFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;900&text=PRIMERACLSGTI%20&display=swap">');
   // Pruebas del distintivo «primera clase gratis» (Yuri elige): ?gratis=sello | cinta | linea
@@ -5023,9 +5023,9 @@ function viewLanding() {
 
     <section class="lp-hero">
       <div class="lp-hero-t">
-        <p class="lp-kicker">${ic('lock', 'i ti')}Academia y comunidad privada de músicos</p>
+        <p class="lp-kicker">Academia y comunidad privada de músicos</p>
         <h1>Tocar es la mitad. La otra mitad es saber escuchar.</h1>
-        <p class="lp-lead">Yurimh Music Academy es el círculo privado de alumnos de Yuri: un grupo reducido de músicos que se forman con él a través de clases particulares, escucha analítica, deberes y objetivos. Solo se entra por solicitud, y cada una la revisa Yuri personalmente.</p>
+        <p class="lp-lead">Yurimh Music Academy es el círculo privado de alumnos de Yuri: un grupo reducido de músicos que se forman con él a través de clases personalizadas, el análisis de grandes obras y un seguimiento cercano de su evolución. Solo se entra por solicitud, y cada una la revisa Yuri personalmente.</p>
         <div class="lp-cta"><div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
           <button class="btn lg" data-action="auth-mode" data-mode="register" data-join="class">Clases particulares</button></div>
           <span class="sub">${MEMBER_PRICE} al mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
