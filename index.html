@@ -4972,6 +4972,8 @@ function viewAuth(mode = 'login', msg = null, join = null) {
    atrás). Tercera persona ("Yuri lee tus respuestas"). La app instalada y las pruebas van directas
    al inicio de sesión (landingSkip). Las piezas de la app (preguntas, medallas) se pintan en directo. */
 const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7, CLASS_PRICE = '30 €', CLASS_MONTH = '240 €', YURI_INSTAGRAM = 'https://www.instagram.com/yurimh_/'; //  : el € no se separa del número; garantía (Yuri): devuelve el dinero si no convence
+// ?presentacion la enseña siempre, también en la app instalada o con la sesión abierta (Yuri, 2026-12-02: para verla en su móvil)
+let lpPreview = /[?&]presentacion(?:[=&]|$)/.test(location.search);
 const landingSkip = () => !!(window.APP_CONFIG && APP_CONFIG.NO_LANDING) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function lpThemeRestore() { // al salir de la presentación, cada uno vuelve a su tema
   const h = document.documentElement; if (!h.dataset.lp) return;
@@ -5218,6 +5220,7 @@ function viewRecovery() {
 
 /* ----------------------------- Flujo / datos ------------------------ */
 async function route() {
+  if (lpPreview) return viewLanding();
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { S.user = null; S.profile = null; const hs = history.state || {}; return landingSkip() ? viewAuth() : hs.lp === 'auth' ? viewAuth(hs.mode || 'login') : viewLanding(); }
   S.user = session.user;
@@ -8563,6 +8566,10 @@ const actions = {
     const f = $('.feed'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   'auth-mode'(el) {
+    if (lpPreview) { // salir de la vista forzada: a la app con la sesión, o al acceso
+      lpPreview = false; history.replaceState(null, '', location.pathname); lpThemeRestore();
+      sb.auth.getSession().then(({ data }) => data.session ? route() : viewAuth(el.dataset.mode, null, el.dataset.join || null)); return;
+    }
     const fromLanding = !!$('.lp'), mode = el.dataset.mode;
     if (!landingSkip()) history[fromLanding ? 'pushState' : 'replaceState']({ lp: 'auth', mode }, ''); // Atrás vuelve a la presentación
     viewAuth(mode, null, el.dataset.join || null); window.scrollTo(0, 0);

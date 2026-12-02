@@ -90,6 +90,14 @@ const { chromium } = require('playwright');
   ok(await p.locator('[data-action=landing]').count() === 0, 'Y sin enlace a la presentación');
   await p.context().close();
 
+  // ?presentacion: se ve aunque sea la app instalada y haya sesión; «Entrar» vuelve a la app
+  p = await open(undefined, 'window.__ME="t1"; history.replaceState(null,"",location.pathname+"?presentacion"); const mm2=window.matchMedia; window.matchMedia=q=>q.includes("standalone")?{matches:true,addEventListener(){},removeEventListener(){}}:mm2(q);');
+  await p.goto(url + '?presentacion'); await p.waitForTimeout(500);
+  ok(await p.locator('.lp').count() === 1, '?presentacion: se ve la presentación con sesión y en la app instalada');
+  await p.click('.lp-top [data-mode=login]'); await p.waitForTimeout(500);
+  ok(await p.locator('.lp').count() === 0 && await p.locator('#authForm').count() === 0 && !(await p.evaluate(() => location.search)), 'Y «Entrar» lleva a la app con la sesión abierta');
+  await p.context().close();
+
   ok(errors.length === 0, 'Sin errores de JavaScript' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(fails ? `\n${fails} FALLO(S)` : '\nTODO OK');
