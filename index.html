@@ -1865,12 +1865,13 @@ html[data-theme="dark"] .lp{--lpb:5,11,28}
 .lp-hero{position:relative;isolation:isolate}
 .lp-top{position:relative;z-index:2}
 /* Prueba: telón de terciopelo a los lados, como la entrada a un pasaje privado (?telon=1) */
-.lp.velvet .lp-hero::before{background:linear-gradient(90deg,rgba(var(--lpb),.15) 0%,rgba(var(--lpb),.55) 30%,rgba(var(--lpb),.6) 70%,rgba(var(--lpb),.15) 100%),url(telon.jpg) center top/cover no-repeat}
 
-.lp-hero::before{content:"";position:absolute;top:-96px;bottom:0;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-1;pointer-events:none;
-  background:linear-gradient(90deg,rgba(var(--lpb),.95) 0%,rgba(var(--lpb),.8) 38%,rgba(var(--lpb),.42) 70%,rgba(var(--lpb),.55) 100%),url(hero-bg.jpg) 70% 30%/cover no-repeat;
-  -webkit-mask-image:linear-gradient(#000 0%,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%)}
-@media (max-width:860px){.lp-hero::before{background:linear-gradient(rgba(var(--lpb),.78),rgba(var(--lpb),.9)),url(hero-bg.jpg) 60% 20%/cover no-repeat}}
+.lp{position:relative;isolation:isolate}
+/* Telón (2026-12-02, Yuri): ocupa lo alto de la página y se va difuminando poco a poco hacia abajo */
+.lp::before{content:"";position:absolute;top:0;left:calc(50% - 50vw);right:calc(50% - 50vw);height:min(1500px,100%);z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(var(--lpb),.1) 0%,rgba(var(--lpb),.55) 28%,rgba(var(--lpb),.62) 72%,rgba(var(--lpb),.1) 100%),url(telon.jpg) center top/100% 100% no-repeat;
+  -webkit-mask-image:linear-gradient(#000 0%,#000 30%,rgba(0,0,0,.45) 65%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 30%,rgba(0,0,0,.45) 65%,transparent 100%)}
+@media (max-width:860px){.lp::before{height:min(1100px,100%);background:linear-gradient(rgba(var(--lpb),.3),rgba(var(--lpb),.55)),url(telon.jpg) center top/100% 100% no-repeat}}
 /* Precio de las clases como en el cartel oficial de Yuri */
 .lp-pricebox{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:6px 0 14px}.lp-pricebox .lp-amount{margin:0!important}
 .lp-pm{display:block;font-size:28px;font-weight:900;line-height:1;color:var(--strong)}
@@ -1880,6 +1881,18 @@ html[data-theme="light"] .lp-trial{--tc:var(--accent);box-shadow:0 0 16px rgba(v
 .lp-trial-s{display:block;font-size:9px;font-weight:400;letter-spacing:.5px;opacity:.7}
 .lp-trial-b{display:block;font-size:30px;font-weight:900;letter-spacing:2px;margin-top:3px;text-shadow:0 0 25px rgba(var(--neon-rgb),.9)}
 html[data-theme="light"] .lp-trial-b{text-shadow:none}
+/* Opciones del distintivo «primera clase gratis» (?gratis=…) */
+.lp-classes{position:relative}
+.lp-classes.g-cinta{overflow:hidden}
+.lp-ribbon{position:absolute;top:26px;right:-46px;width:190px;transform:rotate(45deg);text-align:center;padding:7px 0;font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:linear-gradient(90deg,var(--accent),var(--neon));box-shadow:0 0 18px rgba(var(--neon-rgb),.55)}
+.lp-classes.g-cinta h3,.lp-classes.g-cinta .lp-cl-tags{padding-right:90px}
+.lp-stamp{position:absolute;top:-22px;right:-14px;width:104px;height:104px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-12deg);color:var(--neon);border:2px solid var(--neon);background:radial-gradient(circle,rgba(var(--lpb),.96) 60%,rgba(var(--lpb),.85));box-shadow:0 0 22px rgba(var(--neon-rgb),.45),inset 0 0 0 5px rgba(var(--lpb),1),inset 0 0 0 6px rgba(var(--neon-rgb),.55)}
+.lp-stamp span{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.lp-stamp b{font-family:'Montserrat',system-ui,sans-serif;font-size:21px;font-weight:900;letter-spacing:1px;text-shadow:0 0 14px rgba(var(--neon-rgb),.8)}
+.lp-classes.g-sello h3,.lp-classes.g-sello .lp-cl-tags{padding-right:96px}
+.lp-freeline{display:flex;gap:12px;align-items:center;margin:0 0 14px!important;padding:12px 14px;border-radius:12px;border:1px solid rgba(var(--neon-rgb),.35);background:rgba(var(--neon-rgb),.06)}
+.lp-freeline b{color:var(--neon)}
+.lp-freeline .gicon{width:32px;height:32px}
 .lp-cta-b{display:flex;gap:10px;flex-wrap:wrap}
 .lp-end .lp-cta-b{justify-content:center}
 .lp-demo-k{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -4993,8 +5006,9 @@ function viewLanding() {
   const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
   // Fuente del cartel oficial, solo para «PRIMERA CLASE GRATIS» (Google Fonts, solo esas letras)
   if (!$('#lpFont')) document.head.insertAdjacentHTML('beforeend', '<link id="lpFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;900&text=PRIMERACLSGTI%20&display=swap">');
-  const velvet = /[?&]telon=1/.test(location.search);
-  $('#app').innerHTML = `<div class="lp${velvet ? ' velvet' : ''}">
+  // Pruebas del distintivo «primera clase gratis» (Yuri elige): ?gratis=sello | cinta | linea
+  const gratis = (location.search.match(/[?&]gratis=(sello|cinta|linea)/) || [])[1] || 'cartel';
+  $('#app').innerHTML = `<div class="lp">
     <header class="lp-top"><div class="lp-brand"><img src="logo.png" alt=""><b>${esc(APP_NAME)}</b></div>
       <div class="lp-top-r"><button class="btn sm" data-action="auth-mode" data-mode="login">Entrar</button></div></header>
 
@@ -5047,10 +5061,11 @@ function viewLanding() {
         <div class="lp-guar"><span class="gicon">${ic('shield')}</span><div><b>Garantía de ${MEMBER_REFUND_DAYS} días</b><span>Si en los primeros ${MEMBER_REFUND_DAYS} días ves que no es para ti, Yuri <strong class="lp-refund">te devuelve el dinero completo</strong>.</span></div></div>
         <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
-      <div class="lp-card lp-classes"><h3>Clases particulares con Yuri</h3>
+      <div class="lp-card lp-classes g-${gratis}">${gratis === 'cinta' ? '<div class="lp-ribbon">1.ª clase gratis</div>' : ''}${gratis === 'sello' ? `<div class="lp-stamp" aria-label="Primera clase gratis"><span>1.ª clase</span><b>GRATIS</b></div>` : ''}<h3>Clases particulares con Yuri</h3>
         <p class="lp-cl-tags">Online y presencial · Principiante, intermedio y avanzado<br>Guitarra clásica, acústica y eléctrica</p>
         <div class="lp-pricebox"><p class="lp-amount sm"><b>${CLASS_PRICE}</b><span>la hora</span></p>
-          <div class="lp-trial"><span class="lp-trial-s">PRIMERA CLASE</span><span class="lp-trial-b">GRATIS</span></div></div>
+          ${gratis === 'cartel' ? '<div class="lp-trial"><span class="lp-trial-s">PRIMERA CLASE</span><span class="lp-trial-b">GRATIS</span></div>' : ''}</div>
+        ${gratis === 'linea' ? `<p class="lp-freeline"><span class="gicon">${ic('check')}</span><span><b>La primera clase es gratis.</b> Sin compromiso: si te convence, sigues.</span></p>` : ''}
         <p class="sub lp-cl-note">Lo habitual es una clase de 2 horas a la semana: ${CLASS_MONTH} al mes.</p>
         <p>Técnica, armonía, improvisación y composición. La app completa entra en el precio de las clases: escuchas, deberes, objetivos y comunidad, sin pagar aparte los ${MEMBER_PRICE} al mes.</p>
         <button class="btn" data-action="auth-mode" data-mode="register" data-join="class">Pedir mi primera clase gratis</button></div></section>
