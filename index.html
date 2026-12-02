@@ -1852,6 +1852,14 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-sec h3{font-size:17px;color:var(--strong);margin:12px 0 6px}
 .lp-sec p{color:var(--text);line-height:1.6;margin:0}
 .lp-p{font-size:17px;max-width:760px}
+.lp-kicker .ti{vertical-align:-.2em}
+.lp-seal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:6px 0 10px}
+.lp-seal>div{display:flex;flex-direction:column;gap:6px;padding:18px 20px;background:var(--panel)}
+.lp-seal .gicon{width:36px;height:36px;border-radius:10px;margin-bottom:4px}.lp-seal .gicon svg{width:20px;height:20px}
+.lp-seal b{color:var(--strong);font-size:15px}.lp-seal span:last-child{color:var(--muted);font-size:13.5px;line-height:1.45}
+.lp-end-p{color:var(--text);max-width:560px;margin:-6px auto 22px!important;line-height:1.6}
+@media (max-width:860px){.lp-seal{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.lp-seal{grid-template-columns:minmax(0,1fr)}}
 .lp-cta-b{display:flex;gap:10px;flex-wrap:wrap}
 .lp-end .lp-cta-b{justify-content:center}
 .lp-demo-k{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -4917,6 +4925,12 @@ function viewLanding() {
     ['note', 'Ideas para tu propia música', 'Dos de las seis preguntas son qué usarías y qué no usarías nunca. Cada escucha te deja recursos para tu instrumento y tus temas.'],
     ['target', 'Criterio', 'Entender por qué algo te gusta o no, más allá de «me mola».']
   ];
+  const seal = [
+    ['lock', 'Comunidad cerrada', 'Lo que se comparte dentro solo lo ven los de dentro.'],
+    ['shield', 'Acceso por solicitud', 'Yuri revisa cada solicitud personalmente.'],
+    ['students', 'Grupo reducido', 'Plazas limitadas, para atender bien a cada uno.'],
+    ['eye', 'Solo para miembros', 'Sin anuncios, sin perfiles públicos, sin curiosos.']
+  ];
   const feats = [
     ['listening', 'Escucha analítica', 'Escuchas elegidas por Yuri, con su contexto y seis preguntas. Tú respondes y él te explica lo que hay detrás.', 'Lo que más se usa'],
     ['feed', 'La comunidad', 'Compañeros que comparten lo que tocan: publicaciones, fotos, vídeos y stories, con sus comentarios y reacciones.', ''],
@@ -4934,10 +4948,11 @@ function viewLanding() {
   const faq = [
     ['¿Necesito saber teoría musical?', 'No. Las preguntas se responden con tus palabras. Cuanto más sepas, más profundo llegarás, pero no hace falta para empezar.'],
     ['¿Cuánto tiempo me lleva?', 'Lo marcas tú. Una escucha puede ser una canción de dos minutos o un disco entero, y no hay mínimo diario.'],
-    ['¿Cómo pago?', `Crea tu cuenta eligiendo «Ser miembro». Yuri se pone en contacto contigo para el pago de ${MEMBER_PRICE} y, en cuanto lo recibe, te da acceso.`],
+    ['¿Cómo se entra?', `Solicitas acceso creando tu cuenta y eligiendo «Ser miembro». Yuri revisa cada solicitud personalmente y, si hay plaza, se pone en contacto contigo para el pago de ${MEMBER_PRICE}. En cuanto lo recibe, entras.`],
     ['¿Y si no me convence?', `Tienes ${MEMBER_REFUND_DAYS} días de garantía: si en ese tiempo ves que no es para ti, escríbele a Yuri y te devuelve el dinero completo.`],
     ['¿Puedo dejarlo cuando quiera?', 'Sí. No hay permanencia: si un mes no renuevas, el acceso se cierra solo.'],
     ['¿Por qué hay plazas limitadas?', 'Porque Yuri responde y explica personalmente cada escucha a cada miembro. Para hacerlo bien, el grupo tiene que ser pequeño.'],
+    ['¿Qué se ve desde fuera?', 'Nada. Las publicaciones, los comentarios y los perfiles solo los ven los miembros y los alumnos. Tus respuestas a las escuchas, solo tú y Yuri.'],
     ['¿Hay que descargar algo?', 'No. Funciona en el navegador y se puede instalar en el móvil como una app, sin pasar por ninguna tienda.'],
     ['Ya doy clases con Yuri, ¿tengo que pagar los ' + MEMBER_PRICE + '?', 'No aparte: si eres alumno de clases particulares, la app completa entra en el precio de tus clases.'],
     ['¿Cuánto cuestan las clases particulares?', `${CLASS_PRICE} la hora, y la primera clase es gratis. Lo habitual es una clase de 2 horas a la semana, que son ${CLASS_MONTH} al mes. La app completa entra en ese precio.`],
@@ -4951,10 +4966,10 @@ function viewLanding() {
 
     <section class="lp-hero">
       <div class="lp-hero-t">
-        <p class="lp-kicker">Academia y comunidad privada de músicos</p>
+        <p class="lp-kicker">${ic('lock', 'i ti')}Academia y comunidad privada de músicos</p>
         <h1>Tocar es la mitad. La otra mitad es saber escuchar.</h1>
-        <p class="lp-lead">Yurimh Music Academy es la comunidad de alumnos de Yuri: clases particulares, escucha analítica, deberes, objetivos y compañeros con los que compartir lo que tocas. Todo en una misma app.</p>
-        <div class="lp-cta"><div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+        <p class="lp-lead">Yurimh Music Academy es el círculo privado de alumnos de Yuri: un grupo reducido de músicos que se forman con él a través de clases particulares, escucha analítica, deberes y objetivos. Solo se entra por solicitud, y cada una la revisa Yuri personalmente.</p>
+        <div class="lp-cta"><div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
           <button class="btn lg" data-action="auth-mode" data-mode="register" data-join="class">Clases particulares</button></div>
           <span class="sub">${MEMBER_PRICE} al mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
       </div>
@@ -4965,7 +4980,9 @@ function viewLanding() {
       </div>
     </section>
 
-    <section class="lp-sec"><h2>Todo lo que hay dentro</h2>
+    <div class="lp-seal">${seal.map(([i, t, d]) => `<div><span class="gicon">${ic(i)}</span><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join('')}</div>
+
+    <section class="lp-sec"><h2>Lo que hay dentro</h2>
       <div class="lp-feat">${feats.map(([i, t, d, tag]) => `<div class="lp-card"><div class="lp-feat-h"><span class="gicon">${ic(i)}</span>${tag ? `<span class="chip">${esc(tag)}</span>` : ''}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
 
     <section class="lp-sec"><p class="lp-kicker">Lo que más se usa</p><h2>La escucha analítica</h2>
@@ -4990,11 +5007,11 @@ function viewLanding() {
       <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
-        <h2>Miembro de la comunidad</h2>
+        <p class="lp-kicker">Acceso de miembro</p><h2>Miembro de la comunidad</h2>
         <p class="lp-amount"><b>${MEMBER_PRICE}</b><span>al mes</span></p>
         <ul class="lp-incl">${['Escuchas guiadas elegidas para ti, con su contexto', 'Explicaciones de Yuri sobre cada escucha, a partir de tus respuestas', 'Mensajes privados con Yuri para pedirle consejo', 'La comunidad: comentarios, publicaciones y stories', 'Rango, racha y medallas'].map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
         <div class="lp-guar"><span class="gicon">${ic('shield')}</span><div><b>Garantía de ${MEMBER_REFUND_DAYS} días</b><span>Si en los primeros ${MEMBER_REFUND_DAYS} días ves que no es para ti, Yuri <strong class="lp-refund">te devuelve el dinero completo</strong>.</span></div></div>
-        <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+        <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes"><h3>Clases particulares con Yuri</h3>
         <p class="lp-cl-tags">Online y presencial · Principiante, intermedio y avanzado<br>Guitarra clásica, acústica y eléctrica</p>
@@ -5006,8 +5023,9 @@ function viewLanding() {
     <section class="lp-sec"><h2>Preguntas frecuentes</h2>
       <div class="lp-faq">${faq.map(([a, b]) => `<details><summary>${esc(a)}${ic('chev')}</summary><p>${esc(b)}</p></details>`).join('')}</div></section>
 
-    <section class="lp-end"><h2>Empieza hoy a convertirte en mejor músico.</h2>
-      <div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Unirme a la comunidad</button>
+    <section class="lp-end"><p class="lp-kicker">${ic('lock', 'i ti')}Plazas limitadas</p><h2>El acceso es por solicitud.</h2>
+      <p class="lp-end-p">Yuri revisa cada solicitud personalmente. Si hay plaza, te escribe para darte la bienvenida.</p>
+      <div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
         <button class="btn lg" data-action="auth-mode" data-mode="register" data-join="class">Pedir mi primera clase gratis</button></div></section>
     <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><a class="linkbtn" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">Instagram</a><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
   </div>`;
