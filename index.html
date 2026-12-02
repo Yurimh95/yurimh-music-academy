@@ -1862,17 +1862,14 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 @media (max-width:480px){.lp-seal{grid-template-columns:minmax(0,1fr)}}
 /* Cabecera con foto (2026-12-02): la foto de Yuri desenfocada detrás, fundida con el fondo */
 html[data-theme="dark"] .lp{--lpb:5,11,28}
-html[data-theme="light"] .lp{--lpb:233,238,247}
 .lp-hero{position:relative;isolation:isolate}
-.lp-hero::before,.lp-hero::after{content:"";position:absolute;top:-96px;bottom:-30px;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-2;pointer-events:none}
-.lp-hero::before{background:url(hero-bg.jpg) 70% 30%/cover no-repeat;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
-.lp-hero::after{z-index:-1;background:linear-gradient(90deg,rgba(var(--lpb),.96) 0%,rgba(var(--lpb),.82) 38%,rgba(var(--lpb),.45) 70%,rgba(var(--lpb),.55) 100%),linear-gradient(transparent 60%,rgb(var(--lpb)))}
-html[data-theme="light"] .lp-hero::after{background:linear-gradient(90deg,rgba(var(--lpb),.97) 0%,rgba(var(--lpb),.9) 45%,rgba(var(--lpb),.72) 100%),linear-gradient(transparent 60%,rgb(var(--lpb)))}
-.lp-demo{background:rgba(var(--lpb),.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-@media (max-width:860px){.lp-hero::after{background:linear-gradient(rgba(var(--lpb),.8),rgba(var(--lpb),.92) 60%,rgb(var(--lpb)))}}
+.lp-top{position:relative;z-index:2}
+.lp-hero::before{content:"";position:absolute;top:-96px;bottom:0;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(var(--lpb),.95) 0%,rgba(var(--lpb),.8) 38%,rgba(var(--lpb),.42) 70%,rgba(var(--lpb),.55) 100%),url(hero-bg.jpg) 70% 30%/cover no-repeat;
+  -webkit-mask-image:linear-gradient(#000 0%,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%)}
+@media (max-width:860px){.lp-hero::before{background:linear-gradient(rgba(var(--lpb),.78),rgba(var(--lpb),.9)),url(hero-bg.jpg) 60% 20%/cover no-repeat}}
 /* Precio de las clases como en el cartel oficial de Yuri */
-.lp-pricebox{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:22px;margin:4px 0 14px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
-html[data-theme="light"] .lp-pricebox{background:var(--panel2)}
+.lp-pricebox{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:6px 0 14px}.lp-pricebox .lp-amount{margin:0!important}
 .lp-pm{display:block;font-size:28px;font-weight:900;line-height:1;color:var(--strong)}
 .lp-ps{display:block;font-size:12px;color:var(--muted);margin-top:4px}
 .lp-trial{--tc:var(--neon);position:relative;flex:none;min-width:140px;padding:14px 24px;text-align:center;line-height:.9;color:var(--tc);border:2px solid var(--tc);clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);box-shadow:0 0 20px rgba(var(--neon-rgb),.7)}
@@ -4904,6 +4901,7 @@ function viewSetup() {
 }
 
 function viewAuth(mode = 'login', msg = null, join = null) {
+  lpThemeRestore();
   const reg = mode === 'register';
   if (join) S.authJoin = join; // lo que eligió en la presentación (Unirme / Pedir clases)
   const pick = S.authJoin === 'member' ? 'member' : 'class';
@@ -4941,8 +4939,15 @@ function viewAuth(mode = 'login', msg = null, join = null) {
    al inicio de sesión (landingSkip). Las piezas de la app (preguntas, medallas) se pintan en directo. */
 const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7, CLASS_PRICE = '30 €', CLASS_MONTH = '240 €', YURI_INSTAGRAM = 'https://www.instagram.com/yurimh_/'; // garantía (Yuri): devuelve el dinero si no convence
 const landingSkip = () => !!(window.APP_CONFIG && APP_CONFIG.NO_LANDING) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function lpThemeRestore() { // al salir de la presentación, cada uno vuelve a su tema
+  const h = document.documentElement; if (!h.dataset.lp) return;
+  delete h.dataset.lp;
+  let t = null; try { t = localStorage.getItem('ya-theme'); } catch (e) { }
+  if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  h.dataset.theme = t;
+}
 function viewLanding() {
-  const th = document.documentElement.dataset.theme;
+  document.documentElement.dataset.lp = '1'; document.documentElement.dataset.theme = 'dark'; // la presentación, siempre con los colores de la marca
   const why = [
     ['listening', 'Sal de tu burbuja', 'Todos acabamos escuchando los mismos estilos. Aquí entra música que no elegirías tú y que te abre la cabeza.'],
     ['faders', 'Escucha como compositor y productor', 'No como fan: arreglos, estructura, producción, qué hace cada instrumento y por qué funciona.'],
@@ -4985,8 +4990,7 @@ function viewLanding() {
   const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
   $('#app').innerHTML = `<div class="lp">
     <header class="lp-top"><div class="lp-brand"><img src="logo.png" alt=""><b>${esc(APP_NAME)}</b></div>
-      <div class="lp-top-r"><button class="iconbtn auth-theme" data-action="theme" data-t="${th === 'light' ? 'dark' : 'light'}" title="Cambiar tema" aria-label="Cambiar tema">${ic(th === 'light' ? 'moon' : 'sun')}</button>
-        <button class="btn sm" data-action="auth-mode" data-mode="login">Entrar</button></div></header>
+      <div class="lp-top-r"><button class="btn sm" data-action="auth-mode" data-mode="login">Entrar</button></div></header>
 
     <section class="lp-hero">
       <div class="lp-hero-t">
@@ -5027,7 +5031,7 @@ function viewLanding() {
       <p class="lp-p">Para músicos de cualquier nivel que quieren llegar a ser buenos músicos. Si empiezas, las clases te dan la base y la app te acompaña entre clase y clase. Si llevas años tocando, la escucha analítica y la comunidad te dan lo que ya no encuentras practicando: oído, criterio e ideas nuevas.</p></section>
 
     <section class="lp-sec lp-about lp-card"><img src="yuri.jpg" alt="Yuri" loading="lazy"><div><h2>Quién es Yuri</h2>
-      <p>Profesor de guitarra, compositor y productor de bandas sonoras, con más de 20 años de experiencia. Su objetivo es formar músicos autónomos y creativos: no enseña solo técnica, sino a desarrollar tu propio criterio musical y a seguir creciendo por tu cuenta. Entre sus alumnos hay músicos de grupos en activo. En su academia los acompaña también fuera de clase y comparte la música que le ha formado como músico.</p>
+      <p>Profesor de guitarra, compositor y productor de bandas sonoras, con más de 20 años de experiencia. Su objetivo es formar músicos autónomos y creativos: no enseña solo técnica, sino a desarrollar tu propio criterio musical y a seguir creciendo por tu cuenta. En su academia acompaña a sus alumnos también fuera de clase y comparte la música que le ha formado como músico.</p>
       <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
@@ -5039,7 +5043,7 @@ function viewLanding() {
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes"><h3>Clases particulares con Yuri</h3>
         <p class="lp-cl-tags">Online y presencial · Principiante, intermedio y avanzado<br>Guitarra clásica, acústica y eléctrica</p>
-        <div class="lp-pricebox"><div><b class="lp-pm">${CLASS_PRICE}</b><span class="lp-ps">por hora</span></div>
+        <div class="lp-pricebox"><p class="lp-amount sm"><b>${CLASS_PRICE}</b><span>la hora</span></p>
           <div class="lp-trial"><span class="lp-trial-s">PRIMERA CLASE</span><span class="lp-trial-b">GRATIS</span></div></div>
         <p class="sub lp-cl-note">Lo habitual es una clase de 2 horas a la semana: ${CLASS_MONTH} al mes.</p>
         <p>Técnica, armonía, improvisación y composición. La app completa entra en el precio de las clases: escuchas, deberes, objetivos y comunidad, sin pagar aparte los ${MEMBER_PRICE} al mes.</p>

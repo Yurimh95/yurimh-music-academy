@@ -29,6 +29,8 @@ const { chromium } = require('playwright');
   ok(txt.includes('Garantía de 7 días') && txt.includes('te devuelve el dinero completo'), 'Garantía de devolución bien visible');
   ok(txt.includes('Rachmaninoff') && txt.includes('Nikolái Dahl'), 'La escucha de ejemplo es una real del catálogo, con su texto');
   ok(await p.locator('.lp-medals svg.emb').count() === 4, 'Medallas de rango pintadas');
+  ok(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.locator('.lp [data-action=theme]').count() === 0, 'La presentación va siempre en oscuro, sin botón de tema');
+  ok(await p.locator('.lp-top .lp-brand img').isVisible() && await p.locator('.lp-top [data-mode=login]').isVisible(), 'Arriba se ven el logo y «Entrar»');
   ok(await p.locator('.lp-about img[src="yuri.jpg"]').count() === 1 && (await p.locator('.lp-about img').boundingBox()).width >= 200, 'Quién es Yuri: su foto, grande');
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Sin desbordarse a lo ancho');
   ok(await p.locator('.lp a[href="https://www.instagram.com/yurimh_/"][target=_blank]').count() === 2, 'Enlace a su Instagram (en Quién es Yuri y abajo)');
