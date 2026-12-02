@@ -1906,7 +1906,7 @@ html[data-theme="light"] .lp-trial-b{text-shadow:none}
 .lp-testi figure{break-inside:avoid;margin:0 0 16px;display:flex;flex-direction:column;gap:12px}
 .lp-testi figcaption{display:flex;gap:12px;align-items:center}
 .lp-testi figcaption b{display:block;color:var(--strong)}
-.lp-ini{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),var(--neon))}
+.lp-ini{flex:none;width:44px;height:44px;object-fit:cover;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),var(--neon))}
 .lp-testi blockquote{margin:0}.lp-testi blockquote p{margin:0 0 10px;line-height:1.6}.lp-testi blockquote p:last-child{margin:0}
 .lp-testi blockquote p:first-child::before{content:"«"}.lp-testi blockquote p:last-child::after{content:"»"}
 .lp-tdate{font-size:12.5px}
@@ -4996,9 +4996,9 @@ function viewLanding() {
   ];
   // Testimonios reales de alumnos (Yuri, 2026-12-02): sus palabras, solo con la ortografía corregida
   const testis = [
-    ['Yann', 'Baterista de 3 bandas', 'Entre curros y bandas tengo poco tiempo, pero estoy consiguiendo sacar una continuidad a la práctica y al aprendizaje, y todo gracias a Yuri. ¡Entre las metodologías que está usando y la motivación que me transmite, todo va viento en popa!', '2026-11-24'],
+    ['Yann', 'Baterista de 3 bandas', 'Entre curros y bandas tengo poco tiempo, pero estoy consiguiendo sacar una continuidad a la práctica y al aprendizaje, y todo gracias a Yuri. Entre las metodologías que está usando y la motivación que me transmite, ¡todo va viento en popa!', '2026-11-24'],
     ['Òscar', 'Guitarrista y productor', 'Esta app es ORO, Yuri. En serio, vas a cambiar a las personas. Gracias.', '2026-11-24'],
-    ['Sara', 'Guitarrista', 'Noto que ahora me fijo más en los pequeños detalles de las canciones, sobre todo de las que no conozco. Intento escuchar algo nuevo más abiertamente, fijándome en cosas que puedan gustarme, aunque el estilo en sí no me llame. También siento que es una manera de motivar a conocer diferentes estilos, y luego ya elegir personalmente si quieres seguir escuchando eso en tu tiempo libre o no.\n\nTambién me gusta poder conocer la historia de las canciones. Ese pequeño texto que pones en cada canción o playlist creo que es muy interesante.', '2026-11-29']
+    ['Sara', 'Guitarrista', 'Noto que ahora me fijo más en los pequeños detalles de las canciones, sobre todo de las que no conozco. Intento escuchar algo nuevo más abiertamente, fijándome en cosas que puedan gustarme, aunque el estilo en sí no me llame. También siento que es una manera de motivar a conocer diferentes estilos, y luego ya elegir personalmente si quieres seguir escuchando eso en tu tiempo libre o no.\n\nTambién me gusta poder conocer la historia de las canciones. Ese pequeño texto que pones en cada canción o playlist creo que es muy interesante.', '2026-11-29', 'testi-sara.jpg']
   ];
   const feats = [
     ['listening', 'Escucha analítica', 'Escuchas elegidas por Yuri, con su contexto y seis preguntas. Tú respondes y él te explica lo que hay detrás.', 'Lo que más se usa'],
@@ -5079,7 +5079,7 @@ function viewLanding() {
       <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
 
     <section class="lp-sec"><h2>Lo que dicen sus alumnos</h2>
-      <div class="lp-testi">${testis.map(([n, r, t, d]) => `<figure class="lp-card"><figcaption><span class="lp-ini" aria-hidden="true">${esc(n.slice(0, 1))}</span><span><b>${esc(n)}</b><span class="sub">${esc(r)}</span></span></figcaption>
+      <div class="lp-testi">${testis.map(([n, r, t, d, ph]) => `<figure class="lp-card"><figcaption>${ph ? `<img class="lp-ini" src="${esc(ph)}" alt="" loading="lazy">` : `<span class="lp-ini" aria-hidden="true">${esc(n.slice(0, 1))}</span>`}<span><b>${esc(n)}</b><span class="sub">${esc(r)}</span></span></figcaption>
         <blockquote>${t.split('\n\n').map(x => `<p>${esc(x)}</p>`).join('')}</blockquote><span class="sub lp-tdate">${esc(fmtDate(d))}</span></figure>`).join('')}</div></section>
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
