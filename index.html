@@ -1936,7 +1936,7 @@ html[data-theme="light"] .lp-trial-b{text-shadow:none}
 .lp-price{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;align-items:start}
 .lp-plan{border-color:rgba(var(--accent-rgb),.5);box-shadow:var(--glow)}
 .lp-plan h2{font-size:22px!important;margin-bottom:6px!important}
-.lp-amount{display:flex;align-items:baseline;gap:8px;margin:0 0 16px!important}.lp-amount b{font-size:44px;color:var(--strong);letter-spacing:-.02em}.lp-amount span{color:var(--muted)}
+.lp-amount{display:flex;align-items:baseline;gap:8px;margin:0 0 16px!important}.lp-amount b{font-size:44px;color:var(--strong);letter-spacing:-.02em}.lp-amount span{color:var(--muted);font-size:20px;margin-left:-6px}
 .lp-incl{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:9px}
 .lp-incl li{display:flex;gap:10px;align-items:flex-start;color:var(--text)}.lp-incl svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--ok)}
 .lp-plan .btn{width:100%;margin-bottom:12px}.lp-plan .sub{font-size:13px;line-height:1.5}
@@ -5045,7 +5045,7 @@ function viewLanding() {
         <p class="lp-lead">Yurimh Music Academy es el círculo privado de alumnos de Yuri: un grupo reducido de músicos que se forman con él a través de clases personalizadas, el análisis de grandes obras y un seguimiento cercano de su evolución. Solo se entra por solicitud, y cada una la revisa Yuri personalmente.</p>
         <div class="lp-cta"><div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
           <button class="btn lg" data-action="auth-mode" data-mode="register" data-join="class">Clases particulares</button></div>
-          <span class="sub">${MEMBER_PRICE} al mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
+          <span class="sub">${MEMBER_PRICE}/mes · Garantía de devolución de ${MEMBER_REFUND_DAYS} días · Sin permanencia</span></div>
       </div>
       <div class="lp-card lp-demo" aria-label="Así es una escucha analítica"><p class="lp-demo-k">Así es una escucha analítica</p>
         <div class="lp-demo-h"><img class="lp-cover" src="https://i.ytimg.com/vi/rEGOihjqO9w/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><div><b>Rachmaninoff: Concierto para piano n.º 2, op. 18</b><span class="sub">Anna Fedorova · Concierto completo en directo · 38 min</span></div></div>
@@ -5086,14 +5086,14 @@ function viewLanding() {
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
         <p class="lp-kicker">Acceso de miembro</p><h2>Miembro de la comunidad</h2>
-        <p class="lp-amount"><b>${MEMBER_PRICE}</b><span>al mes</span></p>
+        <p class="lp-amount"><b>${MEMBER_PRICE}</b><span>/mes</span></p>
         <ul class="lp-incl">${['Escuchas guiadas elegidas para ti, con su contexto', 'Explicaciones de Yuri sobre cada escucha, a partir de tus respuestas', 'Mensajes privados con Yuri para pedirle consejo', 'La comunidad: comentarios, publicaciones y stories', 'Rango, racha y medallas'].map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
         <div class="lp-guar"><span class="gicon">${ic('shield')}</span><div><b>Garantía de ${MEMBER_REFUND_DAYS} días</b><span>Si en los primeros ${MEMBER_REFUND_DAYS} días ves que no es para ti, Yuri <strong class="lp-refund">te devuelve el dinero completo</strong>.</span></div></div>
         <button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
         <p class="sub">Sin permanencia: si un mes no renuevas, el acceso se cierra solo. Plazas limitadas, porque Yuri responde personalmente a cada miembro. Solo mayores de 18.</p></div>
       <div class="lp-card lp-classes g-${gratis}">${gratis === 'cinta' ? '<div class="lp-ribbon">1.ª clase gratis</div>' : ''}${gratis === 'sello' ? `<div class="lp-stamp" aria-label="Primera clase gratis"><span>1.ª clase</span><b>GRATIS</b></div>` : ''}<h3>Clases particulares con Yuri</h3>
         <p class="lp-cl-tags">Online y presencial · Principiante, intermedio y avanzado<br>Guitarra clásica, acústica y eléctrica</p>
-        <div class="lp-pricebox"><p class="lp-amount sm"><b>${CLASS_PRICE}</b><span>la hora</span></p>
+        <div class="lp-pricebox"><p class="lp-amount sm"><b>${CLASS_PRICE}</b><span>/hora</span></p>
           ${gratis === 'cartel' ? '<div class="lp-trial"><span class="lp-trial-s">PRIMERA CLASE</span><span class="lp-trial-b">GRATIS</span></div>' : ''}</div>
         ${gratis === 'linea' ? `<p class="lp-freeline"><span class="gicon">${ic('check')}</span><span><b>La primera clase es gratis.</b> Sin compromiso: si te convence, sigues.</span></p>` : ''}
         <p class="sub lp-cl-note">Lo habitual es una clase de 2 horas a la semana: ${CLASS_MONTH} al mes.</p>
