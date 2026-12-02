@@ -68,7 +68,8 @@ window.__DB_SEED = {
     {id:'h4',student_id:'s2',title:'Walking bass sobre Autumn Leaves',details:'Mira https://youtu.be/abc',due_date:null,done_at:null,created_by:'t1',created_at:T(500)}
   ],
   payments_plans:[ {student_id:'s1',mode:'monthly',amount:60,note:null,updated_at:T(5000)}, {student_id:'s2',mode:'free',amount:null,note:'Intercambio',updated_at:T(5000)} ],
-  payments_records:[]
+  payments_records:[],
+  contact_messages:[]
   ,lessons:[
     {id:'l1',event_key:'luis@g|1',student_id:'s2',title:'Clase Luis',starts_at:D(1,18),ends_at:D(1,19),reminded_at:null,synced_at:T(5)},
     {id:'l2',event_key:'marta@g|1',student_id:'s1',title:'Guitarra Marta',starts_at:D(2,16,30),ends_at:D(2,17,30),reminded_at:null,synced_at:T(5)},

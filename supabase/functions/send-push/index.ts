@@ -37,6 +37,7 @@ function texts(kind: string, actor: string, extra: string | null, target: string
     case "comment": return { title: `${actor} ha comentado tu publicación`, body: extra || "📷 Foto" }; // sin texto = comentario con solo una foto
     case "reaction": return { title: "Yurimh Music Academy", body: `${actor} ha reaccionado ${EMOJI[extra ?? ""] ?? ""} a tu publicación` };
     case "signup": return { title: "Nuevo alumno", body: `${extra ?? "Alguien"} se ha registrado y espera tu aprobación` };
+    case "contact": return { title: "Mensaje desde la web", body: `${extra ?? "Alguien"} te ha escrito desde la página de presentación` };
     case "goal": return { title: "🏆 ¡Objetivo conseguido!", body: extra ?? "Has conseguido un objetivo nuevo" };
     case "streak": return { title: `🔥 ${actor} lleva ${extra ?? ""} días seguidos`, body: "Terminando escuchas: felicítale" }; // extra = días del hito
     case "rank": return { title: `🛡️ ${actor} ha ascendido a ${extra ?? "un rango nuevo"}`, body: "En Escucha analítica: felicítale" }; // extra = nombre del rango

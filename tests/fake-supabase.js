@@ -112,6 +112,7 @@
     lessons_sync: () => isTeacher(),
     classmates: r => r.requester_id===me || r.addressee_id===me || isTeacher(),
     goals_stages: () => isApproved(),
+    contact_messages: () => isTeacher(),
     goals_items: r => isTeacher() || (isApproved() && (!r.student_id || r.student_id===me)),
     goals_done: r => isTeacher() || (r.student_id===me && isApproved()),
     blocked_emails: () => isTeacher(),
@@ -157,6 +158,7 @@
     lessons_sync: () => false,
     classmates: (op,r) => op==='update' ? r.addressee_id===me : (r.requester_id===me || r.addressee_id===me),
     goals_stages: () => isTeacher(),
+    contact_messages: () => isTeacher(),
     goals_items: () => isTeacher(),
     goals_done: (op,r) => op==='delete' ? isTeacher() : (isTeacher() || (r.student_id===me && isApproved())),
     blocked_emails: () => isTeacher(),
@@ -193,6 +195,7 @@
     lessons_sync: () => false,
     classmates: r => r.requester_id===me && r.status==='pending' && !r.accepted_at && canRequestMate(r.addressee_id),
     goals_stages: () => isTeacher(),
+    contact_messages: () => false, // solo por contact_send()
     goals_items: () => isTeacher(),
     goals_done: r => isTeacher() && DB.goals_items.some(g=>g.id===r.goal_id && (!g.student_id || g.student_id===r.student_id)), // goals_done_guard
     blocked_emails: () => isTeacher(),
@@ -544,6 +547,15 @@
   const rpc = (name,args) => Promise.resolve().then(()=>{
     // email_wait_seconds la puede llamar cualquiera (también sin sesión): solo devuelve un número
     if(name==='email_wait_seconds') return window.__EMAIL_WAIT===undefined?{data:0,error:null}:(window.__EMAIL_WAIT===null?{data:null,error:{message:'function public.email_wait_seconds() does not exist'}}:{data:window.__EMAIL_WAIT,error:null});
+    if(name==='contact_send'){ // pública: contacto desde la presentación (sin sesión)
+      if((args.p_hp||'')!=='') return {data:true,error:null};
+      DB.contact_messages=DB.contact_messages||[];
+      const c=String(args.p_contact||'').trim().toLowerCase();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return {data:null,error:{message:'new row for relation "contact_messages" violates check constraint "contact_messages_contact_check"'}};
+      if(DB.contact_messages.filter(m=>m.contact===c).length>=3) return {data:null,error:{message:'contact_limit'}};
+      const row={id:'cm'+(DB.contact_messages.length+1),name:String(args.p_name).trim(),contact:c,body:String(args.p_body).trim(),created_at:new Date().toISOString(),handled_at:null};
+      DB.contact_messages.push(row); DB.profiles.filter(x=>x.role==='teacher').forEach(x=>notify(x.id,'contact',null,row.id,row.name.slice(0,60)));
+      return {data:true,error:null}; }
     if(name==='teacher_avatar'){ const t=DB.profiles.find(p=>p.role==='teacher'&&p.avatar); return {data:t?t.avatar:null,error:null}; } // pública: solo la foto del profesor
     if(!me) return {data:null,error:{message:'No autenticado'}};
     if(name==='listening_catalog_points') return {data: isApproved()?catPts():null, error:null};

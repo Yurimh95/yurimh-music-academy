@@ -4677,3 +4677,56 @@ returns text language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.teacher_avatar() from public;
 grant execute on function public.teacher_avatar() to anon, authenticated;
+
+-- =====================================================================
+--  CONTACTO DESDE LA PRESENTACIÓN (2026-12-02, Yuri): quien aún no tiene cuenta escribe a Yuri desde la
+--  página de presentación sin ver su email ni su teléfono. Deja nombre, su email (para que Yuri le conteste)
+--  y el mensaje. Solo lo lee el profesor (Moderación → Mensajes desde la web) y le llega un aviso 'contact'.
+--  Nadie inserta en la tabla directamente: todo pasa por contact_send(), que frena el spam
+--  (campo trampa invisible, 3 al día por email y 30 al día en total).
+-- =====================================================================
+create table if not exists public.contact_messages (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (char_length(btrim(name)) between 1 and 80),
+  contact     text not null check (char_length(contact) between 5 and 120 and contact ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+  body        text not null check (char_length(btrim(body)) between 5 and 2000),
+  created_at  timestamptz not null default now(),
+  handled_at  timestamptz
+);
+alter table public.contact_messages enable row level security;
+revoke all on public.contact_messages from anon;
+grant select, update, delete on public.contact_messages to authenticated;
+drop policy if exists contact_messages_all_teacher on public.contact_messages;
+create policy contact_messages_all_teacher on public.contact_messages for all to authenticated
+  using (public.is_teacher()) with check (public.is_teacher());
+
+create or replace function public.contact_send(p_name text, p_contact text, p_body text, p_hp text default null)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_id uuid; t uuid; v_contact text := lower(btrim(coalesce(p_contact, '')));
+begin
+  if coalesce(p_hp, '') <> '' then return true; end if; -- campo trampa: un robot lo rellena; se le dice que sí y no se guarda
+  if (select count(*) from public.contact_messages where created_at > now() - interval '1 day') >= 30
+     or (select count(*) from public.contact_messages where lower(contact) = v_contact and created_at > now() - interval '1 day') >= 3 then
+    raise exception 'contact_limit';
+  end if;
+  insert into public.contact_messages (name, contact, body) values (btrim(p_name), v_contact, btrim(p_body)) returning id into v_id;
+  for t in select id from public.profiles where role = 'teacher' loop
+    begin
+      perform public.notify(t, 'contact', null, v_id, left(btrim(p_name), 60));
+    exception when others then null; -- si el aviso falla, el mensaje queda guardado igualmente
+    end;
+  end loop;
+  return true;
+end;
+$$;
+revoke execute on function public.contact_send(text, text, text, text) from public;
+grant execute on function public.contact_send(text, text, text, text) to anon, authenticated;
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('board_post', 'assignment', 'dm', 'comment', 'reaction', 'signup', 'report', 'homework',
+                  'mention_feed', 'mention_board', 'mention_listening', 'lesson',
+                  'classmate_request', 'classmate_accept', 'account_deleted', 'goal', 'listening_feedback',
+                  'story_reaction', 'video_quota', 'mention_story', 'reply_feed', 'reply_listening', 'streak', 'rank',
+                  'listening_redo', 'listening_resubmit', 'note_reaction', 'listening_approved', 'listening_note',
+                  'member_expiring', 'member_last_day', 'member_archived',
+                  'nudge_homework', 'nudge_streak', 'nudge_inactive', 'nudge_listening', 'contact'));

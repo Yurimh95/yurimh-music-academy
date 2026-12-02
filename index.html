@@ -1859,7 +1859,7 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 .lp-seal b{color:var(--strong);font-size:15px}.lp-seal span:last-child{color:var(--muted);font-size:13.5px;line-height:1.45}
 .lp-end-p{color:var(--text);max-width:560px;margin:-6px auto 22px!important;line-height:1.6}
 @media (max-width:860px){.lp-seal{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:480px){.lp-seal{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.lp-seal>div{padding:14px}.lp-seal b{font-size:14px}.lp-seal span:last-child{font-size:12.5px}}
 /* Cabecera con foto (2026-12-02): la foto de Yuri desenfocada detrás, fundida con el fondo */
 html[data-theme="dark"] .lp{--lpb:5,11,28}
 .lp-hero{position:relative;isolation:isolate}
@@ -1868,10 +1868,10 @@ html[data-theme="dark"] .lp{--lpb:5,11,28}
 
 .lp{position:relative;isolation:isolate}
 /* Telón (2026-12-02, Yuri): ocupa lo alto de la página y se va difuminando poco a poco hacia abajo */
-.lp::before{content:"";position:absolute;top:0;left:calc(50% - 50vw);right:calc(50% - 50vw);height:min(1500px,100%);z-index:-1;pointer-events:none;
+.lp::before{content:"";position:absolute;top:0;left:calc(50% - 50vw);right:calc(50% - 50vw);height:min(100vh,100%);z-index:-1;pointer-events:none;
   background:linear-gradient(90deg,rgba(var(--lpb),.1) 0%,rgba(var(--lpb),.55) 28%,rgba(var(--lpb),.62) 72%,rgba(var(--lpb),.1) 100%),url(telon.jpg) center top/100% 100% no-repeat;
-  -webkit-mask-image:linear-gradient(#000 0%,#000 30%,rgba(0,0,0,.45) 65%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 30%,rgba(0,0,0,.45) 65%,transparent 100%)}
-@media (max-width:860px){.lp::before{height:min(1100px,100%);background:linear-gradient(rgba(var(--lpb),.3),rgba(var(--lpb),.55)),url(telon.jpg) center top/100% 100% no-repeat}}
+  -webkit-mask-image:linear-gradient(#000 0%,#000 50%,rgba(0,0,0,.4) 78%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 50%,rgba(0,0,0,.4) 78%,transparent 100%)}
+@media (max-width:860px){.lp::before{height:min(100svh,100%);background:linear-gradient(rgba(var(--lpb),.3),rgba(var(--lpb),.55)),url(telon.jpg) center top/auto 100% no-repeat}}
 /* Precio de las clases como en el cartel oficial de Yuri */
 .lp-pricebox{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:6px 0 14px}.lp-pricebox .lp-amount{margin:0!important}
 .lp-pm{display:block;font-size:28px;font-weight:900;line-height:1;color:var(--strong)}
@@ -1890,9 +1890,17 @@ html[data-theme="light"] .lp-trial-b{text-shadow:none}
 .lp-stamp span{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
 .lp-stamp b{font-family:'Montserrat',system-ui,sans-serif;font-size:21px;font-weight:900;letter-spacing:1px;text-shadow:0 0 14px rgba(var(--neon-rgb),.8)}
 .lp-classes.g-sello h3,.lp-classes.g-sello .lp-cl-tags{padding-right:96px}
+@media (max-width:860px){.lp-stamp{right:-4px;top:-26px;width:92px;height:92px}.lp-stamp b{font-size:19px}.lp-classes.g-sello h3,.lp-classes.g-sello .lp-cl-tags{padding-right:84px}}
 .lp-freeline{display:flex;gap:12px;align-items:center;margin:0 0 14px!important;padding:12px 14px;border-radius:12px;border:1px solid rgba(var(--neon-rgb),.35);background:rgba(var(--neon-rgb),.06)}
 .lp-freeline b{color:var(--neon)}
 .lp-freeline .gicon{width:32px;height:32px}
+/* Contacto desde la presentación */
+.lp-contact .lp-card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:32px;align-items:start;padding:28px}
+.lp-contact h2{margin-bottom:10px!important}
+.lp-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.lp-sent{display:flex;gap:12px;align-items:center;padding:16px;border-radius:12px;border:1px solid rgba(var(--ok-rgb),.4);background:rgba(var(--ok-rgb),.08)}
+.lp-sent b{display:block;color:var(--strong)}
+@media (max-width:860px){.lp-contact .lp-card{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px}}
 .lp-cta-b{display:flex;gap:10px;flex-wrap:wrap}
 .lp-end .lp-cta-b{justify-content:center}
 .lp-demo-k{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -2286,6 +2294,7 @@ const ERR_CODES = {
 };
 const ERR_TEXTS = [
   [/bad_parent/, 'Ese comentario ya no existe. No se puede responder.'],
+  [/contact_limit/, 'Ya has enviado varios mensajes hoy. Yuri te contestará pronto; si hace falta, vuelve a escribir mañana.'],
   [/redo_incomplete/, 'Antes de enviarla, responde las 6 preguntas.'],
   [/answers_incomplete/, 'Para enviarla tienes que responder las 6 preguntas.'],
   [/email rate limit|rate limit exceeded.*email/i, ERR_CODES.over_email_send_rate_limit],
@@ -4953,7 +4962,7 @@ function viewAuth(mode = 'login', msg = null, join = null) {
    comunidad de miembros, para convencer al dudoso (claridad, pruebas y poco riesgo; nada de cuentas
    atrás). Tercera persona ("Yuri lee tus respuestas"). La app instalada y las pruebas van directas
    al inicio de sesión (landingSkip). Las piezas de la app (preguntas, medallas) se pintan en directo. */
-const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7, CLASS_PRICE = '30 €', CLASS_MONTH = '240 €', YURI_INSTAGRAM = 'https://www.instagram.com/yurimh_/'; // garantía (Yuri): devuelve el dinero si no convence
+const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7, CLASS_PRICE = '30 €', CLASS_MONTH = '240 €', YURI_INSTAGRAM = 'https://www.instagram.com/yurimh_/'; //  : el € no se separa del número; garantía (Yuri): devuelve el dinero si no convence
 const landingSkip = () => !!(window.APP_CONFIG && APP_CONFIG.NO_LANDING) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function lpThemeRestore() { // al salir de la presentación, cada uno vuelve a su tema
   const h = document.documentElement; if (!h.dataset.lp) return;
@@ -5007,7 +5016,7 @@ function viewLanding() {
   // Fuente del cartel oficial, solo para «PRIMERA CLASE GRATIS» (Google Fonts, solo esas letras)
   if (!$('#lpFont')) document.head.insertAdjacentHTML('beforeend', '<link id="lpFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;900&text=PRIMERACLSGTI%20&display=swap">');
   // Pruebas del distintivo «primera clase gratis» (Yuri elige): ?gratis=sello | cinta | linea
-  const gratis = (location.search.match(/[?&]gratis=(sello|cinta|linea)/) || [])[1] || 'cartel';
+  const gratis = (location.search.match(/[?&]gratis=(cartel|cinta|linea)/) || [])[1] || 'sello'; // el sello es el oficial (Yuri)
   $('#app').innerHTML = `<div class="lp">
     <header class="lp-top"><div class="lp-brand"><img src="logo.png" alt=""><b>${esc(APP_NAME)}</b></div>
       <div class="lp-top-r"><button class="btn sm" data-action="auth-mode" data-mode="login">Entrar</button></div></header>
@@ -5073,15 +5082,43 @@ function viewLanding() {
     <section class="lp-sec"><h2>Preguntas frecuentes</h2>
       <div class="lp-faq">${faq.map(([a, b]) => `<details><summary>${esc(a)}${ic('chev')}</summary><p>${esc(b)}</p></details>`).join('')}</div></section>
 
+    <section class="lp-sec lp-contact" id="lpContact"><div class="lp-card">
+      <div><p class="lp-kicker">Contacto</p><h2>¿Tienes alguna duda? Escríbele a Yuri</h2>
+        <p>Sin compromiso. Te contestará personalmente al email que le dejes.</p></div>
+      <form id="lpContactForm" class="stack" autocomplete="on">
+        <label class="f">Tu nombre<input type="text" name="name" required maxlength="80" autocomplete="name" data-no-emoji></label>
+        <label class="f">Tu email<input type="email" name="email" required maxlength="120" autocomplete="email"><span class="sub" style="display:block;margin-top:5px">Solo para contestarte. No se publica ni se usa para nada más.</span></label>
+        <label class="f">Mensaje<textarea name="body" required minlength="5" maxlength="2000" rows="4" placeholder="Cuéntale qué te interesa o qué quieres saber" data-no-emoji></textarea></label>
+        <label class="lp-hp" aria-hidden="true">Web<input type="text" name="web" tabindex="-1" autocomplete="off"></label>
+        <button class="btn primary" type="submit">Enviar mensaje</button>
+      </form></div></section>
+
     <section class="lp-end"><p class="lp-kicker">${ic('lock', 'i ti')}Plazas limitadas</p><h2>El acceso es por solicitud.</h2>
       <p class="lp-end-p">Yuri revisa cada solicitud personalmente. Si hay plaza, te escribe para darte la bienvenida.</p>
       <div class="lp-cta-b"><button class="btn primary lg" data-action="auth-mode" data-mode="register" data-join="member">Solicitar acceso</button>
         <button class="btn lg" data-action="auth-mode" data-mode="register" data-join="class">Pedir mi primera clase gratis</button></div></section>
-    <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><a class="linkbtn" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">Instagram</a><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
+    <footer class="lp-foot"><span>${esc(APP_NAME)}</span><button class="linkbtn" data-action="auth-mode" data-mode="login">Ya tengo cuenta · Entrar</button><button class="linkbtn" data-action="lp-contact">Contacto</button><a class="linkbtn" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">Instagram</a><button class="linkbtn" data-action="legal">Aviso legal y condiciones</button><button class="linkbtn" data-action="privacy">Privacidad</button></footer>
   </div>`;
   window.scrollTo(0, 0);
   // La foto de perfil de Yuri en la app (la misma que ven los alumnos), para el comentario de ejemplo
   sb.rpc('teacher_avatar').then(({ data }) => { const im = $('[data-tavatar]'); if (im) { im.src = safeAvatar(data) ? data : 'yuri.jpg'; im.style.opacity = 1; } }).catch(() => { const im = $('[data-tavatar]'); if (im) { im.src = 'yuri.jpg'; im.style.opacity = 1; } });
+}
+
+// Aviso legal y condiciones de la presentación (Yuri, 2026-12-02). Texto orientativo, no asesoría legal.
+function legalModal() {
+  const sec = (t, ps) => `<h3 style="margin:18px 0 6px">${t}</h3>${ps.map(x => `<p style="margin:0 0 8px">${x}</p>`).join('')}`;
+  openModal(`<div class="modal-head"><h2>Aviso legal y condiciones</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
+    <div class="legal" style="font-size:14px;line-height:1.6">
+    ${sec('Quién está detrás', [`${esc(APP_NAME)} es la academia de Yuri, profesor de guitarra, compositor y productor. Para cualquier consulta, usa el formulario de contacto de esta página: Yuri responde personalmente.`])}
+    ${sec('Qué es', ['Una comunidad privada y una aplicación web para sus alumnos de clases particulares y para los miembros de la comunidad. No es una tienda online: no se cobra nada a través de la página.'])}
+    ${sec('Cómo se entra', ['El acceso es por solicitud: creas tu cuenta y Yuri la revisa personalmente. Puede aceptarla o no, según las plazas disponibles. Ser miembro es solo para mayores de 18 años.'])}
+    ${sec('Precio y pago', [`Ser miembro cuesta ${MEMBER_PRICE} al mes. Las clases particulares cuestan ${CLASS_PRICE} la hora, y la primera es gratis. El pago se hace directamente a Yuri, por Bizum o en persona, por adelantado. El acceso de miembro dura el tiempo pagado y empieza el día del pago.`])}
+    ${sec('Garantía y baja', [`Si en los primeros ${MEMBER_REFUND_DAYS} días desde tu primer pago de miembro ves que no es para ti, Yuri te devuelve el dinero completo: basta con decírselo. No hay permanencia: si un mes no renuevas, el acceso se cierra solo, sin más trámites. Las clases particulares se pagan y se anulan según lo que acuerdes con Yuri.`])}
+    ${sec('Normas de la comunidad', ['Se pide respeto. Lo que se comparte dentro es privado: no lo saques fuera sin permiso de quien lo publicó. Yuri puede borrar contenido y retirar el acceso a quien no respete estas normas; si eres miembro, te devolverá la parte no disfrutada.'])}
+    ${sec('Contenido', ['Los textos, ejercicios y explicaciones de Yuri son suyos: puedes usarlos para aprender, pero no publicarlos ni venderlos. La música de las escuchas pertenece a sus autores y se escucha en sus plataformas oficiales (Spotify, YouTube…). Lo que tú publicas sigue siendo tuyo.'])}
+    ${sec('Tus datos', ['Solo se guarda lo necesario para que la app funcione. Tienes los detalles en «Privacidad», al final de la página. Puedes borrar tu cuenta cuando quieras desde Ajustes.'])}
+    ${sec('Cambios', ['Si estas condiciones cambian, se avisará dentro de la app.'])}
+    <p class="sub" style="margin-top:16px">Última actualización: diciembre de 2026.</p></div>`);
 }
 
 function viewPending() {
@@ -5237,6 +5274,7 @@ async function loadData(quiet = false) {
       S.homework = hw.data || []; S.payPlans = pp.data || []; S.payRecords = pr.data || [];
       S.fposts = fp.data; S.fcomments = fc.data; S.lcomments = lc.data; S.reactions = rx.data;
       S.dir = {}; (dr.data || []).forEach(d => { S.dir[d.id] = d; });
+      try { const cm = await sb.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200); if (cm.error) throw cm.error; S.contacts = cm.data || []; } catch (e) { S.contacts = []; }
       // Quién tiene las notificaciones activadas (ficha del alumno). Si falla, la ficha no dice nada.
       try { const ps = await sb.rpc('get_push_status');
         if (ps.error) throw ps.error;
@@ -5592,6 +5630,21 @@ function modRevCard() {
   </section>`;
 }
 function modRevRefresh() { const box = $('#modRev'); if (box) box.outerHTML = modRevCard(); } // solo la cola, sin repintar la página
+// Mensajes que llegan desde el formulario de la presentación (gente sin cuenta). Se contestan por email.
+function contactCard() {
+  const all = S.contacts || [], open = all.filter(m => !m.handled_at), list = S.contactAll ? all : open;
+  if (!all.length) return '';
+  return `<section class="dcard wide mod" id="modContact">
+    <div class="dhead"><h2>Mensajes desde la web</h2>${open.length ? `<span class="chip acc">${open.length}</span>` : ''}
+      <button class="linkbtn" data-action="contact-all">${S.contactAll ? 'Ver solo los pendientes' : `Ver todos (${all.length})`}</button></div>
+    ${list.length ? `<div class="list">${list.map(m => `<div class="row contact-msg ${m.handled_at ? 'done' : ''}">
+      <div style="min-width:0;flex:1"><strong>${esc(m.name)}</strong> <span class="sub">· ${esc(m.contact)} · ${esc(timeAgo(m.created_at))}${m.handled_at ? ' · atendido' : ''}</span>
+        <p style="margin:6px 0 0;white-space:pre-wrap">${esc(m.body)}</p>
+        <div class="chips" style="margin-top:8px"><a class="btn sm primary" href="mailto:${encodeURIComponent(m.contact)}?subject=${encodeURIComponent(APP_NAME)}">Responder por email</a>
+          ${m.handled_at ? '' : `<button class="btn sm" data-action="contact-done" data-id="${m.id}">Marcar como atendido</button>`}
+          <button class="btn sm ghost" data-action="contact-del" data-id="${m.id}">Borrar</button></div></div></div>`).join('')}</div>`
+      : '<div class="empty small">No hay mensajes pendientes.</div>'}</section>`;
+}
 function homeTeacher() {
   const okIds = modActive(), pend = S.students.filter(isPending);
   const over = S.assigns.filter(a => okIds.has(a.student_id) && isOverdue(a)).sort((a, b) => a.due_date.localeCompare(b.due_date));
@@ -5606,6 +5659,7 @@ function homeTeacher() {
     ${stat(pend.length, 'Por aprobar', 'students', 'warn', 'data-action="section" data-s="students"')}
     ${stat(reps.length, 'Denuncias', 'shield', 'warn', 'data-action="mod-jump" data-to="modReps"')}
   </div>
+  ${contactCard()}
   ${reps.length ? `<section class="dcard wide mod" id="modReps">
     <div class="dhead"><h2>Denuncias pendientes</h2><span class="chip warn">${reps.length}</span></div>
     <div class="list">${reps.map(reportRow).join('')}</div></section>` : ''}
@@ -8241,6 +8295,7 @@ function notifText(n) {
     case 'comment': return `${who} ha comentado tu publicación${n.extra ? `: “${esc(n.extra)}”` : ''}`;
     case 'reaction': return `${who} ha reaccionado ${RX_EMOJI[n.extra] || ''} a tu publicación`;
     case 'signup': return `<b>${esc(n.extra || 'Alguien')}</b> se ha registrado y espera tu aprobación`;
+    case 'contact': return `<b>${esc(n.extra || 'Alguien')}</b> te ha escrito desde la web`;
     case 'account_deleted': return `<b>${esc(n.extra || 'Un alumno')}</b> ha borrado su cuenta`;
     case 'member_expiring': return n.actor_id ? `A ${who} se le acaba el acceso de miembro el <b>${esc(fmtDate(n.extra || ''))}</b>` : `⭐ Tu acceso de miembro acaba el <b>${esc(fmtDate(n.extra || ''))}</b>. Para seguir, habla con tu profesor`;
     case 'member_last_day': return n.actor_id ? `Hoy es el último día de acceso de ${who}` : '⭐ <b>Hoy es tu último día</b> de acceso como miembro. Para seguir, habla con tu profesor';
@@ -8273,7 +8328,7 @@ function notifText(n) {
     default: return 'Novedad';
   }
 }
-function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', account_deleted: 'students', member_expiring: 'payments', member_last_day: 'payments', member_archived: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_approved: 'check', listening_note: 'chat', listening_redo: 'listening', listening_resubmit: 'listening', note_reaction: 'heart', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
+function notifIcon(kind) { return { board_post: 'board', assignment: 'listening', dm: 'chat', comment: 'chat', reaction: 'heart', signup: 'students', contact: 'chat', account_deleted: 'students', member_expiring: 'payments', member_last_day: 'payments', member_archived: 'students', goal: 'check', streak: 'listening', rank: 'listening', report: 'flag', homework: 'homework', mention_feed: 'chat', mention_board: 'board', mention_listening: 'listening', listening_feedback: 'listening', listening_approved: 'check', listening_note: 'chat', listening_redo: 'listening', listening_resubmit: 'listening', note_reaction: 'heart', lesson: 'calendar', classmate_request: 'students', classmate_accept: 'students', story_reaction: 'heart', mention_story: 'chat', reply_feed: 'chat', reply_listening: 'listening' }[kind] || 'bell'; }
 // Desplegable bajo la campanita, como en Facebook (Yuri, 2026-11-28; antes era una ventana en el centro).
 // Va suelto en <body> (#notifBox) para que repintar la barra de arriba no lo cierre ni pierda el desplazamiento.
 // Se cierra con la campanita, tocando fuera, Esc o Atrás (entrada `pop: 1` en el historial).
@@ -8447,6 +8502,7 @@ async function openNotif(n) {
     case 'dm': await openDm(n.actor_id); break;
     case 'comment': case 'reaction': case 'mention_feed': S.section = 'feed'; render(); if (S.fposts.some(p => p.id === n.target_id)) feedPostModal(n.target_id); break;
     case 'signup': case 'account_deleted': case 'member_archived': S.section = 'students'; S.stuPage = null; render(); break;
+    case 'contact': S.section = 'mod'; render(); setTimeout(() => { const c = $('#modContact'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); break;
     case 'member_expiring': case 'member_last_day':
       if (!isTeacher()) { S.section = 'settings'; render(); }
       else if (S.students.some(s => s.id === n.actor_id && s.approved)) { render(); studentDetailModal(n.actor_id); } else { S.section = 'students'; render(); }
@@ -8493,6 +8549,7 @@ const actions = {
     viewAuth(mode, null, el.dataset.join || null); window.scrollTo(0, 0);
   },
   landing() { if ((history.state || {}).lp === 'auth') history.back(); else viewLanding(); },
+  'lp-contact'() { const c = $('#lpContact'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const i = $('#lpContactForm [name=name]'); if (i) i.focus({ preventScroll: true }); }, 500); } },
   async forgot() {
     const email = prompt('Escribe el email de tu cuenta y te enviaremos un enlace para crear una nueva contraseña:');
     if (!email) return;
@@ -8750,6 +8807,18 @@ const actions = {
     toast(`Asignado a ${payload.length} alumno${payload.length > 1 ? 's' : ''}`, 'ok');
   },
   async approve(el) { S.apMenu = null; if (el.dataset.as === 'member') { render(); return paySubModal(el.dataset.id, null, true); } await setApproved(el.dataset.id, true, el.dataset.as); }, // miembro: sin pago no entra
+  'contact-all'() { S.contactAll = !S.contactAll; render(); },
+  async 'contact-done'(el) {
+    const { data, error } = await sb.from('contact_messages').update({ handled_at: new Date().toISOString() }).eq('id', el.dataset.id).select();
+    if (error || !(data || []).length) return toast('No se pudo marcar' + (error ? ': ' + errEs(error) : ''), 'bad');
+    S.contacts = S.contacts.map(m => m.id === data[0].id ? data[0] : m); render();
+  },
+  async 'contact-del'(el) {
+    if (!confirm('¿Borrar este mensaje? No se puede deshacer.')) return;
+    const { error } = await sb.from('contact_messages').delete().eq('id', el.dataset.id);
+    if (error) return toast('No se pudo borrar: ' + errEs(error), 'bad');
+    S.contacts = S.contacts.filter(m => m.id !== el.dataset.id); render();
+  },
   'approve-menu'(el) { S.apMenu = S.apMenu === el.dataset.id ? null : el.dataset.id; render(); }, // as: "class" | "member" (lo eliges tú al aprobar; viene marcado lo que pidió)
   async archive(el) {
     const s = S.students.find(x => x.id === el.dataset.id);
@@ -9978,6 +10047,7 @@ async function payInsert(studentId, kind) {
 Object.assign(actions, {
   async goto(el) { await closeModal(); S.section = el.dataset.s; render(); window.scrollTo(0, 0); },
   privacy() { privacyModal(); },
+  legal() { legalModal(); },
   backup(el) { downloadBackup(el); },
   async 'cal-sync'(el) {
     el.disabled = true; el.textContent = 'Sincronizando…';
@@ -10756,6 +10826,15 @@ document.addEventListener('submit', async e => {
     if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
     S.payPlans = S.payPlans.filter(p => p.student_id !== id).concat(data[0]);
     await closeModal(); render(); toast('Trato guardado', 'ok');
+  } else if (f.id === 'lpContactForm') { // contacto desde la presentación (sin cuenta)
+    e.preventDefault();
+    const name = f.name.value.trim(), contact = f.email.value.trim(), body = f.body.value.trim();
+    if (!name || !contact || body.length < 5) return toast('Rellena tu nombre, tu email y el mensaje', 'bad');
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    const { error } = await sb.rpc('contact_send', { p_name: name, p_contact: contact, p_body: body, p_hp: f.web.value });
+    btn.disabled = false;
+    if (error) return toast(/check constraint|contact_messages_contact/i.test(error.message || '') ? 'Revisa tu email: parece que no está bien escrito.' : errEs(error), 'bad');
+    f.outerHTML = `<div class="lp-sent"><span class="gicon">${ic('check')}</span><div><b>Mensaje enviado</b><span class="sub">Yuri te contestará a ${esc(contact)}.</span></div></div>`;
   } else if (f.id === 'paySubForm') { // miembros: pago de suscripción (la base de datos alarga su acceso)
     e.preventDefault();
     const id = f.dataset.id, day = f.day.value, months = Math.round(Number(f.months.value)), rid = f.dataset.rid;

@@ -20,11 +20,11 @@ const { chromium } = require('playwright');
   let p = await open();
   ok(await p.locator('.lp').count() === 1 && await p.locator('#authForm').count() === 0, 'Sin sesión: sale la presentación, no el inicio de sesión');
   const txt = await p.textContent('.lp');
-  ok(txt.includes('Tocar es la mitad') && txt.includes('10 €') && txt.includes('Sin permanencia'), 'Título, precio y sin permanencia');
+  ok(txt.includes('Tocar es la mitad') && txt.includes('10 €') && txt.includes('Sin permanencia'), 'Título, precio y sin permanencia');
   ok(txt.includes('entra en el precio de las clases') && txt.includes('Ya doy clases con Yuri'), 'Deja claro que los alumnos de clases no pagan los 10 €');
   ok(txt.includes('Yuri te explica la escucha') && txt.includes('él te explica lo que hay detrás'), 'Lo que se vende es que Yuri explica cada escucha (tercera persona)');
   ok(!/mes de prueba|socio fundador/i.test(txt) && !/gratis/i.test(await p.textContent('.lp-plan')), 'Miembros: sin mes de prueba, gratis ni socio fundador');
-  ok(/primera clases*gratis/i.test(await p.textContent('.lp-classes')) && (await p.textContent('.lp-classes')).includes('30 €'), 'Clases: 30 € la hora y primera clase gratis');
+  ok((await p.textContent('.lp-stamp')).includes('GRATIS') && (await p.textContent('.lp-classes')).includes('30 €'), 'Clases: 30 € la hora y el sello de primera clase gratis');
   ok(await p.locator('.lp-qs li').count() === 6, 'Enseña las 6 preguntas de verdad');
   ok(txt.includes('Garantía de 7 días') && txt.includes('te devuelve el dinero completo'), 'Garantía de devolución bien visible');
   ok(txt.includes('Rachmaninoff') && txt.includes('Nikolái Dahl'), 'La escucha de ejemplo es una real del catálogo, con su texto');
@@ -37,7 +37,7 @@ const { chromium } = require('playwright');
   await shot(p, 'presentacion.png');
   await p.click('.lp-hero [data-join=member]'); await p.waitForTimeout(200);
   ok(await p.locator('#authForm[data-mode=register]').count() === 1 && await p.locator('input[name=join][value=member]').isChecked(), 'Unirme: registro con "Ser miembro" marcado');
-  ok((await p.textContent('#authForm')).includes('10 € al mes') && !(await p.textContent('#authForm')).includes('gratis'), 'El registro dice 10 € al mes, sin mes gratis');
+  ok((await p.textContent('#authForm')).includes('10 € al mes') && !(await p.textContent('#authForm')).includes('gratis'), 'El registro dice 10 € al mes, sin mes gratis');
   await p.click('[data-action=landing]'); await p.waitForTimeout(200);
   ok(await p.locator('.lp').count() === 1, '"Qué es…" vuelve a la presentación');
   await p.click('.lp-classes [data-join=class]'); await p.waitForTimeout(200);
@@ -55,6 +55,33 @@ const { chromium } = require('playwright');
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Móvil: sin desbordarse');
   await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   await shot(p, 'presentacion-movil-claro.png');
+  await p.context().close();
+
+  // Contacto sin cuenta
+  p = await open();
+  ok(await p.locator('#lpContactForm').count() === 1 && (await p.locator('.lp-classes').getAttribute('class')).includes('g-sello') && await p.locator('.lp-stamp').count() === 1, 'Hay formulario de contacto y el sello de la primera clase gratis');
+  await p.click('.lp-foot [data-action=lp-contact]'); await p.waitForTimeout(700);
+  await p.fill('#lpContactForm [name=name]', 'Laura'); await p.fill('#lpContactForm [name=email]', 'laura@ejemplo.com');
+  await p.fill('#lpContactForm [name=body]', '¿Hay clases los sábados?');
+  await p.click('#lpContactForm [type=submit]'); await p.waitForTimeout(400);
+  ok(await p.locator('.lp-sent').count() === 1 && (await p.textContent('.lp-sent')).includes('laura@ejemplo.com'), 'Enviar: dice que Yuri contestará a su email');
+  const db1 = await p.evaluate(() => ({ m: __DB.contact_messages, n: __DB.notifications.filter(n => n.kind === 'contact') }));
+  ok(db1.m.length === 1 && db1.m[0].body.includes('sábados') && db1.n.length === 1 && db1.n[0].user_id === 't1', 'El mensaje se guarda y al profesor le llega un aviso');
+  const bot = await p.evaluate(async () => { await sb.rpc('contact_send', { p_name: 'Bot', p_contact: 'b@b.com', p_body: 'spam spam', p_hp: 'http://x' }); return __DB.contact_messages.length; });
+  ok(bot === 1, 'Lo que rellena el campo trampa (robots) no se guarda');
+  const peek = await p.evaluate(async () => { const r = await sb.from('contact_messages').select('*'); return (r.data || []).length; });
+  ok(peek === 0, 'Sin sesión nadie puede leer los mensajes');
+  await p.click('.lp-foot [data-action=legal]'); await p.waitForTimeout(200);
+  ok(await p.locator('.modal .legal').count() === 1 && (await p.textContent('.modal')).includes('Bizum'), 'Aviso legal y condiciones');
+  const dbc = await p.evaluate(() => JSON.parse(JSON.stringify(__DB)));
+  await p.context().close();
+  // Profesor: Moderación → Mensajes desde la web
+  p = await open(undefined, `window.__ME="t1"; window.__DB_OVERRIDE=${JSON.stringify(dbc)};`);
+  await p.evaluate(() => { S.section = 'mod'; render(); }); await p.waitForTimeout(200);
+  ok(await p.locator('#modContact').count() === 1 && (await p.textContent('#modContact')).includes('Laura') && await p.locator('#modContact a[href^="mailto:laura%40ejemplo.com"]').count() === 1, 'Moderación: el mensaje con «Responder por email»');
+  await p.click('#modContact [data-action=contact-done]'); await p.waitForTimeout(250);
+  ok((await p.textContent('#modContact')).includes('No hay mensajes pendientes'), 'Marcar como atendido');
+  await shot(p, 'contacto-moderacion.png');
   await p.context().close();
 
   // App instalada en el móvil: directa al inicio de sesión
