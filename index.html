@@ -1865,16 +1865,7 @@ html[data-theme="dark"] .lp{--lpb:5,11,28}
 .lp-hero{position:relative;isolation:isolate}
 .lp-top{position:relative;z-index:2}
 /* Prueba: telón de terciopelo a los lados, como la entrada a un pasaje privado (?telon=1) */
-.lp.velvet{--vel:30,44,140;--veld:5,8,30}
-.lp.velvet .lp-hero::before{background:
-  radial-gradient(ellipse 45% 70% at 50% -5%,rgba(var(--neon-rgb),.16),transparent 70%),
-  repeating-linear-gradient(90deg,rgba(0,0,0,.7) 0,rgba(0,0,0,.25) 10px,rgba(160,190,255,.16) 21px,rgba(0,0,0,.3) 30px,rgba(0,0,0,.7) 42px) left top/max(110px,20vw) 100% no-repeat,
-  linear-gradient(90deg,rgb(var(--veld)),rgb(var(--vel)) 55%,rgba(var(--vel),0)) left top/max(110px,20vw) 100% no-repeat,
-  repeating-linear-gradient(90deg,rgba(0,0,0,.7) 0,rgba(0,0,0,.3) 12px,rgba(160,190,255,.16) 21px,rgba(0,0,0,.25) 32px,rgba(0,0,0,.7) 42px) right top/max(110px,20vw) 100% no-repeat,
-  linear-gradient(270deg,rgb(var(--veld)),rgb(var(--vel)) 55%,rgba(var(--vel),0)) right top/max(110px,20vw) 100% no-repeat,
-  linear-gradient(rgb(var(--veld)),rgba(var(--vel),.85) 46px,rgba(var(--vel),0) 90px)}
-.lp.velvet .lp-hero::after{content:"";position:absolute;top:-96px;height:14px;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-1;pointer-events:none;
-  background:radial-gradient(circle at 50% 0,rgba(var(--neon-rgb),.5),transparent 70%) 0 0/36px 14px repeat-x}
+.lp.velvet .lp-hero::before{background:linear-gradient(90deg,rgba(var(--lpb),.15) 0%,rgba(var(--lpb),.55) 30%,rgba(var(--lpb),.6) 70%,rgba(var(--lpb),.15) 100%),url(telon.jpg) center top/cover no-repeat}
 
 .lp-hero::before{content:"";position:absolute;top:-96px;bottom:0;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-1;pointer-events:none;
   background:linear-gradient(90deg,rgba(var(--lpb),.95) 0%,rgba(var(--lpb),.8) 38%,rgba(var(--lpb),.42) 70%,rgba(var(--lpb),.55) 100%),url(hero-bg.jpg) 70% 30%/cover no-repeat;
