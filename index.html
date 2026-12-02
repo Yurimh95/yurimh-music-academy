@@ -1901,6 +1901,15 @@ html[data-theme="light"] .lp-trial-b{text-shadow:none}
 .lp-sent{display:flex;gap:12px;align-items:center;padding:16px;border-radius:12px;border:1px solid rgba(var(--ok-rgb),.4);background:rgba(var(--ok-rgb),.08)}
 .lp-sent b{display:block;color:var(--strong)}
 @media (max-width:860px){.lp-contact .lp-card{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px}}
+/* Testimonios */
+.lp-testi{columns:3 280px;column-gap:16px}
+.lp-testi figure{break-inside:avoid;margin:0 0 16px;display:flex;flex-direction:column;gap:12px}
+.lp-testi figcaption{display:flex;gap:12px;align-items:center}
+.lp-testi figcaption b{display:block;color:var(--strong)}
+.lp-ini{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),var(--neon))}
+.lp-testi blockquote{margin:0}.lp-testi blockquote p{margin:0 0 10px;line-height:1.6}.lp-testi blockquote p:last-child{margin:0}
+.lp-testi blockquote p:first-child::before{content:"«"}.lp-testi blockquote p:last-child::after{content:"»"}
+.lp-tdate{font-size:12.5px}
 .lp-cta-b{display:flex;gap:10px;flex-wrap:wrap}
 .lp-end .lp-cta-b{justify-content:center}
 .lp-demo-k{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -2215,12 +2224,12 @@ const MODULE_LISTENING = 'Escucha analítica';
 
 /* ===================================================================== */
 const QUESTIONS = [
-  { k: 'highlights',       q: '¿Qué destacas del álbum/playlist/canción?' },
-  { k: 'likes',         q: '¿Qué te gusta?' },
-  { k: 'dislikes',       q: '¿Qué no te gusta?' },
-  { k: 'learned',     q: '¿Qué has aprendido?' },
-  { k: 'would_use', q: '¿Qué aprovecharías para alguno de tus grupos o tu música?' },
-  { k: 'would_never_use',         q: '¿Qué jamás usarías en uno de tus grupos o música?' }
+  { k: 'highlights',       q: '¿Qué destaca de esta música?' },
+  { k: 'likes',         q: '¿Qué funciona y por qué?' },
+  { k: 'dislikes',       q: '¿Qué no funciona y por qué?' },
+  { k: 'learned',     q: '¿Qué has descubierto que no sabías?' },
+  { k: 'would_use', q: '¿Qué recurso te llevarías a tu música?' },
+  { k: 'would_never_use',         q: '¿Qué no usarías nunca y por qué?' } // redacción de análisis, no de opinión (Yuri, 2026-12-02); las claves no cambian
 ];
 const KIND = { album: 'Álbum', song: 'Canción', playlist: 'Playlist' };
 
@@ -4985,6 +4994,12 @@ function viewLanding() {
     ['students', 'Grupo reducido', 'Plazas limitadas, para atender bien a cada uno.'],
     ['eye', 'Solo para miembros', 'Sin anuncios, sin perfiles públicos, sin curiosos.']
   ];
+  // Testimonios reales de alumnos (Yuri, 2026-12-02): sus palabras, solo con la ortografía corregida
+  const testis = [
+    ['Yann', 'Baterista de 3 bandas', 'Entre curros y bandas tengo poco tiempo, pero estoy consiguiendo sacar una continuidad a la práctica y al aprendizaje, y todo gracias a Yuri. ¡Entre las metodologías que está usando y la motivación que me transmite, todo va viento en popa!', '2026-11-24'],
+    ['Òscar', 'Guitarrista y productor', 'Esta app es ORO, Yuri. En serio, vas a cambiar a las personas. Gracias.', '2026-11-24'],
+    ['Sara', 'Guitarrista', 'Noto que ahora me fijo más en los pequeños detalles de las canciones, sobre todo de las que no conozco. Intento escuchar algo nuevo más abiertamente, fijándome en cosas que puedan gustarme, aunque el estilo en sí no me llame. También siento que es una manera de motivar a conocer diferentes estilos, y luego ya elegir personalmente si quieres seguir escuchando eso en tu tiempo libre o no.\n\nTambién me gusta poder conocer la historia de las canciones. Ese pequeño texto que pones en cada canción o playlist creo que es muy interesante.', '2026-11-29']
+  ];
   const feats = [
     ['listening', 'Escucha analítica', 'Escuchas elegidas por Yuri, con su contexto y seis preguntas. Tú respondes y él te explica lo que hay detrás.', 'Lo que más se usa'],
     ['feed', 'La comunidad', 'Compañeros que comparten lo que tocan: publicaciones, fotos, vídeos y stories, con sus comentarios y reacciones.', ''],
@@ -5012,7 +5027,7 @@ function viewLanding() {
     ['¿Cuánto cuestan las clases particulares?', `${CLASS_PRICE} la hora, y la primera clase es gratis. Lo habitual es una clase de 2 horas a la semana, que son ${CLASS_MONTH} al mes. La app completa entra en ese precio.`],
     ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
   ];
-  const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.k === 'highlights' ? '¿Qué destacas del tema?' : x.q)}</li>`).join(''); // en la ficha de ejemplo, «del tema» suena mejor
+  const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
   // Fuente del cartel oficial, solo para «PRIMERA CLASE GRATIS» (Google Fonts, solo esas letras)
   if (!$('#lpFont')) document.head.insertAdjacentHTML('beforeend', '<link id="lpFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;900&text=PRIMERACLSGTI%20&display=swap">');
   // Pruebas del distintivo «primera clase gratis» (Yuri elige): ?gratis=sello | cinta | linea
@@ -5062,6 +5077,10 @@ function viewLanding() {
     <section class="lp-sec lp-about lp-card"><img src="yuri.jpg" alt="Yuri" loading="lazy"><div><h2>Quién es Yuri</h2>
       <p>Profesor de guitarra, compositor y productor de bandas sonoras, con más de 20 años de experiencia. Su objetivo es formar músicos autónomos y creativos: no enseña solo técnica, sino a desarrollar tu propio criterio musical y a seguir creciendo por tu cuenta. En su academia acompaña a sus alumnos también fuera de clase y comparte la música que le ha formado como músico.</p>
       <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
+
+    <section class="lp-sec"><h2>Lo que dicen sus alumnos</h2>
+      <div class="lp-testi">${testis.map(([n, r, t, d]) => `<figure class="lp-card"><figcaption><span class="lp-ini" aria-hidden="true">${esc(n.slice(0, 1))}</span><span><b>${esc(n)}</b><span class="sub">${esc(r)}</span></span></figcaption>
+        <blockquote>${t.split('\n\n').map(x => `<p>${esc(x)}</p>`).join('')}</blockquote><span class="sub lp-tdate">${esc(fmtDate(d))}</span></figure>`).join('')}</div></section>
 
     <section class="lp-sec lp-price" id="lpPrice"><div class="lp-card lp-plan">
         <p class="lp-kicker">Acceso de miembro</p><h2>Miembro de la comunidad</h2>
