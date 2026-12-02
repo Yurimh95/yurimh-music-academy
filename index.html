@@ -1864,6 +1864,18 @@ img.lp-cover{object-fit:cover;width:86px;height:54px;background:var(--panel2)}
 html[data-theme="dark"] .lp{--lpb:5,11,28}
 .lp-hero{position:relative;isolation:isolate}
 .lp-top{position:relative;z-index:2}
+/* Prueba: telón de terciopelo a los lados, como la entrada a un pasaje privado (?telon=1) */
+.lp.velvet{--vel:30,44,140;--veld:5,8,30}
+.lp.velvet .lp-hero::before{background:
+  radial-gradient(ellipse 45% 70% at 50% -5%,rgba(var(--neon-rgb),.16),transparent 70%),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.7) 0,rgba(0,0,0,.25) 10px,rgba(160,190,255,.16) 21px,rgba(0,0,0,.3) 30px,rgba(0,0,0,.7) 42px) left top/max(110px,20vw) 100% no-repeat,
+  linear-gradient(90deg,rgb(var(--veld)),rgb(var(--vel)) 55%,rgba(var(--vel),0)) left top/max(110px,20vw) 100% no-repeat,
+  repeating-linear-gradient(90deg,rgba(0,0,0,.7) 0,rgba(0,0,0,.3) 12px,rgba(160,190,255,.16) 21px,rgba(0,0,0,.25) 32px,rgba(0,0,0,.7) 42px) right top/max(110px,20vw) 100% no-repeat,
+  linear-gradient(270deg,rgb(var(--veld)),rgb(var(--vel)) 55%,rgba(var(--vel),0)) right top/max(110px,20vw) 100% no-repeat,
+  linear-gradient(rgb(var(--veld)),rgba(var(--vel),.85) 46px,rgba(var(--vel),0) 90px)}
+.lp.velvet .lp-hero::after{content:"";position:absolute;top:-96px;height:14px;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 50% 0,rgba(var(--neon-rgb),.5),transparent 70%) 0 0/36px 14px repeat-x}
+
 .lp-hero::before{content:"";position:absolute;top:-96px;bottom:0;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-1;pointer-events:none;
   background:linear-gradient(90deg,rgba(var(--lpb),.95) 0%,rgba(var(--lpb),.8) 38%,rgba(var(--lpb),.42) 70%,rgba(var(--lpb),.55) 100%),url(hero-bg.jpg) 70% 30%/cover no-repeat;
   -webkit-mask-image:linear-gradient(#000 0%,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%)}
@@ -1872,7 +1884,7 @@ html[data-theme="dark"] .lp{--lpb:5,11,28}
 .lp-pricebox{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:6px 0 14px}.lp-pricebox .lp-amount{margin:0!important}
 .lp-pm{display:block;font-size:28px;font-weight:900;line-height:1;color:var(--strong)}
 .lp-ps{display:block;font-size:12px;color:var(--muted);margin-top:4px}
-.lp-trial{--tc:var(--neon);position:relative;flex:none;min-width:140px;padding:14px 24px;text-align:center;line-height:.9;color:var(--tc);border:2px solid var(--tc);clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);box-shadow:0 0 20px rgba(var(--neon-rgb),.7)}
+.lp-trial{--tc:var(--neon);font-family:'Montserrat',var(--font,system-ui),sans-serif;position:relative;flex:none;min-width:140px;padding:14px 24px;text-align:center;line-height:.9;color:var(--tc);border:2px solid var(--tc);clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);box-shadow:0 0 20px rgba(var(--neon-rgb),.7)}
 html[data-theme="light"] .lp-trial{--tc:var(--accent);box-shadow:0 0 16px rgba(var(--accent-rgb),.35)}
 .lp-trial-s{display:block;font-size:9px;font-weight:400;letter-spacing:.5px;opacity:.7}
 .lp-trial-b{display:block;font-size:30px;font-weight:900;letter-spacing:2px;margin-top:3px;text-shadow:0 0 25px rgba(var(--neon-rgb),.9)}
@@ -4988,7 +5000,10 @@ function viewLanding() {
     ['¿Hay edad mínima?', 'Ser miembro es solo para mayores de 18 años. Las clases particulares están abiertas a cualquier edad.']
   ];
   const q = QUESTIONS.map((x, i) => `<li><span class="lp-qn">${i + 1}</span>${esc(x.q)}</li>`).join('');
-  $('#app').innerHTML = `<div class="lp">
+  // Fuente del cartel oficial, solo para «PRIMERA CLASE GRATIS» (Google Fonts, solo esas letras)
+  if (!$('#lpFont')) document.head.insertAdjacentHTML('beforeend', '<link id="lpFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;900&text=PRIMERACLSGTI%20&display=swap">');
+  const velvet = /[?&]telon=1/.test(location.search);
+  $('#app').innerHTML = `<div class="lp${velvet ? ' velvet' : ''}">
     <header class="lp-top"><div class="lp-brand"><img src="logo.png" alt=""><b>${esc(APP_NAME)}</b></div>
       <div class="lp-top-r"><button class="btn sm" data-action="auth-mode" data-mode="login">Entrar</button></div></header>
 
