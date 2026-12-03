@@ -36,7 +36,7 @@ const { chromium } = require('playwright');
   ok(await p.locator('.lp a[href="https://www.instagram.com/yurimh_/"][target=_blank]').count() === 2, 'Enlace a su Instagram (en Quién es Yuri y abajo)');
   await shot(p, 'presentacion.png');
   // Así son las clases: 6 fotos que se amplían, con flechas, Esc y Atrás
-  ok(await p.locator('.lp-gal.d .lp-gph:visible').count() === 6 && await p.locator('.lp-gal.m').isHidden(), 'Galería de clases: 6 fotos (versión de ordenador)');
+  ok(await p.locator('.lp-gal.d .lp-gph:visible').count() === 6 && await p.locator('.lp-gal.d .lp-gtag').count() === 2 && await p.locator('.lp-gal.m').isHidden(), 'Galería de clases: 6 fotos (versión de ordenador)');
   await p.click('.lp-gal.d [data-i="3"]'); await p.waitForTimeout(150);
   ok(await p.locator('#lightbox.gal img[src="clases-4.jpg"]').count() === 1 && (await p.textContent('#lightbox .lb-count')) === '4 / 6', 'Al pulsar una foto se ve en grande');
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100);
