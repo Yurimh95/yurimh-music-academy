@@ -1902,8 +1902,9 @@ html[data-theme="light"] .lp-trial-b{text-shadow:none}
 .lp-sent b{display:block;color:var(--strong)}
 @media (max-width:860px){.lp-contact .lp-card{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px}}
 /* Testimonios */
-.lp-gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:dense;gap:12px}.lp-gal figure{margin:0;position:relative;border-radius:12px;overflow:hidden;border:1px solid rgba(var(--accent-rgb),.25);background:var(--panel)}.lp-gal img{display:block;width:100%;aspect-ratio:800/889;object-fit:cover}.lp-gal .tall{grid-row:span 2}.lp-gal .tall img{position:absolute;inset:0;height:100%;aspect-ratio:auto}
-@media (max-width:760px){.lp-gal{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.lp-gal{display:flex;flex-direction:column;gap:12px}.lp-grow{display:flex;gap:12px;align-items:flex-start}.lp-grow>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:12px}.lp-gal.m{display:none}
+.lp-gph{display:block;width:100%;padding:0;border:1px solid rgba(var(--accent-rgb),.25);border-radius:12px;overflow:hidden;background:var(--panel);cursor:zoom-in;transition:border-color .2s,box-shadow .2s}.lp-gph:hover,.lp-gph:focus-visible{border-color:var(--neon);box-shadow:var(--glow)}.lp-gph img{display:block;width:100%;height:auto}
+@media (max-width:760px){.lp-gal.d{display:none}.lp-gal.m{display:flex}.lp-gal,.lp-grow,.lp-grow>div{gap:8px}}
 .lp-testi{columns:3 280px;column-gap:16px}
 .lp-testi figure{break-inside:avoid;margin:0 0 16px;display:flex;flex-direction:column;gap:12px}
 .lp-testi figcaption{display:flex;gap:12px;align-items:center}
@@ -3910,6 +3911,31 @@ function phGrid(kind, owner, rowId, photos, cls = '') {
 const phOf = (type, row, cls = '') => row ? phGrid(PH_KIND_OF[type], type === 'dm_message' ? row.sender_id : row.author_id, row.id, phList(row), cls) : '';
 
 // Visor a pantalla completa: flechas, deslizar el dedo, teclado; Atrás/Esc/× lo cierran
+// Fotos sueltas (las de la presentación): mismo visor que las fotos de los posts, con flechas y deslizar
+function urlGalOpen(urls, i = 0) {
+  if ($('#lightbox') || !urls.length) return;
+  const many = urls.length > 1;
+  const lb = document.createElement('div');
+  lb.id = 'lightbox'; lb.className = 'lightbox gal'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Foto');
+  lb.innerHTML = `<button class="x" data-lb="close" aria-label="Cerrar">×</button>${many ? `<div class="lb-count" aria-live="polite"></div>
+    <button class="lb-nav prev" data-lb="prev" aria-label="Foto anterior">‹</button><button class="lb-nav next" data-lb="next" aria-label="Foto siguiente">›</button>` : ''}<img alt="">`;
+  const img = lb.querySelector('img'), count = lb.querySelector('.lb-count');
+  const show = () => { img.src = urls[i]; if (count) count.textContent = `${i + 1} / ${urls.length}`; };
+  lb._go = d => { if (!many) return; i = (i + d + urls.length) % urls.length; show(); };
+  lb.addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-lb]');
+    if (b && b.dataset.lb !== 'close') return lb._go(b.dataset.lb === 'prev' ? -1 : 1);
+    if (e.target === img) return;
+    lbClose();
+  });
+  let tx = null;
+  lb.addEventListener('touchstart', e => { tx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  lb.addEventListener('touchend', e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 50) lb._go(dx < 0 ? 1 : -1); });
+  document.body.appendChild(lb);
+  history.pushState({ ...(history.state || {}), modal: 1, lb: 1 }, '');
+  show();
+}
 function phOpen(el) {
   const g = el.closest('[data-ph-base]'); if (!g || $('#lightbox')) return;
   const base = g.dataset.phBase, keys = g.dataset.phKeys.split(',').filter(Boolean), many = keys.length > 1;
@@ -4973,6 +4999,7 @@ function viewAuth(mode = 'login', msg = null, join = null) {
    comunidad de miembros, para convencer al dudoso (claridad, pruebas y poco riesgo; nada de cuentas
    atrás). Tercera persona ("Yuri lee tus respuestas"). La app instalada y las pruebas van directas
    al inicio de sesión (landingSkip). Las piezas de la app (preguntas, medallas) se pintan en directo. */
+const LP_CLASS_PHOTOS = 6; // clases-1…6.jpg, en la galería «Así son las clases»
 const MEMBER_PRICE = '10 €', MEMBER_REFUND_DAYS = 7, CLASS_PRICE = '30 €', CLASS_MONTH = '240 €', YURI_INSTAGRAM = 'https://www.instagram.com/yurimh_/'; //  : el € no se separa del número; garantía (Yuri): devuelve el dinero si no convence
 // ?presentacion la enseña siempre, también en la app instalada o con la sesión abierta (Yuri, 2026-12-02: para verla en su móvil)
 let lpPreview = /[?&]presentacion(?:[=&]|$)/.test(location.search);
@@ -5083,8 +5110,8 @@ function viewLanding() {
       <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
 
     <section class="lp-sec lp-galsec"><h2>Así son las clases</h2>
-      <p class="lp-lead">Clases particulares por videollamada o en persona, cada uno con su guitarra.</p>
-      <div class="lp-gal">${[5, 1, 2, 6, 3, 4].map(n => `<figure${n > 4 ? ' class="tall"' : ''}><img src="clases-${n}.jpg" alt="Una clase de guitarra con Yuri" loading="lazy"></figure>`).join('')}</div></section>
+      <p class="lp-lead">Clases particulares por videollamada o en persona, con Yuri al otro lado.</p>
+      ${[['d', [[[5], [2, 3], [6]], [[1], [4]]]], ['m', [[[5], [6]], [[2], [3]], [[1]], [[4]]]]].map(([v, rows]) => `<div class="lp-gal ${v}">${rows.map(r => `<div class="lp-grow">${r.map(c => `<div style="flex-grow:${c.length > 1 ? .8 : 1}">${c.map(n => `<button type="button" class="lp-gph" data-action="lp-photo" data-i="${n - 1}" aria-label="Ampliar foto ${n} de ${LP_CLASS_PHOTOS}"><img src="clases-${n}.jpg" alt="Una clase con Yuri" loading="lazy"></button>`).join('')}</div>`).join('')}</div>`).join('')}</div>`).join('')}</section>
 
     <section class="lp-sec"><h2>Lo que dicen sus alumnos</h2>
       <div class="lp-testi">${testis.map(([n, r, t, d, ph]) => `<figure class="lp-card"><figcaption>${ph ? `<img class="lp-ini" src="${esc(ph)}" alt="" loading="lazy">` : `<span class="lp-ini" aria-hidden="true">${esc(n.slice(0, 1))}</span>`}<span><b>${esc(n)}</b><span class="sub">${esc(r)}</span></span></figcaption>
@@ -8581,6 +8608,7 @@ const actions = {
     viewAuth(mode, null, el.dataset.join || null); window.scrollTo(0, 0);
   },
   landing() { if ((history.state || {}).lp === 'auth') history.back(); else viewLanding(); },
+  'lp-photo'(el) { urlGalOpen(Array.from({ length: LP_CLASS_PHOTOS }, (_, n) => `clases-${n + 1}.jpg`), +el.dataset.i || 0); }, // fotos de las clases en grande
   'lp-contact'() { const c = $('#lpContact'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const i = $('#lpContactForm [name=name]'); if (i) i.focus({ preventScroll: true }); }, 500); } },
   async forgot() {
     const email = prompt('Escribe el email de tu cuenta y te enviaremos un enlace para crear una nueva contraseña:');

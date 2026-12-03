@@ -35,6 +35,17 @@ const { chromium } = require('playwright');
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Sin desbordarse a lo ancho');
   ok(await p.locator('.lp a[href="https://www.instagram.com/yurimh_/"][target=_blank]').count() === 2, 'Enlace a su Instagram (en Quién es Yuri y abajo)');
   await shot(p, 'presentacion.png');
+  // Así son las clases: 6 fotos que se amplían, con flechas, Esc y Atrás
+  ok(await p.locator('.lp-gal.d .lp-gph:visible').count() === 6 && await p.locator('.lp-gal.m').isHidden(), 'Galería de clases: 6 fotos (versión de ordenador)');
+  await p.click('.lp-gal.d [data-i="3"]'); await p.waitForTimeout(150);
+  ok(await p.locator('#lightbox.gal img[src="clases-4.jpg"]').count() === 1 && (await p.textContent('#lightbox .lb-count')) === '4 / 6', 'Al pulsar una foto se ve en grande');
+  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100);
+  ok(await p.locator('#lightbox img[src="clases-5.jpg"]').count() === 1, 'Las flechas pasan a la siguiente');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  ok(await p.locator('#lightbox').count() === 0 && await p.locator('.lp').count() === 1, 'Esc la cierra y sigue la presentación');
+  await p.click('.lp-gal.d [data-i="0"]'); await p.waitForTimeout(150);
+  await p.goBack(); await p.waitForTimeout(300);
+  ok(await p.locator('#lightbox').count() === 0 && await p.locator('.lp').count() === 1, 'Atrás la cierra sin salir de la presentación');
   await p.click('.lp-hero [data-join=member]'); await p.waitForTimeout(200);
   ok(await p.locator('#authForm[data-mode=register]').count() === 1 && await p.locator('input[name=join][value=member]').isChecked(), 'Unirme: registro con "Ser miembro" marcado');
   ok((await p.textContent('#authForm')).includes('10 € al mes') && !(await p.textContent('#authForm')).includes('gratis'), 'El registro dice 10 € al mes, sin mes gratis');
