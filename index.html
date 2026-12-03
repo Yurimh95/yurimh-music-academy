@@ -1872,7 +1872,9 @@ html[data-theme="dark"] .lp{--lpb:5,11,28}
   background:linear-gradient(90deg,rgba(var(--lpb),.1) 0%,rgba(var(--lpb),.55) 28%,rgba(var(--lpb),.62) 72%,rgba(var(--lpb),.1) 100%),url(telon.jpg) center top/100% 100% no-repeat;
   -webkit-mask-image:linear-gradient(#000 0%,#000 50%,rgba(0,0,0,.4) 78%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 50%,rgba(0,0,0,.4) 78%,transparent 100%)}
 /* Móvil (2026-12-03, Yuri: solo se veía el hueco negro del centro): el telón más estrecho, para que las dos cortinas queden a los lados, y un brillo azul de la marca detrás del título */
-@media (max-width:860px){.lp::before{height:min(100svh,100%);background:radial-gradient(ellipse 70% 38% at 50% 30%,rgba(var(--accent-rgb),.2),transparent 70%),linear-gradient(90deg,rgba(var(--lpb),0) 0%,rgba(var(--lpb),.3) 22%,rgba(var(--lpb),.5) 50%,rgba(var(--lpb),.3) 78%,rgba(var(--lpb),0) 100%),url(telon.jpg) center top/170% 100% no-repeat}}
+@media (max-width:860px){.lp::before{height:min(100svh,100%);background:radial-gradient(ellipse 70% 38% at 50% 30%,rgba(var(--accent-rgb),.2),transparent 70%),linear-gradient(90deg,rgba(var(--lpb),.1) 0%,rgba(var(--lpb),.5) 22%,rgba(var(--lpb),.62) 50%,rgba(var(--lpb),.5) 78%,rgba(var(--lpb),.1) 100%),url(telon.jpg) center top/170% 100% no-repeat}
+  .lp-hero h1,.lp-hero .lp-kicker{text-shadow:0 1px 2px rgba(var(--lpb),.95),0 0 14px rgba(var(--lpb),.9),0 0 28px rgba(var(--lpb),.7)}
+  .lp-hero .lp-lead{border-radius:24px;background:rgba(var(--lpb),.32);box-shadow:0 0 22px 14px rgba(var(--lpb),.32);text-shadow:0 1px 2px rgba(var(--lpb),.9)}}
 /* Precio de las clases como en el cartel oficial de Yuri */
 .lp-pricebox{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:6px 0 14px}.lp-pricebox .lp-amount{margin:0!important}
 .lp-pm{display:block;font-size:28px;font-weight:900;line-height:1;color:var(--strong)}
