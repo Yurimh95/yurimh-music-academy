@@ -1902,6 +1902,8 @@ html[data-theme="light"] .lp-trial-b{text-shadow:none}
 .lp-sent b{display:block;color:var(--strong)}
 @media (max-width:860px){.lp-contact .lp-card{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px}}
 /* Testimonios */
+.lp-gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:dense;gap:12px}.lp-gal figure{margin:0;position:relative;border-radius:12px;overflow:hidden;border:1px solid rgba(var(--accent-rgb),.25);background:var(--panel)}.lp-gal img{display:block;width:100%;aspect-ratio:800/889;object-fit:cover}.lp-gal .tall{grid-row:span 2}.lp-gal .tall img{position:absolute;inset:0;height:100%;aspect-ratio:auto}
+@media (max-width:760px){.lp-gal{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 .lp-testi{columns:3 280px;column-gap:16px}
 .lp-testi figure{break-inside:avoid;margin:0 0 16px;display:flex;flex-direction:column;gap:12px}
 .lp-testi figcaption{display:flex;gap:12px;align-items:center}
@@ -4998,8 +5000,8 @@ function viewLanding() {
   ];
   // Testimonios reales de alumnos (Yuri, 2026-12-02): sus palabras, solo con la ortografía corregida
   const testis = [
-    ['Yann', 'Baterista de 3 bandas', 'Entre curros y bandas tengo poco tiempo, pero estoy consiguiendo sacar una continuidad a la práctica y al aprendizaje, y todo gracias a Yuri. Entre las metodologías que está usando y la motivación que me transmite, ¡todo va viento en popa!', '2026-11-24'],
-    ['Òscar', 'Guitarrista y productor', 'Esta app es ORO, Yuri. En serio, vas a cambiar a las personas. Gracias.', '2026-11-24'],
+    ['Yann', 'Baterista de 3 bandas', 'Entre curros y bandas tengo poco tiempo, pero estoy consiguiendo sacar una continuidad a la práctica y al aprendizaje, y todo gracias a Yuri. Entre las metodologías que está usando y la motivación que me transmite, ¡todo va viento en popa!', '2026-11-24', 'testi-yann.jpg'],
+    ['Òscar', 'Guitarrista y productor', 'Esta app es ORO, Yuri. En serio, vas a cambiar a las personas. Gracias.', '2026-11-24', 'testi-oscar.jpg'],
     ['Sara', 'Guitarrista', 'Noto que ahora me fijo más en los pequeños detalles de las canciones, sobre todo de las que no conozco. Intento escuchar algo nuevo más abiertamente, fijándome en cosas que puedan gustarme, aunque el estilo en sí no me llame. También siento que es una manera de motivar a conocer diferentes estilos, y luego ya elegir personalmente si quieres seguir escuchando eso en tu tiempo libre o no.\n\nTambién me gusta poder conocer la historia de las canciones. Ese pequeño texto que pones en cada canción o playlist creo que es muy interesante.', '2026-11-29', 'testi-sara.jpg']
   ];
   const feats = [
@@ -5079,6 +5081,10 @@ function viewLanding() {
     <section class="lp-sec lp-about lp-card"><img src="yuri.jpg" alt="Yuri" loading="lazy"><div><h2>Quién es Yuri</h2>
       <p>Profesor de guitarra, compositor y productor de bandas sonoras, con más de 20 años de experiencia. Su objetivo es formar músicos autónomos y creativos: no enseña solo técnica, sino a desarrollar tu propio criterio musical y a seguir creciendo por tu cuenta. En su academia acompaña a sus alumnos también fuera de clase y comparte la música que le ha formado como músico.</p>
       <a class="btn lp-ig" href="${YURI_INSTAGRAM}" target="_blank" rel="noopener">${ic('insta')} Instagram de Yuri</a></div></section>
+
+    <section class="lp-sec lp-galsec"><h2>Así son las clases</h2>
+      <p class="lp-lead">Clases particulares por videollamada o en persona, cada uno con su guitarra.</p>
+      <div class="lp-gal">${[5, 1, 2, 6, 3, 4].map(n => `<figure${n > 4 ? ' class="tall"' : ''}><img src="clases-${n}.jpg" alt="Una clase de guitarra con Yuri" loading="lazy"></figure>`).join('')}</div></section>
 
     <section class="lp-sec"><h2>Lo que dicen sus alumnos</h2>
       <div class="lp-testi">${testis.map(([n, r, t, d, ph]) => `<figure class="lp-card"><figcaption>${ph ? `<img class="lp-ini" src="${esc(ph)}" alt="" loading="lazy">` : `<span class="lp-ini" aria-hidden="true">${esc(n.slice(0, 1))}</span>`}<span><b>${esc(n)}</b><span class="sub">${esc(r)}</span></span></figcaption>
