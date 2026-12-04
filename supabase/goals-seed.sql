@@ -91,7 +91,7 @@ from (values
   (14, 50, 'String skipping', 'Tocas punteos que saltan de una cuerda a otra no contigua con púa alterna, sin perder el ritmo.'),
   (15, 10, 'La estructura de una canción', 'Identificas las partes de una canción (intro, estrofa, estribillo, puente, solo, outro) y las usas al tocar y componer.'),
   (15, 20, 'Analizar canciones', 'Escuchas una canción y explicas cómo está hecha: sus acordes, su melodía, su arreglo y qué hace que funcione.'),
-  (16, 10, 'Armonizar una melodía', 'Partiendo de una melodía, eliges los acordes que la acompañan y pruebas varias armonizaciones distintas.'),
+  (16, 10, 'Ponerle acordes a una melodía', 'Partiendo de una melodía, eliges los acordes que la acompañan y pruebas varias armonizaciones distintas.'),
   (16, 20, 'Componer una canción completa', 'Compones un tema propio con estructura, progresión y melodía (con letra o instrumental).'),
   (18, 10, 'Trabajar con un DAW', 'Creas, editas y organizas un proyecto en un DAW (Cubase u otro).'),
   (18, 20, 'Grabar tu guitarra', 'Grabas tu guitarra con buen sonido, por línea con simuladores o con micrófono.'),
