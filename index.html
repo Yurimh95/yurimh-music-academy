@@ -4980,7 +4980,7 @@ function viewAuth(mode = 'login', msg = null, join = null) {
     ${msg ? `<div class="msg ${msg.type}">${esc(msg.text)}</div>` : ''}
     <form id="authForm" data-mode="${mode}" class="stack" autocomplete="on">
       ${reg ? `<div class="f">Qué buscas<div class="join-pick" role="radiogroup">
-        <label class="join-opt"><input type="radio" name="join" value="class" ${pick === 'class' ? 'checked' : ''}><span><b>Clases particulares</b><small>Clases personalizadas con Yuri, online o en persona, y un seguimiento cercano de tu evolución. Con acceso completo a la academia y a su comunidad. La primera clase es gratis.</small></span></label>
+        <label class="join-opt"><input type="radio" name="join" value="class" ${pick === 'class' ? 'checked' : ''}><span><b>Clases particulares</b><small>Clases personalizadas con Yuri, online o en persona, y un seguimiento cercano de tu evolución. Con acceso completo a la academia y a todas sus herramientas. La primera clase es gratis.</small></span></label>
         <label class="join-opt"><input type="radio" name="join" value="member" ${pick === 'member' ? 'checked' : ''}><span><b>Ser miembro de la comunidad</b><small>Acceso a la comunidad, sin clases: el análisis de grandes obras guiado por Yuri, que lee personalmente tus respuestas, junto a un círculo privado de músicos. ${MEMBER_PRICE} al mes, sin permanencia. Solo mayores de 18.</small></span></label>
       </div></div>
       <label class="f">Nombre<input type="text" name="name" required maxlength="60" autocomplete="name" placeholder="Cómo quieres que te vea tu profesor"></label>
