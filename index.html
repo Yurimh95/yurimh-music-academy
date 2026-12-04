@@ -10432,7 +10432,7 @@ async function diplomaCanvas(sid, bk) {
   const foot = (x, big, font, small) => { text(big, x, 1478, font, INK); c.fillStyle = 'rgba(20,32,61,.55)'; c.fillRect(x - 290, 1500, 580, 2); text(small, x, 1548, `500 28px ${CIN}`, INK2, 6); };
   foot(600, DIPL_SIGNER, fitFont(DIPL_SIGNER, `italic 600 {s}px ${GAR}`, 80, 600), 'PROFESOR');
   foot(W - 600, diplomaDate(b.at), `italic 500 60px ${GAR}`, 'FECHA');
-  // Sello: borde dentado, anillos, el nombre de la academia alrededor y el año en el centro
+  // Sello: borde dentado, anillos, el nombre de la academia alrededor y el logo en el centro
   c.save(); c.translate(W / 2, 1452);
   c.shadowColor = 'rgba(80,55,15,.35)'; c.shadowBlur = 18; c.shadowOffsetY = 6;
   c.beginPath(); for (let i = 0; i <= 96; i++) { const a = i * Math.PI / 48, r = i % 2 ? 128 : 137; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath();
@@ -10443,8 +10443,16 @@ async function diplomaCanvas(sid, bk) {
   c.font = `700 21px ${CIN}`; c.fillStyle = 'rgba(80,55,15,.9)'; c.textAlign = 'center'; c.textBaseline = 'middle';
   const step = Math.PI * 2 / legend.length;
   [...legend].forEach((ch, i) => { c.save(); c.rotate(-Math.PI / 2 + i * step); c.translate(0, -99); c.fillText(ch, 0, 0); c.restore(); });
-  c.font = `700 44px ${CIN}`; c.fillStyle = 'rgba(80,55,15,.92)'; c.fillText((b.at || new Date().toISOString()).slice(0, 4), 0, 2);
   c.restore();
+  // En el centro, el logo (la silueta del guitarrista) grabado en el oro (Yuri, 2026-12-04: ni el año ni una "Y")
+  const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
+  if (logo) {
+    const LS = 150, o = document.createElement('canvas'); o.width = o.height = LS; const oc = o.getContext('2d'); oc.drawImage(logo, 0, 0, LS, LS);
+    const d = oc.getImageData(0, 0, LS, LS); // la silueta es blanca sobre azul: el rojo la separa del fondo
+    for (let i = 0; i < d.data.length; i += 4) { const a = Math.max(0, Math.min(1, (d.data[i] - 170) / 70)); d.data[i] = 70; d.data[i + 1] = 48; d.data[i + 2] = 12; d.data[i + 3] = a * 235; }
+    oc.putImageData(d, 0, 0); oc.globalCompositeOperation = 'destination-in'; oc.beginPath(); oc.arc(LS / 2, LS / 2, LS / 2 - 4, 0, Math.PI * 2); oc.fill();
+    c.save(); c.shadowColor = 'rgba(255,240,190,.6)'; c.shadowOffsetX = 1.5; c.shadowOffsetY = 1.5; c.drawImage(o, W / 2 - LS / 2, 1452 - LS / 2 + 4); c.restore();
+  }
   return cv;
 }
 // PDF de una página con una imagen JPEG a toda la hoja (A4 apaisado: 842 × 595 puntos)
