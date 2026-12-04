@@ -10370,7 +10370,7 @@ function diplomaName(sid) {
   const s = sid === (S.user && S.user.id) ? S.profile : (S.students || []).find(x => x.id === sid);
   return ((s && s.display_name) || whoName(sid) || '').trim();
 }
-const DIPL_SEAL = 'laurel'; // centro del sello: 'laurel' (Yuri, 2026-12-04) o 'logo'
+const DIPL_SEAL = 'laurel-star'; // centro del sello (Yuri, 2026-12-04): laurel con estrella; también 'laurel' o 'logo'
 const DIPL_SIGNER = 'Yuri Moreno Hidalgo'; // nombre formal completo (Yuri)
 const DIPL_W = 2480, DIPL_H = 1754; // A4 apaisado (~212 ppp)
 // Aspecto de título honorífico (pergamino, tinta y oro, Cinzel y Garamond) con un texto normal (Yuri, 2026-12-04):
