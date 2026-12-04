@@ -69,7 +69,7 @@ const path = require('path'), fs = require('fs');
   const db2 = JSON.parse(JSON.stringify(db));
   db2.goals_done.push({ id: 'gd10', goal_id: 'g4', student_id: 's1', done_at: '2026-12-04T10:00:00Z', seen_at: null });
   p = await open('s1', db2); await w(p, 400);
-  ok(await p.locator('.modal .celebrate').count() === 1 && (await p.textContent('.modal')).includes('¡Has conseguido el diploma de Bandas Sonoras para Medios Audiovisuales!') && await p.locator('.modal [data-action=diploma][data-b=composition]').count() === 1, 'La celebración anuncia el diploma nuevo con su botón');
+  ok(await p.locator('.modal .celebrate').count() === 1 && (await p.textContent('.modal')).includes('¡Has conseguido el diploma de Composición!') && await p.locator('.modal [data-action=diploma][data-b=composition]').count() === 1, 'La celebración anuncia el diploma nuevo con su botón');
   ok(!(await p.textContent('.modal')).includes('diploma de Guitarra'), 'No repite el diploma que ya tenía');
   await p.locator('.modal').screenshot({ path: path.join(__dirname, 'shots', 'diploma-celebracion.png') });
   await p.context().close();
