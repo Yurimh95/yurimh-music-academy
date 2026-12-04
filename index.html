@@ -10446,19 +10446,20 @@ async function diplomaCanvas(sid, bk) {
   [...legend].forEach((ch, i) => { c.save(); c.rotate(-Math.PI / 2 + i * step); c.translate(0, -99); c.fillText(ch, 0, 0); c.restore(); });
   c.restore();
   // En el centro, el logo (la silueta del guitarrista) grabado en el oro (Yuri, 2026-12-04: ni el año ni una "Y")
-  if ((window.__DIPL_SEAL || DIPL_SEAL) === 'laurel') { diplomaLaurel(c, W / 2, 1452); return cv; }
+  const seal = window.__DIPL_SEAL || DIPL_SEAL;
+  if (seal.startsWith('laurel')) { diplomaLaurel(c, W / 2, 1452, seal === 'laurel-star'); return cv; }
   const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
   if (logo) {
     const LS = 150, o = document.createElement('canvas'); o.width = o.height = LS; const oc = o.getContext('2d'); oc.drawImage(logo, 0, 0, LS, LS);
     const d = oc.getImageData(0, 0, LS, LS); // la silueta es blanca sobre azul: el rojo la separa del fondo
-    for (let i = 0; i < d.data.length; i += 4) { const a = Math.max(0, Math.min(1, (d.data[i] - 170) / 70)); d.data[i] = 70; d.data[i + 1] = 48; d.data[i + 2] = 12; d.data[i + 3] = a * 235; }
+    for (let i = 0; i < d.data.length; i += 4) { const a = Math.max(0, Math.min(1, (d.data[i] - 170) / 70)); d.data[i] = 125; d.data[i + 1] = 88; d.data[i + 2] = 28; d.data[i + 3] = a * 128; } // mismo poco contraste que el laurel
     oc.putImageData(d, 0, 0); oc.globalCompositeOperation = 'destination-in'; oc.beginPath(); oc.arc(LS / 2, LS / 2, LS / 2 - 4, 0, Math.PI * 2); oc.fill();
-    c.save(); c.shadowColor = 'rgba(255,240,190,.6)'; c.shadowOffsetX = 1.5; c.shadowOffsetY = 1.5; c.drawImage(o, W / 2 - LS / 2, 1452 - LS / 2 + 4); c.restore();
+    c.save(); c.shadowColor = 'rgba(255,244,205,.75)'; c.shadowOffsetX = 1.4; c.shadowOffsetY = 1.4; c.drawImage(o, W / 2 - LS / 2, 1452 - LS / 2 + 4); c.restore();
   }
   return cv;
 }
 // Corona de laurel completa grabada en el centro del sello: dos ramas que suben desde un lazo y casi se cierran arriba (sin estrella)
-function diplomaLaurel(c, x, y) {
+function diplomaLaurel(c, x, y, star) {
   // Poco contraste (Yuri): un oro algo más hondo que el del sello, con brillo debajo, como repujado en el metal
   const DARK = 'rgba(125,88,28,.5)', R = 56;
   c.save(); c.translate(x, y + 2); c.fillStyle = DARK; c.strokeStyle = DARK; c.lineCap = 'round';
@@ -10480,6 +10481,7 @@ function diplomaLaurel(c, x, y) {
   for (const s of [1, -1]) { c.beginPath(); c.ellipse(s * 8, R + 1, 8, 4.5, s * 0.5, 0, Math.PI * 2); c.stroke();
     c.beginPath(); c.moveTo(s * 2, R + 3); c.quadraticCurveTo(s * 8, R + 12, s * 13, R + 17); c.stroke(); }
   c.beginPath(); c.arc(0, R + 1, 3, 0, Math.PI * 2); c.fill();
+  if (star) { c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 9 : 22, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r - 2); } c.closePath(); c.fill(); }
   c.restore();
 }
 // PDF de una página con una imagen JPEG a toda la hoja (A4 apaisado: 842 × 595 puntos)
