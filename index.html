@@ -10254,7 +10254,7 @@ const stageTitle = n => (S.goalStages.find(s => s.stage === n) || {}).title || '
 // Bloques independientes (2026-12-04, Yuri): se pueden hacer a la vez y cada uno numera sus etapas desde el 1.
 // `stage` sigue siendo un número único (orden); lo que se enseña es `stageNo(n)`, la posición dentro de su bloque.
 // `s` = nombre corto (selectores y resúmenes); `full` = nombre en el diploma si es distinto de `t`.
-const GOAL_BLOCKS = [{ k: 'guitar', t: 'El Arte de la Guitarra', s: 'Guitarra', i: 'guitar' }, { k: 'composition', t: 'Composición', s: 'Composición', i: 'score' },
+const GOAL_BLOCKS = [{ k: 'guitar', t: 'El Arte de la Guitarra', s: 'Guitarra', i: 'guitar' }, { k: 'composition', t: 'Composición Musical', s: 'Composición', i: 'score' },
   { k: 'soundtrack', t: 'Bandas Sonoras para Medios Audiovisuales', s: 'Bandas sonoras', i: 'clapper' }, { k: 'production', t: 'Producción Musical y Mezcla', s: 'Producción', i: 'faders' }];
 const stageBlock = n => { const s = S.goalStages.find(x => x.stage === n); return (s && s.block) || 'guitar'; };
 const stageNums = () => [...new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage).concat(S.goalStages.map(s => s.stage)))].sort((a, b) => a - b);
