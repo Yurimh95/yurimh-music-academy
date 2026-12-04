@@ -119,7 +119,7 @@ const navTo = async (p, s) => {
   await goto(p,'board');
   ok((await p.locator('.card.post').count())===3, 'Profe ve los 3 avisos');
   const c1 = (await p.textContent('.card.post:has-text("Clase del jueves")')).replace(/\s+/g,' ');
-  ok(c1.includes('Fijado')&&c1.includes('Leído 1/2')&&c1.includes('Todos los alumnos'), 'Aviso general: fijado, Leído 1/2');
+  ok(c1.includes('Fijado')&&c1.includes('Leído 1/2')&&c1.includes('Todos (alumnos y miembros)'), 'Aviso general: fijado, Leído 1/2');
   ok((await p.textContent('.card.post:has-text("Solo para Marta")')).includes('Leído 0/1'), 'Aviso individual: Leído 0/1');
   await p.click('.card.post:has-text("Clase del jueves") .post-reads summary');
   const mt = (await p.textContent('.card.post:has-text("Clase del jueves") .post-reads')).replace(/\s+/g,' ');
@@ -129,7 +129,7 @@ const navTo = async (p, s) => {
   ok(await p.locator('#pickBox').isHidden(), 'Selector de alumnos oculto con "Todos"');
   await p.fill('#postForm [name=title]','Concierto de fin de curso'); await p.fill('#postForm [name=body]','Apuntaos aquí');
   await p.check('#postForm [name=audience][value=selected]');
-  ok(await p.locator('#pickBox').isVisible(), 'Selector visible con "Alumnos concretos"');
+  ok(await p.locator('#pickBox').isVisible(), 'Selector visible con "Personas concretas"');
   ok(await p.locator('#pickBox input[name=pick]').count()===2, 'Solo alumnos aprobados seleccionables (2)');
   await p.click('#postForm button[type=submit]'); await p.waitForTimeout(150);
   ok((await p.textContent('#toast')).includes('al menos un alumno'), 'No deja publicar sin destinatarios');

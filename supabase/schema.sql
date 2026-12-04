@@ -95,6 +95,25 @@ as $$
   );
 $$;
 
+-- Alumno con clases (no miembro). Security definer, como is_approved, para usarla en RLS sin recursión.
+-- plpgsql porque profiles.membership se añade más abajo (sección Miembros) y sql validaría la columna ya aquí.
+create or replace function public.is_class_student()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return exists (
+    select 1 from public.profiles
+    where id = auth.uid() and approved and membership is null
+  );
+end;
+$$;
+revoke execute on function public.is_class_student() from public, anon;
+grant execute on function public.is_class_student() to authenticated;
+
 -- =====================================================================
 --  MÓDULO: ESCUCHA ANALÍTICA  (prefijo listening_)
 -- =====================================================================
@@ -289,6 +308,9 @@ create table if not exists public.board_posts (
   updated_at timestamptz not null default now()
 );
 create index if not exists board_posts_created_idx on public.board_posts (created_at desc);
+-- Avisos "para todos" solo para alumnos con clases (2026-12-04, Yuri): con audience = 'all' y
+-- for_members = false no lo ven ni lo reciben los miembros (profiles.membership = 'member').
+alter table public.board_posts add column if not exists for_members boolean not null default true;
 
 create table if not exists public.board_recipients (
   post_id    uuid not null references public.board_posts(id) on delete cascade,
@@ -341,7 +363,7 @@ create policy board_posts_student_select on public.board_posts
   using (
     public.is_approved()
     and (
-      audience = 'all'
+      (audience = 'all' and (for_members or public.is_class_student()))
       or exists (
         select 1 from public.board_recipients r
         where r.post_id = board_posts.id and r.student_id = auth.uid()
@@ -1073,7 +1095,7 @@ begin
   -- En los avisos, a quien se menciona le llega "te ha mencionado" en vez de "nuevo aviso" (solo si el aviso es para él)
   if tg_table_name = 'board_posts' then            -- aviso para todos
     if new.audience = 'all' then
-      for r in select id from public.profiles where role = 'student' and approved loop
+      for r in select id from public.profiles where role = 'student' and approved and (new.for_members or membership is null) loop
         perform public.notify(r.id, case when r.id in (select public.mention_ids(new.body)) then 'mention_board' else 'board_post' end,
                               new.author_id, new.id, new.title);
       end loop;

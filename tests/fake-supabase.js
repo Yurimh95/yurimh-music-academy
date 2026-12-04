@@ -81,7 +81,7 @@
     return u!==me && !!pm && pm.approved && pm.role==='student' && !!pu && pu.approved && pu.role==='student'
       && !blockedEither(me,u) && (hasActivity(u) || dmBetween(me,u)); };
   window.__canSeeProfile = canSeeProfile; // para las pruebas
-  const postVisibleToMe = post => isTeacher() || (isApproved() && (post.audience==='all' || DB.board_recipients.some(r=>r.post_id===post.id && r.student_id===me)));
+  const postVisibleToMe = post => isTeacher() || (isApproved() && ((post.audience==='all' && (post.for_members!==false || P().membership!=='member')) || DB.board_recipients.some(r=>r.post_id===post.id && r.student_id===me)));
 
   const canRead = {
     profiles: r => r.id===me || isTeacher(),
@@ -259,7 +259,7 @@
     if(table==='goals_done'){ const g=DB.goals_items.find(x=>x.id===row.goal_id)||{}; notify(row.student_id,'goal',me,row.goal_id,(g.title||'').slice(0,160)); }
     const teachers=()=>DB.profiles.filter(p=>p.role==='teacher'&&p.approved).map(p=>p.id);
     const approvedIds=ids=>ids.filter(u=>DB.profiles.some(p=>p.id===u&&p.approved));
-    if(table==='board_posts' && row.audience==='all') DB.profiles.filter(p=>p.role==='student'&&p.approved).forEach(p=>notify(p.id,mentionIds(row.body).includes(p.id)?'mention_board':'board_post',row.author_id,row.id,row.title));
+    if(table==='board_posts' && row.audience==='all') DB.profiles.filter(p=>p.role==='student'&&p.approved&&(row.for_members!==false||p.membership!=='member')).forEach(p=>notify(p.id,mentionIds(row.body).includes(p.id)?'mention_board':'board_post',row.author_id,row.id,row.title));
     if(table==='board_recipients'){ const bp=DB.board_posts.find(p=>p.id===row.post_id)||{}; notify(row.student_id,mentionIds(bp.body).includes(row.student_id)?'mention_board':'board_post',bp.author_id,bp.id,bp.title); }
     if(table==='feed_posts') approvedIds(mentionIds(row.body)).filter(u=>!blockedBy(u,row.author_id)).forEach(u=>notify(u,'mention_feed',row.author_id,row.id,mentionPlain(row.body).slice(0,120)));
     // Respuestas en hilo: 'reply_feed' / 'reply_listening' al autor del comentario raíz (si no ha bloqueado y, en escuchas, si aún la ve)

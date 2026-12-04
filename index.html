@@ -2912,7 +2912,7 @@ const unreadCount = () => { const rs = myReadSet(); return S.posts.filter(p => !
 const postSort = (a, b) => (Number(b.pinned) - Number(a.pinned)) || b.created_at.localeCompare(a.created_at);
 function postRecipients(p) { // (profesor) alumnos que deben recibirlo
   const ok = S.students.filter(s => s.approved);
-  if (p.audience === 'all') return ok;
+  if (p.audience === 'all') return p.for_members === false ? ok.filter(s => !isMember(s)) : ok;
   const ids = new Set(S.recipients.filter(r => r.post_id === p.id).map(r => r.student_id));
   return ok.filter(s => ids.has(s.id));
 }
@@ -5896,7 +5896,7 @@ function postCard(p, isNew) {
       <button class="btn sm" data-action="toggle-pin" data-id="${p.id}">${p.pinned ? 'Quitar de fijados' : 'Fijar arriba'}</button>
       <button class="btn sm danger" data-action="delete-post" data-id="${p.id}">Eliminar</button></div>`;
     reads = `<details class="post-reads">
-      <summary class="chips"><span class="chip">${p.audience === 'all' ? 'Todos los alumnos' : `${r.rec.length} alumno${r.rec.length === 1 ? '' : 's'}`}</span><span class="chip ${r.rec.length && r.read === r.rec.length ? 'ok' : ''}">Leído ${r.read}/${r.rec.length} ▾</span></summary>
+      <summary class="chips"><span class="chip">${p.audience === 'all' ? (p.for_members === false ? 'Solo alumnos con clases' : 'Todos (alumnos y miembros)') : `${r.rec.length} alumno${r.rec.length === 1 ? '' : 's'}`}</span><span class="chip ${r.rec.length && r.read === r.rec.length ? 'ok' : ''}">Leído ${r.read}/${r.rec.length} ▾</span></summary>
       ${r.rec.length ? `<div class="chips">${r.rec.map(s => `<span class="chip ${r.readIds.has(s.id) ? 'ok' : ''}">${r.readIds.has(s.id) ? '✔ ' : '○ '}${esc(s.display_name)}</span>`).join('')}</div>`
         : '<div class="sub">Este aviso no tiene destinatarios.</div>'}
     </details>`;
@@ -5971,7 +5971,8 @@ function postFormModal(id) {
   const p = id ? S.posts.find(x => x.id === id) : null;
   const ok = S.students.filter(s => s.approved);
   const sel = new Set(p ? S.recipients.filter(r => r.post_id === p.id).map(r => r.student_id) : []);
-  const aud = p ? p.audience : 'all';
+  // Destinatarios (2026-12-04, Yuri): "classes" = para todos los alumnos con clases, sin miembros (audience 'all' + for_members false)
+  const aud = !p ? 'all' : p.audience === 'all' && p.for_members === false ? 'classes' : p.audience;
   if (p) phDraftSet('board', phList(p), 'board', p.author_id, p.id); else phClear('board');
   openModal(`
     <div class="modal-head"><h2>${p ? 'Editar aviso' : 'Nuevo aviso'}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
@@ -5981,12 +5982,13 @@ function postFormModal(id) {
       <div class="f">Fotos <span class="sub">(opcional, hasta ${PH_MAX.board})</span>${phStrip('board')}<div class="ph-row">${phPicker('board', PH_MAX.board, 'Añadir fotos')}</div></div>
       <div class="f">Destinatarios
         <div class="radios">
-          <label class="chk"><input type="radio" name="audience" value="all" ${aud === 'all' ? 'checked' : ''}> Todos los alumnos</label>
-          <label class="chk"><input type="radio" name="audience" value="selected" ${aud === 'selected' ? 'checked' : ''}> Alumnos concretos</label>
+          <label class="chk"><input type="radio" name="audience" value="all" ${aud === 'all' ? 'checked' : ''}> Todos (alumnos y miembros)</label>
+          <label class="chk"><input type="radio" name="audience" value="classes" ${aud === 'classes' ? 'checked' : ''}> Solo alumnos con clases</label>
+          <label class="chk"><input type="radio" name="audience" value="selected" ${aud === 'selected' ? 'checked' : ''}> Personas concretas</label>
         </div>
       </div>
       <div id="pickBox" class="pickbox" ${aud === 'selected' ? '' : 'hidden'}>
-        ${ok.length ? ok.map(s => `<label class="chk"><input type="checkbox" name="pick" value="${s.id}" ${sel.has(s.id) ? 'checked' : ''}> ${esc(s.display_name)}</label>`).join('') : '<span class="sub">No hay alumnos aprobados.</span>'}
+        ${ok.length ? ok.map(s => `<label class="chk"><input type="checkbox" name="pick" value="${s.id}" ${sel.has(s.id) ? 'checked' : ''}> ${esc(s.display_name)}${isMember(s) ? ' <span class="sub">(miembro)</span>' : ''}</label>`).join('') : '<span class="sub">No hay alumnos aprobados.</span>'}
       </div>
       <div class="checks">
         <label class="chk"><input type="checkbox" name="pinned" ${p && p.pinned ? 'checked' : ''}> Fijar arriba del tablón</label>
@@ -9320,10 +9322,10 @@ document.addEventListener('submit', async e => {
   } else if (f.id === 'postForm') {
     e.preventDefault();
     const el = f.elements;
-    const audience = el['audience'].value;
+    const choice = el['audience'].value, audience = choice === 'selected' ? 'selected' : 'all';
     const ids = $$('input[name=pick]:checked', f).map(x => x.value);
     if (audience === 'selected' && !ids.length) return toast('Elige al menos un alumno', 'bad');
-    const row = { title: el['title'].value.trim(), body: mentionEncode(el['body']), audience, pinned: el['pinned'].checked };
+    const row = { title: el['title'].value.trim(), body: mentionEncode(el['body']), audience, for_members: choice !== 'classes', pinned: el['pinned'].checked };
     if (phBusy('board')) return toast('Espera un momento: las fotos aún se están preparando', 'bad');
     if (!row.title) return toast('Escribe un título', 'bad');
     if (!row.body && !phDraft('board').length) return toast('Escribe un mensaje o añade alguna foto', 'bad');
@@ -11481,7 +11483,7 @@ async function enterPreview(member = false) {
   const itemIds = new Set(items.map(i => i.id));
   const readA = assigns.find(a => a.teacher_read_at);
   // Avisos: los que son para todos (reales). Todos leídos menos el más reciente.
-  const forAll = S.posts.filter(p => !S.recipients.some(r => r.post_id === p.id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const forAll = S.posts.filter(p => !S.recipients.some(r => r.post_id === p.id) && !(member && p.for_members === false)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const posts = forAll.length ? forAll : [{ id: fid(), author_id: teacherId, title: 'Aviso de ejemplo', body: 'Así se ve un aviso del profesor.', audience: 'all', pinned: false, created_at: iso(-2 * DAY), updated_at: iso(-2 * DAY) }];
   const dir = { ...S.dir, [PREVIEW_ID]: { id: PREVIEW_ID, public_name: profile.display_name, avatar: null, role: 'student' } };
   // Objetivos: la lista general real, con la primera etapa y parte de la segunda conseguidas, y uno personal inventado

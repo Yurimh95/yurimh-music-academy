@@ -193,6 +193,34 @@ const MEMBERS = `(() => {
   ok(await p.evaluate(b => JSON.stringify(__DB) === b, before), 'Mirar como miembro no ha cambiado nada en la base de datos');
   await p.context().close();
 
+  console.log('Avisos solo para alumnos con clases (2026-12-04)');
+  p = await open('t1');
+  await p.evaluate(() => { S.section = 'board'; render(); }); await w(p);
+  await p.click('[data-action=new-post]'); await w(p, 120);
+  ok(await p.locator('#postForm [name=audience]').count() === 3, 'Destinatarios: todos, solo alumnos con clases o personas concretas');
+  await p.fill('#postForm [name=title]', 'Solo clases'); await p.fill('#postForm [name=body]', 'Esto no es para miembros');
+  await p.check('#postForm [name=audience][value=classes]');
+  ok(await p.locator('#pickBox').isHidden(), 'Con "Solo alumnos con clases" no sale la lista de personas');
+  await p.click('#postForm button[type=submit]'); await w(p, 400);
+  const cp = await p.evaluate(() => __DB.board_posts.find(x => x.title === 'Solo clases'));
+  ok(cp && cp.audience === 'all' && cp.for_members === false, 'Se guarda como aviso general sin miembros');
+  ok((await p.textContent('.card.post:has-text("Solo clases")')).includes('Solo alumnos con clases'), 'En el tablón del profesor pone "Solo alumnos con clases"');
+  const nt = await p.evaluate(id => __DB.notifications.filter(n => n.target_id === id).map(n => n.user_id).sort().join(), cp.id);
+  ok(nt.includes('s1') && !nt.includes('s5'), 'Aviso en la campanita al alumno, no al miembro');
+  await p.click('.card.post:has-text("Solo clases") [data-action=edit-post]'); await w(p, 120);
+  ok(await p.isChecked('#postForm [name=audience][value=classes]'), 'Al editarlo sigue marcado "Solo alumnos con clases"');
+  await p.click('#postForm [name=audience][value=all]'); await p.click('#postForm button[type=submit]'); await w(p, 400);
+  ok(await p.evaluate(() => __DB.board_posts.find(x => x.title === 'Solo clases').for_members === true), 'Cambiarlo a "Todos" lo abre a los miembros');
+  await p.evaluate(() => { __DB.board_posts.find(x => x.title === 'Solo clases').for_members = false; });
+  const dbAfter = await p.evaluate(() => JSON.stringify(__DB));
+  await p.context().close();
+  for (const [who, sees] of [['s5', false], ['s1', true]]) {
+    p = await open(who, undefined, `window.__DB_OVERRIDE=${dbAfter};`);
+    await p.evaluate(() => { S.section = 'board'; render(); }); await w(p);
+    ok(((await p.textContent('#app')).includes('Esto no es para miembros')) === sees, who === 's5' ? 'El miembro no ve el aviso' : 'El alumno con clases sí lo ve');
+    await p.context().close();
+  }
+
   console.log('Móvil');
   p = await open('t1', { width: 390, height: 800 });
   await p.evaluate(() => { S.section = 'payments'; render(); }); await w(p);
