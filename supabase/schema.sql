@@ -4730,3 +4730,47 @@ alter table public.notifications add constraint notifications_kind_check
                   'listening_redo', 'listening_resubmit', 'note_reaction', 'listening_approved', 'listening_note',
                   'member_expiring', 'member_last_day', 'member_archived',
                   'nudge_homework', 'nudge_streak', 'nudge_inactive', 'nudge_listening', 'contact'));
+
+-- =====================================================================
+-- «¿Cómo has conocido la academia?» (2026-12-04): se pide al registrarse.
+-- Va en profiles (solo la leen su dueño y el profesor; get_directory no la expone).
+-- =====================================================================
+alter table public.profiles add column if not exists heard_from text;
+alter table public.profiles add column if not exists heard_detail text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_heard_check') then
+    alter table public.profiles add constraint profiles_heard_check check (
+      (heard_from is null or heard_from in ('instagram','friend','google','youtube','tiktok','other'))
+      and (heard_detail is null or char_length(heard_detail) <= 120));
+  end if;
+end $$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare bd date; hf text; hd text;
+begin
+  begin
+    bd := public.valid_birth_date((new.raw_user_meta_data->>'birth_date')::date);
+    if bd > current_date then bd := null; end if;
+  exception when others then bd := null;
+  end;
+  hf := new.raw_user_meta_data->>'heard_from';
+  if hf not in ('instagram','friend','google','youtube','tiktok','other') then hf := null; end if;
+  hd := left(nullif(trim(new.raw_user_meta_data->>'heard_detail'), ''), 120);
+  if hf is null then hd := null; end if;
+  insert into public.profiles (id, display_name, email, birth_date, membership, heard_from, heard_detail)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data->>'display_name'), ''), split_part(new.email, '@', 1)),
+    new.email,
+    bd,
+    case when new.raw_user_meta_data->>'membership' = 'member' then 'member' end,
+    hf, hd
+  );
+  return new;
+end;
+$$;

@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   async function register(p) {
     await p.click('[data-action=auth-mode][data-mode=register]'); await p.waitForTimeout(100);
     await p.fill('#authForm [name=name]', 'Prueba');
-    await p.fill('#authForm [name=birth]', '2000-01-01');
+    await p.fill('#authForm [name=birth]', '2000-01-01'); await p.selectOption('#authForm [name=heard]', 'google');
     await p.fill('#authForm [name=email]', 'alumno@ejemplo.com');
     await p.fill('#authForm [name=password]', 'contrasena123');
     await p.click('#authBtn'); await p.waitForTimeout(300);

@@ -48,7 +48,7 @@ const { chromium } = require('playwright');
   ok(await p.locator('#lightbox').count() === 0 && await p.locator('.lp').count() === 1, 'Atrás la cierra sin salir de la presentación');
   await p.click('.lp-hero [data-join=member]'); await p.waitForTimeout(200);
   ok(await p.locator('#authForm[data-mode=register]').count() === 1 && await p.locator('input[name=join][value=member]').isChecked(), 'Unirme: registro con "Ser miembro" marcado');
-  ok((await p.textContent('#authForm')).includes('10 € al mes') && !(await p.textContent('#authForm')).includes('gratis'), 'El registro dice 10 € al mes, sin mes gratis');
+  ok((await p.textContent('#authForm')).includes('10 € al mes') && !(await p.textContent('.join-opt:has(input[value=member])')).includes('gratis'), 'El registro dice 10 € al mes, sin mes gratis (lo gratis es solo la primera clase)');
   await p.click('[data-action=landing]'); await p.waitForTimeout(200);
   ok(await p.locator('.lp').count() === 1, '"Qué es…" vuelve a la presentación');
   await p.click('.lp-classes [data-join=class]'); await p.waitForTimeout(200);

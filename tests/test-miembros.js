@@ -40,7 +40,7 @@ const MEMBERS = `(() => {
   await p.click('[data-action=auth-mode][data-mode=register]'); await w(p, 100);
   ok(await p.locator('.join-opt input[value=class]:checked').count() === 1 && await p.locator('.join-opt').count() === 2, 'Al registrarse se elige entre clases y miembro (clases por defecto)');
   const fill = async birth => {
-    await p.fill('#authForm [name=name]', 'Prueba'); await p.fill('#authForm [name=birth]', birth);
+    await p.fill('#authForm [name=name]', 'Prueba'); await p.fill('#authForm [name=birth]', birth); await p.selectOption('#authForm [name=heard]', 'instagram');
     await p.fill('#authForm [name=email]', 'm@ejemplo.com'); await p.fill('#authForm [name=password]', 'contrasena123');
   };
   await p.click('.join-opt input[value=member]'); await fill('2012-01-01'); await p.click('#authBtn'); await w(p);

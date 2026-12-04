@@ -296,6 +296,14 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .gprog{display:flex;align-items:center;gap:10px}
 .gbar{flex:1;height:12px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
 .gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--neon));box-shadow:0 0 12px rgba(var(--neon-rgb),.45);transition:width .6s ease}
+/* Diplomas por bloque (2026-12-04) */
+.dipl{margin:12px 0 14px}.dipl-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.dipl-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.dipl-c{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);min-width:0}
+.dipl-c>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}.dipl-c b{color:var(--strong);font-size:14px}.dipl-c .sub{font-size:12.5px}
+.dipl-c .gbar{flex:none;height:6px}.dipl-c:not(.on) .gicon{opacity:.55}
+.dipl-c.on{border-color:rgba(var(--neon-rgb),.6);background:rgba(var(--accent-rgb),.1);box-shadow:0 0 16px rgba(var(--neon-rgb),.18)}
+.dipl-c.on .btn{align-self:flex-start;margin-top:2px}
 .gprog b{color:var(--strong);font-variant-numeric:tabular-nums}
 .gcur{margin:6px 0 0}.gcur:empty{display:none}
 .gstages{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -351,6 +359,7 @@ svg.ti{width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:5px}
 .join-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field);cursor:pointer;font-weight:400}
 .join-opt:has(input:checked){border-color:var(--accent);background:rgba(var(--accent-rgb),.1)}
 .join-opt input{margin-top:3px;accent-color:var(--accent)}
+label.f[hidden]{display:none}
 .join-opt b{display:block;color:var(--strong)}.join-opt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
 .chip.member{border-color:rgba(var(--accent-rgb),.5);color:var(--accent)}
 .stu-pb .chip{align-self:flex-start;width:max-content;margin-top:3px}
@@ -4968,6 +4977,13 @@ function viewSetup() {
   </div></div>`;
 }
 
+// «¿Cómo has conocido la academia?» (Yuri, 2026-12-04): para saber qué funciona. Solo lo ve el profesor.
+const HEARD = [['instagram', 'Instagram'], ['friend', 'Me lo recomendó un alumno o un amigo'], ['google', 'Buscando en Google'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['other', 'Otro']];
+const HEARD_MORE = { friend: '¿Quién? (opcional)', other: '¿Dónde? (opcional)' };
+function heardText(s) {
+  const t = { instagram: 'Instagram', friend: 'un alumno o amigo', google: 'Google', youtube: 'YouTube', tiktok: 'TikTok', other: 'otro sitio' }[s && s.heard_from];
+  return t ? t + (s.heard_detail ? ` (${s.heard_detail})` : '') : '';
+}
 function viewAuth(mode = 'login', msg = null, join = null) {
   lpThemeRestore();
   const reg = mode === 'register';
@@ -4985,7 +5001,9 @@ function viewAuth(mode = 'login', msg = null, join = null) {
       </div></div>
       <label class="f">Nombre<input type="text" name="name" required maxlength="60" autocomplete="name" placeholder="Cómo quieres que te vea tu profesor"></label>
       <label class="f">Fecha de nacimiento<input type="date" name="birth" required min="1920-01-02" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday">
-        <span class="sub" style="display:block;margin-top:5px">Solo la veis tú y tu profesor. Si tienes menos de 14 años, necesitas el permiso de tu madre, padre o tutor para registrarte.</span></label>` : ''}
+        <span class="sub" style="display:block;margin-top:5px">Solo la veis tú y tu profesor. Si tienes menos de 14 años, necesitas el permiso de tu madre, padre o tutor para registrarte.</span></label>
+      <label class="f">¿Cómo has conocido la academia?<select name="heard" required><option value="">Elige una opción</option>${HEARD.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>
+      <label class="f" id="heardMore" hidden><span id="heardMoreL">¿Quién? (opcional)</span><input type="text" name="heard_detail" maxlength="120" data-no-emoji></label>` : ''}
       <label class="f">Email<input type="email" name="email" required autocomplete="email"></label>
       <label class="f">Contraseña${reg ? ' (mínimo 8 caracteres)' : ''}<input type="password" name="password" required minlength="${reg ? 8 : 1}" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>
       <button class="btn" type="submit" id="authBtn">${reg ? 'Crear cuenta' : 'Entrar'}</button>
@@ -5319,7 +5337,7 @@ async function loadData(quiet = false) {
         sb.from('listening_items').select('*').order('created_at', { ascending: false }),
         sb.from('listening_assignments').select('*'),
         // sin avatar_src (la copia grande de la foto): no hace falta y pesa. Al añadir campos al perfil, añádelos aquí.
-        sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at, membership, member_since, member_until').eq('role', 'student').order('display_name'),
+        sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at, membership, member_since, member_until, heard_from, heard_detail').eq('role', 'student').order('display_name'),
         sb.from('board_posts').select('*'),
         sb.from('board_recipients').select('*'),
         sb.from('board_reads').select('*'),
@@ -7123,7 +7141,7 @@ function teacherStudents() {
   const view = v => `<button class="${S.stuView === v ? 'on' : ''}" data-action="stu-view" data-v="${v}" aria-pressed="${S.stuView === v}">${ic(v === 'list' ? 'rows' : 'table')} ${v === 'list' ? 'Lista' : 'Tabla'}</button>`;
   return `
     ${pending.length ? `<div class="stu-pend"><div class="stu-pend-h">${pending.length === 1 ? 'Una cuenta nueva quiere entrar' : `${pending.length} cuentas nuevas quieren entrar`}</div>
-      ${pending.map(x => `<div class="stu-prow">${avatarHtml(x.id, 34, false)}<div class="stu-pb"><b>${esc(x.display_name)}</b><span class="sub">${esc(x.email || '')}${x.birth_date ? ' · ' + ageOf(x.birth_date) + ' años' : ''}</span>${isMember(x) ? '<span class="chip member">⭐ Quiere ser miembro</span>' : '<span class="chip">🎸 Quiere clases</span>'}</div>
+      ${pending.map(x => `<div class="stu-prow">${avatarHtml(x.id, 34, false)}<div class="stu-pb"><b>${esc(x.display_name)}</b><span class="sub">${esc(x.email || '')}${x.birth_date ? ' · ' + ageOf(x.birth_date) + ' años' : ''}${heardText(x) ? ' · Nos conoció por ' + esc(heardText(x)) : ''}</span>${isMember(x) ? '<span class="chip member">⭐ Quiere ser miembro</span>' : '<span class="chip">🎸 Quiere clases</span>'}</div>
         <div class="chips"><button class="linkbtn stu-blk" data-action="block-pending" data-id="${x.id}">Bloquear</button>
           <button class="btn sm danger" data-action="reject" data-id="${x.id}">Rechazar</button>
           ${approveBtn(x)}</div></div>`).join('')}</div>` : ''}
@@ -7715,6 +7733,7 @@ function studentPage(id) {
         <section class="sp-card" data-sp="data"><h3>Datos</h3>
           <div class="sp-lbl">Nombre</div>
           <div class="rename"><input type="text" id="renameInput" maxlength="60" value="${esc(s.display_name)}" aria-label="Nombre del alumno"><button class="btn sm" data-action="rename-student" data-id="${id}">Cambiar</button></div>
+          ${heardText(s) ? `<p class="sub" style="margin:4px 0 2px" data-heard>🔎 Nos conoció por <b>${esc(heardText(s))}</b></p>` : ''}
           <p class="sub" style="margin:4px 0 2px">${s.app_installed_at ? '📲 Tiene la app instalada en el móvil' : '🌐 Aún no ha instalado la app del móvil'}</p>
           ${S.pushOn ? `<p class="sub" style="margin:0" data-pushchip>${S.pushOn[id] ? `🔔 Tiene las notificaciones activadas${S.pushOn[id] > 1 ? ` (en ${S.pushOn[id]} dispositivos)` : ''}` : '🔕 No tiene las notificaciones activadas'}</p>` : ''}
           ${isMember(s) ? memberFichaHtml(s) : `<h3 style="margin-top:16px">Clases y pago</h3>
@@ -9259,6 +9278,7 @@ document.addEventListener('change', e => {
   if (e.target.matches('#hwCopyForm [name=due_date]') && e.target.value) { const r = $('#hwCopyForm input[name=due][value=new]'); if (r) r.checked = true; } // elegir fecha marca "Otra"
   if (e.target.name === 'audience') { const b = $('#pickBox'); if (b) b.hidden = e.target.value !== 'selected'; }
   if (e.target.id === 'familyDm') setFamilyDm(e.target.dataset.id, e.target.checked);
+  if (e.target.name === 'heard' && e.target.closest('#authForm')) { const m = $('#heardMore'), q = HEARD_MORE[e.target.value]; m.hidden = !q; if (q) $('#heardMoreL').textContent = q; }
 });
 
 /* ------------------------------ Formularios ------------------------- */
@@ -9281,6 +9301,7 @@ document.addEventListener('submit', async e => {
       const member = (f.querySelector('input[name=join]:checked') || {}).value === 'member';
       if (member && (ageOf(birth) === null || ageOf(birth) < 18)) { btn.disabled = false; return viewAuth('register', { type: 'bad', text: 'Ser miembro de la comunidad es solo para mayores de 18 años. Si eres menor, elige "Clases particulares".' }); }
       const meta = { display_name: name, birth_date: birth }; if (member) meta.membership = 'member';
+      if (f.heard && f.heard.value) { meta.heard_from = f.heard.value; const d = f.heard_detail.value.trim(); if (d && HEARD_MORE[f.heard.value]) meta.heard_detail = d; }
       const { data, error } = await sb.auth.signUp({ email, password, options: { data: meta, emailRedirectTo: location.href.split('#')[0] } });
       if (error) viewAuth('register', { type: 'bad', text: await errEsAuth(error) });
       else if (!data.session) viewAuth('login', { type: 'ok', text: 'Cuenta creada. Revisa tu email para confirmarla y después entra.' });
@@ -10298,6 +10319,7 @@ function goalsPanel() {
   return `<section class="panel goals" id="goalsPanel">
     <div class="dhead" style="margin:0 0 10px"><h2 class="h2 ghead" style="margin:0"><span class="gicon">${ic('target')}</span>Mis objetivos</h2><span class="chip">${ic('lock')} Solo tú y tu profesor</span></div>
     ${goalBar(sid)}
+    ${diplomasHtml(sid, false)}
     <div class="gstages">${goalGroupsHtml(sid, false)}</div>
   </section>`;
 }
@@ -10305,7 +10327,167 @@ function goalsPanel() {
 function goalsFichaHtml(sid) {
   return `<div class="dhead" style="margin:18px 0 8px"><h2 class="h2 ghead" style="margin:0"><span class="gicon">${ic('target')}</span>${esc(MODULE_GOALS)}</h2>
       <div class="chips"><button class="btn sm primary" data-action="goals-open" data-id="${sid}">Marcar objetivos</button></div></div>
-    <div class="agebox">${S.goalItems.length || goalsFor(sid).length ? goalBar(sid) : '<p class="sub" style="margin:0">Aún no hay objetivos. Crea la lista general con "Editar lista general".</p>'}</div>`;
+    <div class="agebox">${S.goalItems.length || goalsFor(sid).length ? goalBar(sid) : '<p class="sub" style="margin:0">Aún no hay objetivos. Crea la lista general con "Editar lista general".</p>'}</div>
+    ${diplomasHtml(sid, true)}`;
+}
+/* ============================ DIPLOMAS (2026-12-04, Yuri) ============================
+   Uno por bloque de la lista general (Guitarra, Composición y BSO, Producción y mezcla): se gana al tener
+   conseguidos TODOS los objetivos generales de las etapas de ese bloque (los personales no cuentan).
+   El PDF se dibuja en un canvas (A4 apaisado) y se mete como JPEG en un PDF hecho a mano: sin librerías. */
+function diplomaInfo(sid) {
+  return GOAL_BLOCKS.map(b => {
+    const items = S.goalItems.filter(g => !g.student_id && stageBlock(g.stage) === b.k);
+    const rows = items.map(g => goalDoneRow(g.id, sid)).filter(Boolean);
+    const stages = new Set(items.map(g => g.stage)).size;
+    const at = rows.length ? rows.map(d => d.done_at || '').sort().pop() : null;
+    return { ...b, n: items.length, d: rows.length, stages, earned: items.length > 0 && rows.length === items.length, at };
+  }).filter(b => b.n);
+}
+function diplomasHtml(sid, teacher) {
+  const l = diplomaInfo(sid); if (!l.length) return '';
+  return `<div class="dipl" data-dipl="${sid}"><div class="dipl-h">${ic('trophy', 'i ti')}Diplomas</div><div class="dipl-row">${l.map(b => b.earned
+    ? `<div class="dipl-c on"><span class="gicon">${ic(b.i)}</span><div><b>${esc(b.t)}</b><span class="sub">Conseguido el ${esc(fmtDate((b.at || '').slice(0, 10)))}</span>
+        <button class="btn sm primary" data-action="diploma" data-sid="${sid}" data-b="${b.k}">Descargar PDF</button></div></div>`
+    : `<div class="dipl-c"><span class="gicon">${ic('lock')}</span><div><b>${esc(b.t)}</b><span class="sub">${teacher ? `Lleva ${b.d} de ${b.n} objetivos` : `Te ${b.n - b.d === 1 ? 'falta 1 objetivo' : `faltan ${b.n - b.d} objetivos`}`}</span>
+        <div class="gbar" aria-hidden="true"><i style="width:${Math.round(b.d * 100 / b.n)}%"></i></div></div></div>`).join('')}</div></div>`;
+}
+function diplomaName(sid) {
+  const s = sid === (S.user && S.user.id) ? S.profile : (S.students || []).find(x => x.id === sid);
+  return ((s && s.display_name) || whoName(sid) || '').trim();
+}
+function diplomaSigner() {
+  if (isTeacher()) return (S.profile.display_name || 'Yuri').trim();
+  const t = Object.values(S.dir || {}).find(d => d.role === 'teacher'); return (t && t.public_name) || 'Yuri';
+}
+const DIPL_W = 2480, DIPL_H = 1754; // A4 apaisado (~212 ppp)
+// Estilo de título honorífico (Yuri, 2026-12-04: "como un título de la realeza"): pergamino, tinta y oro,
+// letras romanas (Cinzel) y Garamond, cifras y fecha escritas con letras, sello dorado. Sin iconos ni colores de la app.
+const DIPL_BLOCK = { guitar: 'Guitarra', composition: 'Composición y Banda Sonora', production: 'Producción y Mezcla' };
+const DIPL_N = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+const DIPL_T = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+function numWords(n, g) { // g: 'f' (etapas) o 'm' (objetivos) para "una"/"un"
+  let w = n < 30 ? DIPL_N[n] : n < 100 ? DIPL_T[Math.floor(n / 10)] + (n % 10 ? ' y ' + DIPL_N[n % 10] : '') : n === 100 ? 'cien' : n < 200 ? 'ciento ' + numWords(n - 100) : String(n);
+  if (g === 'f') w = w.replace(/uno$/, 'una'); else if (g === 'm') w = w.replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
+  return w;
+}
+const DIPL_MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const diplomaDate = iso => { const d = iso ? new Date(iso) : new Date(), y = d.getFullYear(); return `${numWords(d.getDate())} de ${DIPL_MONTHS[d.getMonth()]} de ${y > 2000 && y < 2100 ? 'dos mil ' + numWords(y - 2000) : y}`; };
+const roman = n => [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
+async function diplomaFonts() { // Cinzel y Cormorant Garamond (Google Fonts); sin internet, Georgia
+  if (window.APP_CONFIG && APP_CONFIG.NO_EXTERNAL) return;
+  if (!diplomaFonts.css) diplomaFonts.css = new Promise(ok => { // primero la hoja de estilos; si no, document.fonts.load no encuentra las letras
+    const l = document.createElement('link'); l.id = 'diplFont'; l.rel = 'stylesheet'; l.onload = l.onerror = ok;
+    l.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap'; document.head.appendChild(l); });
+  await Promise.race([diplomaFonts.css, new Promise(r => setTimeout(r, 4000))]);
+  const all = Promise.all(['700 60px Cinzel', '500 60px Cinzel', '500 60px "Cormorant Garamond"', 'italic 500 60px "Cormorant Garamond"', 'italic 600 60px "Cormorant Garamond"'].map(f => document.fonts.load(f)));
+  await Promise.race([all, new Promise(r => setTimeout(r, 4000))]).catch(() => {});
+}
+async function diplomaCanvas(sid, bk) {
+  const b = diplomaInfo(sid).find(x => x.k === bk); if (!b) return null;
+  await diplomaFonts();
+  const W = DIPL_W, H = DIPL_H, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), INK = '#14203d', INK2 = '#3b3a36';
+  const CIN = 'Cinzel, "Trajan Pro", Georgia, serif', GAR = '"Cormorant Garamond", Garamond, Georgia, serif';
+  const gold = (x0, y0, x1, y1) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#7d5c1f'); g.addColorStop(.3, '#c9a54f'); g.addColorStop(.5, '#e8d08a'); g.addColorStop(.7, '#b48c3a'); g.addColorStop(1, '#7d5c1f'); return g; };
+  // Pergamino: tono marfil, más claro en el centro, con un grano muy fino (siempre el mismo)
+  c.fillStyle = '#f3ecd9'; c.fillRect(0, 0, W, H);
+  let g = c.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, W * .7); g.addColorStop(0, 'rgba(255,253,245,.9)'); g.addColorStop(1, 'rgba(214,196,152,.55)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 9000; i++) { c.fillStyle = `rgba(110,85,40,${(rnd() * .05).toFixed(3)})`; c.fillRect(rnd() * W, rnd() * H, 2, 2); }
+  // Marco: filete dorado grueso, cenefa de rombos y filetes finos; rosetas en las esquinas
+  const rect = (m, w) => { c.save(); c.strokeStyle = gold(0, 0, W, H); c.lineWidth = w; c.strokeRect(m, m, W - 2 * m, H - 2 * m); c.restore(); };
+  rect(78, 9); rect(98, 2); rect(146, 2); rect(158, 1);
+  c.save(); c.fillStyle = gold(0, 0, W, H);
+  const dia = (x, y) => { c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + 9, y); c.lineTo(x, y + 9); c.lineTo(x - 9, y); c.closePath(); c.fill(); };
+  for (let x = 180; x <= W - 180; x += 32) { dia(x, 122); dia(x, H - 122); }
+  for (let y = 180; y <= H - 180; y += 32) { dia(122, y); dia(W - 122, y); }
+  c.restore();
+  const rosette = (x, y) => { c.save(); c.translate(x, y);
+    c.beginPath(); c.arc(0, 0, 40, 0, Math.PI * 2); c.fillStyle = '#f3ecd9'; c.fill(); c.lineWidth = 3; c.strokeStyle = gold(-40, -40, 40, 40); c.stroke();
+    for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * Math.PI / 4); c.beginPath(); c.ellipse(0, -18, 7, 15, 0, 0, Math.PI * 2); c.fillStyle = gold(-7, -33, 7, -3); c.fill(); c.restore(); }
+    c.beginPath(); c.arc(0, 0, 6, 0, Math.PI * 2); c.fillStyle = INK; c.fill(); c.restore(); };
+  [[122, 122], [W - 122, 122], [122, H - 122], [W - 122, H - 122]].forEach(([x, y]) => rosette(x, y));
+  const text = (t, x, y, font, fill, ls) => { c.save(); c.font = font; c.fillStyle = fill; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; if (ls) c.letterSpacing = ls + 'px'; c.fillText(t, x, y); c.restore(); };
+  const fitFont = (t, tpl, size, max, ls) => { c.save(); let s = size; for (; s > 40; s -= 4) { c.font = tpl.replace('{s}', s); c.letterSpacing = (ls || 0) + 'px'; if (c.measureText(t).width <= max) break; } c.restore(); return tpl.replace('{s}', s); };
+  const rule = (y, half) => { c.save(); c.fillStyle = gold(W / 2 - half, 0, W / 2 + half, 0); c.fillRect(W / 2 - half, y - 1, half - 26, 2); c.fillRect(W / 2 + 26, y - 1, half - 26, 2);
+    c.translate(W / 2, y); c.rotate(Math.PI / 4); c.fillRect(-9, -9, 18, 18); c.restore(); };
+  // Cabecera
+  text(APP_NAME.toUpperCase(), W / 2, 300, `500 42px ${CIN}`, INK, 16);
+  rule(358, 330);
+  text('DIPLOMA DE HONOR', W / 2, 515, `700 124px ${CIN}`, gold(W / 2 - 800, 400, W / 2 + 800, 515), 14);
+  // A quién
+  text('En reconocimiento a su dedicación y constancia, se confiere a', W / 2, 640, `italic 500 54px ${GAR}`, INK2);
+  const name = diplomaName(sid);
+  text(name, W / 2, 800, fitFont(name, `italic 600 {s}px ${GAR}`, 150, W - 640), INK);
+  c.fillStyle = gold(W / 2 - 620, 0, W / 2 + 620, 0); c.fillRect(W / 2 - 620, 842, 1240, 2);
+  text('el presente diploma en', W / 2, 925, `italic 500 52px ${GAR}`, INK2);
+  const bt = (DIPL_BLOCK[bk] || b.t).toUpperCase();
+  text(bt, W / 2, 1030, fitFont(bt, `700 {s}px ${CIN}`, 80, W - 700, 10), INK, 10);
+  // Motivo, en párrafo centrado
+  const why = `por haber completado con distinción la totalidad de su programa formativo, compuesto por ${numWords(b.stages, 'f')} ${b.stages === 1 ? 'etapa' : 'etapas'} y ${numWords(b.n, 'm')} ${b.n === 1 ? 'objetivo' : 'objetivos'}, bajo la dirección y supervisión de su profesor.`;
+  c.save(); c.font = `500 46px ${GAR}`; const lines = []; let cur = '';
+  why.split(' ').forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (c.measureText(t).width > 1700 && cur) { lines.push(cur); cur = wd; } else cur = t; }); lines.push(cur); c.restore();
+  lines.forEach((l, i) => text(l, W / 2, 1115 + i * 56, `500 46px ${GAR}`, INK2));
+  const yDate = 1115 + lines.length * 56 + 14;
+  text(`Expedido el ${diplomaDate(b.at)}.`, W / 2, yDate, `italic 500 44px ${GAR}`, INK2);
+  // Pie: firma (izquierda), sello dorado (centro) y número de registro (derecha)
+  const foot = (x, big, font, small) => { text(big, x, 1478, font, INK); c.fillStyle = 'rgba(20,32,61,.55)'; c.fillRect(x - 290, 1500, 580, 2); text(small, x, 1548, `500 28px ${CIN}`, INK2, 6); };
+  foot(600, diplomaSigner(), `italic 600 84px ${GAR}`, 'PROFESOR Y DIRECTOR');
+  const year = (b.at || new Date().toISOString()).slice(0, 4);
+  foot(W - 600, `${bk.slice(0, 3).toUpperCase()}-${year}-${sid.replace(/-/g, '').slice(0, 6).toUpperCase()}`, `500 46px ${CIN}`, 'N.º DE REGISTRO');
+  // Sello: borde dentado, anillos y leyenda circular con el año en números romanos
+  c.save(); c.translate(W / 2, 1452);
+  c.shadowColor = 'rgba(80,55,15,.35)'; c.shadowBlur = 18; c.shadowOffsetY = 6;
+  c.beginPath(); for (let i = 0; i <= 96; i++) { const a = i * Math.PI / 48, r = i % 2 ? 128 : 137; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath();
+  c.fillStyle = gold(-137, -137, 137, 137); c.fill(); c.restore();
+  c.save(); c.translate(W / 2, 1452);
+  [[116, 3], [82, 2]].forEach(([r, w]) => { c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.lineWidth = w; c.strokeStyle = 'rgba(90,62,18,.75)'; c.stroke(); });
+  const legend = `${APP_NAME.toUpperCase()} · ${roman(+year)} · `;
+  c.font = `700 19px ${CIN}`; c.fillStyle = 'rgba(80,55,15,.9)'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const step = Math.PI * 2 / legend.length;
+  [...legend].forEach((ch, i) => { c.save(); c.rotate(-Math.PI / 2 + i * step); c.translate(0, -99); c.fillText(ch, 0, 0); c.restore(); });
+  c.font = `700 56px ${CIN}`; c.fillStyle = 'rgba(80,55,15,.92)'; c.fillText('Y', 0, -6);
+  c.font = `500 17px ${CIN}`; c.fillText('M · A', 0, 40);
+  c.restore();
+  return cv;
+}
+// PDF de una página con una imagen JPEG a toda la hoja (A4 apaisado: 842 × 595 puntos)
+function diplomaPdf(jpeg, w, h, title) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = x => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); len += u.length; };
+  const obj = (n, body, stream) => { offs[n] = len; put(`${n} 0 obj\n${body}\n`); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
+  const content = enc.encode('q 842 0 0 595 0 0 cm /Im0 Do Q');
+  const pdfStr = s => '(' + s.replace(/[\\()]/g, m => '\\' + m).replace(/[^\x20-\x7e]/g, '') + ')';
+  put('%PDF-1.4\n'); put(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])); // marca de archivo binario
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  obj(4, `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`, jpeg);
+  obj(5, `<< /Length ${content.length} >>`, content);
+  obj(6, `<< /Title ${pdfStr(title)} /Producer (${APP_NAME}) >>`);
+  const xref = len;
+  put(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+const diplomaFile = (sid, bk) => `Diploma ${(GOAL_BLOCKS.find(x => x.k === bk) || {}).t || ''} - ${diplomaName(sid)}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+async function diplomaBlob(sid, bk) {
+  const cv = await diplomaCanvas(sid, bk); if (!cv) return null;
+  const bin = atob(cv.toDataURL('image/jpeg', .92).split(',')[1]), jpeg = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);
+  return diplomaPdf(jpeg, cv.width, cv.height, diplomaFile(sid, bk).replace(/\.pdf$/, ''));
+}
+async function diplomaDownload(btn) {
+  const { sid, b } = btn.dataset, info = diplomaInfo(sid).find(x => x.k === b);
+  if (!info || !info.earned) return toast('Este diploma aún no está conseguido', 'bad');
+  btn.disabled = true;
+  try {
+    const blob = await diplomaBlob(sid, b), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = diplomaFile(sid, b);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { toast('No se pudo crear el PDF', 'bad'); }
+  btn.disabled = false;
 }
 let goalReturn = null; // { sid } o { catalog: true }: adónde volver al guardar o cancelar un objetivo
 function goalsModal(sid, keepState) {
@@ -10313,7 +10495,7 @@ function goalsModal(sid, keepState) {
   const prev = keepState && $('.modal [data-goals]') ? { y: $('.modal').scrollTop, open: $$('.modal details.gstage[open], .modal details.gblock[open]').map(d => d.dataset.g) } : null;
   openModal(`<div class="modal-head"><h2 class="ghead"><span class="gicon">${ic('target')}</span>Objetivos de ${esc(whoName(sid))}</h2><button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <p style="margin:0 0 10px"><button class="linkbtn" data-action="open-student" data-id="${sid}">← Volver a la ficha</button></p>
-    <div data-goals="${sid}">${goalBar(sid)}
+    <div data-goals="${sid}">${goalBar(sid)}${diplomasHtml(sid, true)}
       <p class="sub" style="margin:4px 0 10px">Pulsa el círculo de un objetivo cuando lo consiga: le llegará un aviso y lo celebrará al abrir la app.</p>
       <div class="gstages">${goalGroupsHtml(sid, true, prev ? prev.open : null)}</div>
       <p style="margin:14px 0 0"><button class="btn sm" data-action="goals-catalog" data-sid="${sid}">${ic('edit')} Editar lista general</button></p></div>`);
@@ -10380,10 +10562,14 @@ function goalsCelebrate() {
   if ($('#modalRoot').firstChild) { S.goalPending = true; return; } // espera a que se cierre la ventana abierta
   S.goalPending = false; goalCelebrating = true;
   const titles = fresh.map(d => (S.goalItems.find(g => g.id === d.goal_id) || {}).title).filter(Boolean);
+  const freshBlocks = new Set(fresh.map(d => S.goalItems.find(g => g.id === d.goal_id)).filter(g => g && !g.student_id).map(g => stageBlock(g.stage)));
+  const newDipl = diplomaInfo(S.user.id).filter(x => x.earned && freshBlocks.has(x.k)); // diplomas que se acaban de ganar
   openModal(`<div class="celebrate"><div class="trophy">🏆</div>
       <h2>${titles.length > 1 ? `¡${titles.length} objetivos conseguidos!` : '¡Objetivo conseguido!'}</h2>
       <ul class="gwins">${titles.map(t => `<li>${ic('check')} ${esc(t)}</li>`).join('')}</ul>
       ${goalBar(S.user.id)}
+      ${newDipl.map(x => `<div class="dipl-c on" style="margin:12px 0 0;text-align:left"><span class="gicon">${ic(x.i)}</span><div><b>¡Diploma de ${esc(x.t)}!</b><span class="sub">Has completado todos los objetivos del bloque.</span>
+        <button class="btn sm primary" data-action="diploma" data-sid="${S.user.id}" data-b="${x.k}">Descargar PDF</button></div></div>`).join('')}
       <div class="actions" style="justify-content:center"><button class="btn primary" data-action="close">¡A por el siguiente! 🤘</button></div></div>`, async () => {
     goalCelebrating = false;
     const ids = fresh.map(d => d.id), now = new Date().toISOString();
@@ -10722,6 +10908,7 @@ const goalActions = {
   'goal-new'(el) { goalReturn = goalContext(el); goalFormModal(null, { sid: el.dataset.sid || null, stage: el.dataset.stage ? +el.dataset.stage : null }); },
   'goal-edit'(el) { goalReturn = goalContext(el); goalFormModal(el.dataset.id); },
   'goal-back'() { goalBack(); },
+  diploma(el) { diplomaDownload(el); },
   async 'goal-toggle'(el) {
     const gid = el.dataset.id, sid = el.dataset.sid, d = goalDoneRow(gid, sid), ctx = goalContext(el);
     el.disabled = true;

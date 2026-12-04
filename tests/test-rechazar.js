@@ -115,7 +115,7 @@ const navTo = async (p, s) => {
     const q = await open(null, blockedDb, { width: 1000, height: 900 });
     await q.click('[data-action=auth-mode][data-mode=register]'); await wait(q, 100);
     await q.fill('#authForm [name=name]', 'Prueba');
-    await q.fill('#authForm [name=birth]', '2000-01-01');
+    await q.fill('#authForm [name=birth]', '2000-01-01'); await q.selectOption('#authForm [name=heard]', 'friend');
     await q.fill('#authForm [name=email]', email);
     await q.fill('#authForm [name=password]', 'contrasena123');
     await q.click('#authBtn'); await wait(q);
