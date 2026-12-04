@@ -10370,7 +10370,7 @@ function diplomaName(sid) {
   const s = sid === (S.user && S.user.id) ? S.profile : (S.students || []).find(x => x.id === sid);
   return ((s && s.display_name) || whoName(sid) || '').trim();
 }
-const DIPL_SEAL = 'logo'; // centro del sello: 'logo' (vigente) o 'laurel' (en prueba)
+const DIPL_SEAL = 'laurel'; // centro del sello: 'laurel' (Yuri, 2026-12-04) o 'logo'
 const DIPL_SIGNER = 'Yuri Moreno Hidalgo'; // nombre formal completo (Yuri)
 const DIPL_W = 2480, DIPL_H = 1754; // A4 apaisado (~212 ppp)
 // Aspecto de título honorífico (pergamino, tinta y oro, Cinzel y Garamond) con un texto normal (Yuri, 2026-12-04):
@@ -10457,11 +10457,12 @@ async function diplomaCanvas(sid, bk) {
   }
   return cv;
 }
-// Corona de laurel completa grabada en el centro del sello: dos ramas que suben desde un lazo y casi se cierran arriba (sin estrella: Yuri)
+// Corona de laurel completa grabada en el centro del sello: dos ramas que suben desde un lazo y casi se cierran arriba (sin estrella)
 function diplomaLaurel(c, x, y) {
-  const DARK = 'rgba(80,55,15,.92)', R = 56;
+  // Poco contraste (Yuri): un oro algo más hondo que el del sello, con brillo debajo, como repujado en el metal
+  const DARK = 'rgba(125,88,28,.5)', R = 56;
   c.save(); c.translate(x, y + 2); c.fillStyle = DARK; c.strokeStyle = DARK; c.lineCap = 'round';
-  c.shadowColor = 'rgba(255,240,190,.6)'; c.shadowOffsetX = 1.2; c.shadowOffsetY = 1.2;
+  c.shadowColor = 'rgba(255,244,205,.75)'; c.shadowOffsetX = 1.4; c.shadowOffsetY = 1.4;
   for (const side of [1, -1]) { // 1 = rama izquierda, -1 = derecha
     const a0 = Math.PI / 2 + side * 0.16, a1 = Math.PI / 2 + side * 2.82, N = 12;
     c.lineWidth = 2.6; c.beginPath(); c.arc(0, 0, R, a0, a1, side < 0); c.stroke();
