@@ -115,7 +115,7 @@ from (values
   (26, 30, 'Metales', 'Conoces la trompa, la trompeta, el trombón y la tuba, su registro y su timbre, y escribes un pasaje para la sección de metales.'),
   (26, 40, 'Percusión', 'Conoces la percusión de la orquesta (timbales, bombo, platos, caja y láminas) y escribes un pasaje para ella.'),
   (26, 50, 'Orquestación', 'Combinas todas las secciones a la vez: repartes una idea entre ellas para que la orquesta suene como un conjunto.'),
-  (26, 60, 'Orquesta virtual', 'Usas bibliotecas orquestales en el DAW con articulaciones y dinámicas que suenan realistas.'),
+  (26, 60, 'Orquesta virtual', 'Usas librerías orquestales en el DAW con articulaciones y dinámicas que suenan realistas.'),
   (31, 10, 'Leitmotiv y temas de personaje', 'Compones un tema reconocible para un personaje, un lugar o una idea y lo transformas según lo que pasa en la historia.'),
   (31, 20, 'Sincronizar con la imagen', 'Compones una pieza que encaja con los cortes y los momentos clave de una escena o un vídeo.'),
   (31, 30, 'Música épica y de tráiler', 'Compones un tema épico con su estructura de tráiler: crescendo, percusión y clímax.'),
