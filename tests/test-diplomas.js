@@ -1,4 +1,4 @@
-// Diplomas (2026-12-04): uno por bloque de objetivos (Guitarra, Composición y BSO, Producción y mezcla), al tener
+// Diplomas (2026-12-04): uno por bloque de objetivos (Guitarra, Composición y BSO, Producción Musical y Mezcla), al tener
 // conseguidos TODOS los generales de ese bloque. El PDF se genera en el navegador.
 // También la pregunta «¿Cómo has conocido la academia?» del registro y dónde la ve el profesor.
 // Seed: etapas 1-3 (aquí la 3 pasa a Composición); g1-g4 generales; Marta (s1) tiene g1 y g2.
@@ -41,10 +41,9 @@ const path = require('path'), fs = require('fs');
   p = await open('s1', db);
   await p.evaluate(() => { S.section = 'homework'; render(); }); await w(p);
   await p.click('.tab[data-t=goals]'); await w(p);
-  ok(await p.locator('#goalsPanel .dipl .dipl-c').count() === 2, 'Salen los diplomas de los bloques que tienen objetivos (Guitarra y Composición)');
+  ok(await p.locator('#goalsPanel .dipl .dipl-c').count() === 1, 'Solo sale el diploma conseguido (ni bloqueados ni por conseguir)');
   ok(await p.locator('.dipl-c.on').count() === 1 && (await p.textContent('.dipl-c.on')).includes('Guitarra') && (await p.textContent('.dipl-c.on')).includes('02/12/2026'), 'Guitarra completo: diploma conseguido, con su fecha (la del último objetivo)');
-  ok((await p.textContent('.dipl-c:not(.on)')).includes('Composición y BSO') && (await p.textContent('.dipl-c:not(.on)')).includes('Te falta 1 objetivo') && await p.locator('.dipl-c:not(.on) [data-action=diploma]').count() === 0, 'Composición: bloqueado, con lo que le falta y sin botón');
-  ok(!(await p.textContent('.dipl')).includes('Producción'), 'Un bloque sin objetivos no tiene diploma');
+  ok(!(await p.textContent('#goalsPanel .dipl')).includes('Composición') && await p.locator('.dipl-c:not(.on)').count() === 0, 'Composición (sin completar) no aparece');
   await p.locator('#goalsPanel').screenshot({ path: path.join(__dirname, 'shots', 'diplomas-alumna.png') });
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.dipl-c.on [data-action=diploma]')]);
   const file = path.join(__dirname, 'shots', 'diploma-guitarra.pdf'); await dl.saveAs(file);
@@ -58,12 +57,20 @@ const path = require('path'), fs = require('fs');
   ok(await p.evaluate(async () => (await diplomaCanvas('s1', 'composition')) !== null && !diplomaInfo('s1').find(b => b.k === 'composition').earned), 'Un diploma sin conseguir no se puede descargar desde la app');
   await p.context().close();
 
+  console.log('Alumna sin diplomas: no sale nada');
+  const db0 = JSON.parse(JSON.stringify(db)); db0.goals_done = db0.goals_done.filter(d => d.id !== 'gd9');
+  p = await open('s1', db0);
+  await p.evaluate(() => { S.section = 'homework'; render(); }); await w(p);
+  await p.click('.tab[data-t=goals]'); await w(p);
+  ok(await p.locator('#goalsPanel .dipl').count() === 0, 'Sin bloques completos, no hay apartado de diplomas');
+  await p.context().close();
+
   console.log('Celebración: al completar un bloque, el diploma sale en la ventana');
   const db2 = JSON.parse(JSON.stringify(db));
   db2.goals_done.push({ id: 'gd10', goal_id: 'g4', student_id: 's1', done_at: '2026-12-04T10:00:00Z', seen_at: null });
   p = await open('s1', db2); await w(p, 400);
-  ok(await p.locator('.modal .celebrate').count() === 1 && (await p.textContent('.modal')).includes('¡Diploma de Composición y BSO!') && await p.locator('.modal [data-action=diploma][data-b=composition]').count() === 1, 'La celebración anuncia el diploma nuevo con su botón');
-  ok(!(await p.textContent('.modal')).includes('Diploma de Guitarra'), 'No repite el diploma que ya tenía');
+  ok(await p.locator('.modal .celebrate').count() === 1 && (await p.textContent('.modal')).includes('¡Has conseguido el diploma de Composición y BSO!') && await p.locator('.modal [data-action=diploma][data-b=composition]').count() === 1, 'La celebración anuncia el diploma nuevo con su botón');
+  ok(!(await p.textContent('.modal')).includes('diploma de Guitarra'), 'No repite el diploma que ya tenía');
   await p.locator('.modal').screenshot({ path: path.join(__dirname, 'shots', 'diploma-celebracion.png') });
   await p.context().close();
 
