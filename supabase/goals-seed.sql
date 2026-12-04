@@ -1,11 +1,11 @@
 -- Yurimh Music Academy · Carga inicial de la lista general de objetivos.
--- Primera versión 2026-11-23 (documento "Lecciones Clases de Guitarra" de Yuri); reescrita y ampliada el 2026-12-01; el 2026-12-04, Composición pasa a ser un bloque propio (etapas 3, 11, 15 y 16) y las bandas sonoras otro (17).
+-- Primera versión 2026-11-23 (documento "Lecciones Clases de Guitarra" de Yuri); reescrita y ampliada el 2026-12-01; el 2026-12-04, cuatro bloques independientes: Guitarra, Composición (11, 15, 16), Bandas sonoras (17, 19, 20) y Producción (18).
 -- Solo inserta si no hay ningún objetivo general; no duplica. En producción la lista se cambió por id para conservar los logros.
 
 insert into public.goals_stages (stage, title, block) values
   (1, 'Primeros pasos', 'guitar'),
   (2, 'Técnica de base', 'guitar'),
-  (3, 'Armonía básica y formación de acordes', 'composition'),
+  (3, 'Armonía básica y formación de acordes', 'guitar'),
   (4, 'Primeros acordes y punteos', 'guitar'),
   (5, 'Cejilla', 'guitar'),
   (6, 'Rock y power chords', 'guitar'),
@@ -13,14 +13,16 @@ insert into public.goals_stages (stage, title, block) values
   (8, 'Escalas', 'guitar'),
   (9, 'Técnica solista', 'guitar'),
   (10, 'Oído e improvisación', 'guitar'),
-  (11, 'Melodía y estructura', 'composition'),
+  (11, 'Ideas y motivos', 'composition'),
   (12, 'Recursos de guitarra solista', 'guitar'),
   (13, 'Guitarra rítmica de metal', 'guitar'),
   (14, 'Técnica avanzada', 'guitar'),
-  (15, 'Composición', 'composition'),
-  (16, 'Armonía avanzada', 'composition'),
-  (17, 'Banda sonora y música orquestal', 'soundtrack'),
-  (18, 'Producción y mezcla', 'production')
+  (15, 'De la idea a la canción', 'composition'),
+  (16, 'Escribir y arreglar', 'composition'),
+  (17, 'Música para imagen', 'soundtrack'),
+  (18, 'Producción y mezcla', 'production'),
+  (19, 'La orquesta', 'soundtrack'),
+  (20, 'Diseño de sonido', 'soundtrack')
 on conflict (stage) do nothing;
 
 insert into public.goals_items (stage, sort, title, details)
@@ -36,6 +38,7 @@ from (values
   (3, 10, 'Intervalos', 'Entiendes qué es un intervalo, la distancia entre dos notas, y sabes nombrar los principales: segunda, tercera, cuarta, quinta…'),
   (3, 20, 'Formación de acordes', 'Sabes qué es un acorde y cómo se forma una tríada; distingues el acorde mayor, de carácter alegre, del menor, más triste, y sabes qué le añaden la 7ª, la 9ª, la 2ª o la 4ª.'),
   (3, 30, 'Inversiones de acordes', 'Sabes qué es la inversión de un acorde.'),
+  (3, 40, 'Ruedas de acordes', 'Conoces y tocas muchas ruedas de acordes, también avanzadas, más allá de las típicas del pop.'),
   (4, 10, 'Acordes abiertos', 'Tocas los acordes abiertos mayores y menores (Do, Re, Mi, Sol, La, Rem, Mim, Lam) y cambias entre ellos sin parar el ritmo.'),
   (4, 20, 'Ritmos de rasgueo básicos', 'Acompañas una canción con un rasgueo estable, a tempo y con los acentos en su sitio.'),
   (4, 30, 'Melodías y riffs en una cuerda', 'Tocas riffs y melodías sencillas en una sola cuerda, como «Smoke on the Water».'),
@@ -59,11 +62,11 @@ from (values
   (9, 30, 'Escala disminuida a tres notas por cuerda', 'La tocas a tres notas por cuerda en vez de dos, la forma que se usa en los solos rápidos y el shred.'),
   (9, 40, 'Bendings y vibrato', 'Haces bendings de medio tono y de tono que llegan afinados a la nota, y un vibrato controlado.'),
   (9, 50, 'Legato', 'Tocas escalas y frases encadenando hammer-ons y pull-offs, con todas las notas al mismo volumen.'),
-  (11, 10, 'Formar una melodía', 'Construyes una melodía a partir de una idea corta siguiendo sus cuatro fases: presentación, variación, repetición y destrucción.'),
   (10, 20, 'Improvisar con escalas', 'Improvisas solos y melodías sobre una base usando las escalas que conoces.'),
-  (11, 10, 'Ruedas de acordes', 'Conoces y tocas muchas ruedas de acordes, también avanzadas, más allá de las típicas del pop.'),
-  (11, 20, 'La estructura de una canción', 'Identificas las partes de una canción (intro, estrofa, estribillo, puente, solo, outro) y las usas al tocar y componer.'),
   (10, 20, 'Sacar canciones de oído', 'Sacas acordes y melodías de una canción solo escuchándola.'),
+  (10, 30, 'Modos griegos', 'Conoces los siete modos, cómo suenan y los usas para improvisar y componer.'),
+  (11, 10, 'Desarrollar motivos y riffs propios', 'Partes de una idea corta y la conviertes en secciones enteras.'),
+  (11, 20, 'Formar una melodía', 'Construyes una melodía a partir de una idea corta siguiendo sus cuatro fases: presentación, variación, repetición y destrucción.'),
   (12, 10, 'Armonizar punteos por terceras', 'Armonizas una melodía a dos voces, en terceras dentro de la escala.'),
   (12, 20, 'Armónicos naturales', 'Haces sonar los armónicos de los trastes 12, 7 y 5 con claridad.'),
   (12, 30, 'Armónicos artificiales', 'Sacas armónicos artificiales (pinch harmonics) cuando quieres.'),
@@ -80,24 +83,27 @@ from (values
   (14, 30, 'Economy picking', 'Combinas la púa alterna con el barrido: al cambiar de cuerda, sigues en la misma dirección de púa para ahorrar movimiento.'),
   (14, 40, 'Hybrid picking', 'Combinas la púa con los dedos de la mano derecha para tocar varias cuerdas a la vez o saltar entre ellas.'),
   (14, 50, 'String skipping', 'Tocas punteos que saltan de una cuerda a otra no contigua con púa alterna, sin perder el ritmo.'),
-  (10, 30, 'Modos griegos', 'Conoces los siete modos, cómo suenan y los usas para improvisar y componer.'),
-  (16, 10, 'Contrapunto', 'Escribes dos o más líneas melódicas independientes que suenan bien juntas.'),
-  (16, 20, 'Modulación', 'Cambias de tonalidad dentro de un tema de forma natural.'),
-  (15, 10, 'Componer una canción completa', 'Compones un tema propio con estructura, progresión y melodía (con letra o instrumental).'),
-  (15, 20, 'Desarrollar motivos y riffs propios', 'Partes de una idea corta y la conviertes en secciones enteras.'),
-  (15, 30, 'Escribir tu música en Guitar Pro', 'Escribes tus temas en tablatura y partitura con Guitar Pro.'),
-  (15, 40, 'Arreglar para banda', 'Repartes un tema entre guitarras, bajo y batería para que cada instrumento tenga su papel.'),
-  (17, 10, 'Orquestación', 'Conoces las familias de la orquesta y repartes una idea entre cuerdas, metales, maderas y percusión.'),
+  (15, 10, 'La estructura de una canción', 'Identificas las partes de una canción (intro, estrofa, estribillo, puente, solo, outro) y las usas al tocar y componer.'),
+  (15, 20, 'Analizar canciones', 'Escuchas una canción y explicas cómo está hecha: su estructura, sus acordes, su melodía y qué hace que funcione.'),
+  (15, 30, 'Armonizar una melodía', 'Partiendo de una melodía, eliges los acordes que la acompañan y pruebas varias armonizaciones distintas.'),
+  (15, 40, 'Componer una canción completa', 'Compones un tema propio con estructura, progresión y melodía (con letra o instrumental).'),
+  (16, 10, 'Escribir tu música en Guitar Pro', 'Escribes tus temas en tablatura y partitura con Guitar Pro.'),
+  (16, 20, 'Arreglar para banda', 'Repartes un tema entre guitarras, bajo y batería para que cada instrumento tenga su papel.'),
+  (16, 30, 'Modulación', 'Cambias de tonalidad dentro de un tema de forma natural.'),
+  (16, 40, 'Contrapunto', 'Escribes dos o más líneas melódicas independientes que suenan bien juntas.'),
+  (17, 10, 'Leitmotiv y temas de personaje', 'Compones un tema reconocible para un personaje, un lugar o una idea y lo transformas según lo que pasa en la historia.'),
   (17, 20, 'Música para imagen', 'Compones una pieza sincronizada con una escena o un vídeo.'),
   (17, 30, 'Música épica y de tráiler', 'Compones un tema épico con su estructura de tráiler: crescendo, percusión y clímax.'),
-  (17, 40, 'Programar orquesta virtual', 'Programas bibliotecas orquestales en el DAW con articulaciones y dinámicas que suenan realistas.'),
-  (17, 50, 'Música para videojuegos', 'Compones música que se repite sin cortes y se adapta a lo que pasa en el juego.'),
+  (17, 40, 'Música para videojuegos', 'Compones música que se repite sin cortes y se adapta a lo que pasa en el juego.'),
   (18, 10, 'Trabajar con un DAW', 'Creas, grabas, editas y organizas un proyecto en un DAW (Cubase u otro).'),
   (18, 20, 'Grabar tu guitarra', 'Grabas tu guitarra con buen sonido, por línea con simuladores o con micrófono.'),
   (18, 30, 'Tu propio sonido de guitarra', 'Creas tus tonos con amplificador, pedales o plugins para cada estilo.'),
   (18, 40, 'Programar batería y bajo', 'Programas una batería y un bajo creíbles para acompañar tus temas.'),
   (18, 50, 'Mezclar un tema', 'Equilibras volumen y panorama y usas ecualización, compresión y reverb para que todo se oiga claro.'),
-  (18, 60, 'Terminar y publicar un tema', 'Exportas y masterizas un tema listo para subirlo a plataformas.')
+  (18, 60, 'Terminar y publicar un tema', 'Exportas y masterizas un tema listo para subirlo a plataformas.'),
+  (19, 10, 'Orquestación', 'Conoces las familias de la orquesta y repartes una idea entre cuerdas, metales, maderas y percusión.'),
+  (19, 20, 'Programar orquesta virtual', 'Programas bibliotecas orquestales en el DAW con articulaciones y dinámicas que suenan realistas.'),
+  (20, 10, 'Diseño de sonido', 'Creas los efectos y ambientes de una escena o de un videojuego y los integras con la música.')
 ) as v(stage, sort, title, details)
 where not exists (select 1 from public.goals_items where student_id is null);
 

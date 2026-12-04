@@ -10370,6 +10370,7 @@ function diplomaName(sid) {
   const s = sid === (S.user && S.user.id) ? S.profile : (S.students || []).find(x => x.id === sid);
   return ((s && s.display_name) || whoName(sid) || '').trim();
 }
+const DIPL_SEAL = 'logo'; // centro del sello: 'logo' (vigente) o 'laurel' (en prueba)
 const DIPL_SIGNER = 'Yuri Moreno Hidalgo'; // nombre formal completo (Yuri)
 const DIPL_W = 2480, DIPL_H = 1754; // A4 apaisado (~212 ppp)
 // Aspecto de título honorífico (pergamino, tinta y oro, Cinzel y Garamond) con un texto normal (Yuri, 2026-12-04):
@@ -10445,6 +10446,7 @@ async function diplomaCanvas(sid, bk) {
   [...legend].forEach((ch, i) => { c.save(); c.rotate(-Math.PI / 2 + i * step); c.translate(0, -99); c.fillText(ch, 0, 0); c.restore(); });
   c.restore();
   // En el centro, el logo (la silueta del guitarrista) grabado en el oro (Yuri, 2026-12-04: ni el año ni una "Y")
+  if ((window.__DIPL_SEAL || DIPL_SEAL) === 'laurel') { diplomaLaurel(c, W / 2, 1452); return cv; }
   const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
   if (logo) {
     const LS = 150, o = document.createElement('canvas'); o.width = o.height = LS; const oc = o.getContext('2d'); oc.drawImage(logo, 0, 0, LS, LS);
@@ -10454,6 +10456,32 @@ async function diplomaCanvas(sid, bk) {
     c.save(); c.shadowColor = 'rgba(255,240,190,.6)'; c.shadowOffsetX = 1.5; c.shadowOffsetY = 1.5; c.drawImage(o, W / 2 - LS / 2, 1452 - LS / 2 + 4); c.restore();
   }
   return cv;
+}
+// Corona de laurel completa grabada en el centro del sello: dos ramas que suben desde un lazo y casi se cierran arriba, con una estrella
+function diplomaLaurel(c, x, y) {
+  const DARK = 'rgba(80,55,15,.92)', R = 56;
+  c.save(); c.translate(x, y + 2); c.fillStyle = DARK; c.strokeStyle = DARK; c.lineCap = 'round';
+  c.shadowColor = 'rgba(255,240,190,.6)'; c.shadowOffsetX = 1.2; c.shadowOffsetY = 1.2;
+  for (const side of [1, -1]) { // 1 = rama izquierda, -1 = derecha
+    const a0 = Math.PI / 2 + side * 0.16, a1 = Math.PI / 2 + side * 2.82, N = 12;
+    c.lineWidth = 2.6; c.beginPath(); c.arc(0, 0, R, a0, a1, side < 0); c.stroke();
+    for (let k = 0; k <= N; k++) {
+      const a = a0 + (a1 - a0) * k / N, px = Math.cos(a) * R, py = Math.sin(a) * R;
+      const tx = -Math.sin(a) * side, ty = Math.cos(a) * side, sz = 1.05 - k * 0.04;
+      c.save(); c.translate(px, py); c.rotate(Math.atan2(ty, tx));
+      for (const o of (k === N ? [0] : [-1, 1])) { c.beginPath(); c.ellipse(8 * sz, o * 6.5 * sz, 10.5 * sz, 3.9 * sz, o * 0.55, 0, Math.PI * 2); c.fill(); }
+      if (k % 3 === 1 && k < N) { c.beginPath(); c.arc(2 * sz, side * -9 * sz, 2.2 * sz, 0, Math.PI * 2); c.fill(); } // bayas
+      c.restore();
+    }
+  }
+  // Lazo abajo, donde se cruzan los tallos
+  c.lineWidth = 2.4;
+  for (const s of [1, -1]) { c.beginPath(); c.ellipse(s * 8, R + 1, 8, 4.5, s * 0.5, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(s * 2, R + 3); c.quadraticCurveTo(s * 8, R + 12, s * 13, R + 17); c.stroke(); }
+  c.beginPath(); c.arc(0, R + 1, 3, 0, Math.PI * 2); c.fill();
+  // Estrella en el centro
+  c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 9 : 22, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r - 2); } c.closePath(); c.fill();
+  c.restore();
 }
 // PDF de una página con una imagen JPEG a toda la hoja (A4 apaisado: 842 × 595 puntos)
 function diplomaPdf(jpeg, w, h, title) {
