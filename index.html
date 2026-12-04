@@ -10254,7 +10254,7 @@ const stageTitle = n => (S.goalStages.find(s => s.stage === n) || {}).title || '
 // Bloques independientes (2026-12-04, Yuri): se pueden hacer a la vez y cada uno numera sus etapas desde el 1.
 // `stage` sigue siendo un número único (orden); lo que se enseña es `stageNo(n)`, la posición dentro de su bloque.
 // `s` = nombre corto (selectores y resúmenes); `full` = nombre en el diploma si es distinto de `t`.
-const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra', s: 'Guitarra', i: 'guitar' }, { k: 'composition', t: 'Composición', s: 'Composición', i: 'score' },
+const GOAL_BLOCKS = [{ k: 'guitar', t: 'El Arte de la Guitarra', s: 'Guitarra', i: 'guitar' }, { k: 'composition', t: 'Composición', s: 'Composición', i: 'score' },
   { k: 'soundtrack', t: 'Bandas Sonoras para Medios Audiovisuales', s: 'Bandas sonoras', i: 'clapper' }, { k: 'production', t: 'Producción Musical y Mezcla', s: 'Producción', i: 'faders' }];
 const stageBlock = n => { const s = S.goalStages.find(x => x.stage === n); return (s && s.block) || 'guitar'; };
 const stageNums = () => [...new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage).concat(S.goalStages.map(s => s.stage)))].sort((a, b) => a - b);
@@ -10465,7 +10465,7 @@ function diplomaPdf(jpeg, w, h, title) {
   put(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts, { type: 'application/pdf' });
 }
-const diplomaFile = (sid, bk) => `Diploma ${(GOAL_BLOCKS.find(x => x.k === bk) || {}).t || ''} - ${diplomaName(sid)}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+const diplomaFile = (sid, bk) => `Diploma ${(GOAL_BLOCKS.find(x => x.k === bk) || {}).s || ''} - ${diplomaName(sid)}.pdf`.replace(/[\\/:*?"<>|]/g, '');
 async function diplomaBlob(sid, bk) {
   const cv = await diplomaCanvas(sid, bk); if (!cv) return null;
   const bin = atob(cv.toDataURL('image/jpeg', .92).split(',')[1]), jpeg = new Uint8Array(bin.length);
@@ -10566,8 +10566,8 @@ function goalsCelebrate() {
   const win = titles.length > 1 ? `¡${titles.length} objetivos conseguidos!` : '¡Objetivo conseguido!';
   // Con un diploma recién ganado, la ventana es el premio: el diploma manda y los objetivos van debajo
   openModal(`<div class="celebrate${newDipl.length ? ' dipl-win' : ''}"><div class="trophy">🏆</div>
-      ${newDipl.length ? newDipl.map(x => `<h2>¡Has conseguido el diploma de ${esc(x.t)}!</h2>
-        <p class="sub" style="margin:4px 0 12px">Has completado todos los objetivos del programa. Enhorabuena.</p>
+      ${newDipl.length ? newDipl.map(x => `<h2>¡Has conseguido tu diploma!</h2>
+        <p class="sub" style="margin:4px 0 12px">Has completado todos los objetivos del programa <b>${esc(x.t)}</b>. Enhorabuena.</p>
         <p style="margin:0 0 14px"><button class="btn primary" data-action="diploma" data-sid="${S.user.id}" data-b="${x.k}">${ic('trophy')} Descargar el diploma (PDF)</button></p>`).join('')
         + `<p class="sub" style="margin:8px 0 4px"><b>${win}</b></p>` : `<h2>${win}</h2>`}
       <ul class="gwins">${titles.map(t => `<li>${ic('check')} ${esc(t)}</li>`).join('')}</ul>
