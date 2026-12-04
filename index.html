@@ -6936,7 +6936,7 @@ function stuPickHtml(key, cur, studs, allLabel) {
 }
 function spkClose(except) { $$('.spk.open').forEach(p => { if (p !== except) { p.classList.remove('open'); p.querySelector('.spk-btn').setAttribute('aria-expanded', 'false'); } }); }
 function spkPicked(key, v) {
-  if (key === 'cat') { const c = catState(); c.student = v; c.status = ''; catRefresh(); } // los estados posibles cambian con o sin alumno
+  if (key === 'cat') { const c = catState(); c.student = v; c.status = v ? 'pend' : ''; catRefresh(); } // al elegir alumno, directo a sus pendientes (Yuri); sin alumno, cualquier estado
   if (key === 'mod') { const m = modState(); m.stu = v; m.lim = MOD_PAGE; modRevRefresh(); } // cola de respuestas de Moderación
 }
 document.addEventListener('click', e => { if (!e.target.closest('.spk')) spkClose(); });
