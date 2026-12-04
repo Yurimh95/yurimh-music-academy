@@ -100,7 +100,7 @@ from (values
   (21, 20, 'Programar el bajo', 'Programas un bajo creíble para acompañar tus temas.'),
   (22, 10, 'Leveling', 'Ajustas el volumen de cada pista para que todas suenen equilibradas en la mezcla.'),
   (22, 15, 'Panning', 'Ajustas el panorama de cada pista, a la izquierda, al centro o a la derecha, para abrir la mezcla en estéreo.'),
-  (22, 20, 'Ecualización', 'Cortas y realzas frecuencias para que cada instrumento ocupe su propio rango y no choque con los demás.'),
+  (22, 20, 'Ecualización', 'Cortas y realzas frecuencias para que cada instrumento ocupe su propio lugar en el espectro y no choque con los demás.'),
   (22, 30, 'Compresión', 'Usas la compresión para controlar la dinámica de una pista.'),
   (22, 40, 'Reverb', 'Usas la reverb para colocar los instrumentos en un espacio y dar profundidad a la mezcla.'),
   (22, 50, 'Mezclar un tema completo', 'Mezclas un tema entero con todo lo anterior y todo se oye claro.'),
