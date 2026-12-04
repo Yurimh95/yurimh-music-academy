@@ -114,7 +114,7 @@ from (values
   (26, 20, 'Maderas', 'Conoces la flauta, el oboe, el clarinete y el fagot, su registro y su timbre, y escribes un pasaje para la sección de maderas.'),
   (26, 30, 'Metales', 'Conoces la trompa, la trompeta, el trombón y la tuba, su registro y su timbre, y escribes un pasaje para la sección de metales.'),
   (26, 40, 'Percusión', 'Conoces la percusión de la orquesta (timbales, bombo, platos, caja y láminas) y escribes un pasaje para ella.'),
-  (26, 50, 'Orquestación', 'Conoces las familias de la orquesta y repartes una idea entre cuerdas, metales, maderas y percusión.'),
+  (26, 50, 'Orquestación', 'Combinas todas las secciones a la vez: repartes una idea entre ellas para que la orquesta suene como un conjunto.'),
   (26, 60, 'Programar orquesta virtual', 'Programas bibliotecas orquestales en el DAW con articulaciones y dinámicas que suenan realistas.'),
   (31, 10, 'Leitmotiv y temas de personaje', 'Compones un tema reconocible para un personaje, un lugar o una idea y lo transformas según lo que pasa en la historia.'),
   (31, 20, 'Música para imagen', 'Compones una pieza sincronizada con una escena o un vídeo.'),
