@@ -10457,7 +10457,7 @@ async function diplomaCanvas(sid, bk) {
   }
   return cv;
 }
-// Corona de laurel completa grabada en el centro del sello: dos ramas que suben desde un lazo y casi se cierran arriba, con una estrella
+// Corona de laurel completa grabada en el centro del sello: dos ramas que suben desde un lazo y casi se cierran arriba (sin estrella: Yuri)
 function diplomaLaurel(c, x, y) {
   const DARK = 'rgba(80,55,15,.92)', R = 56;
   c.save(); c.translate(x, y + 2); c.fillStyle = DARK; c.strokeStyle = DARK; c.lineCap = 'round';
@@ -10479,8 +10479,6 @@ function diplomaLaurel(c, x, y) {
   for (const s of [1, -1]) { c.beginPath(); c.ellipse(s * 8, R + 1, 8, 4.5, s * 0.5, 0, Math.PI * 2); c.stroke();
     c.beginPath(); c.moveTo(s * 2, R + 3); c.quadraticCurveTo(s * 8, R + 12, s * 13, R + 17); c.stroke(); }
   c.beginPath(); c.arc(0, R + 1, 3, 0, Math.PI * 2); c.fill();
-  // Estrella en el centro
-  c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 9 : 22, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r - 2); } c.closePath(); c.fill();
   c.restore();
 }
 // PDF de una página con una imagen JPEG a toda la hoja (A4 apaisado: 842 × 595 puntos)
