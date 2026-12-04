@@ -55,6 +55,22 @@ const path = require('path'), fs = require('fs');
   const png = await p.evaluate(async () => (await diplomaCanvas('s1', 'guitar')).toDataURL('image/png'));
   fs.writeFileSync(path.join(__dirname, 'shots', 'diploma-guitarra.png'), Buffer.from(png.split(',')[1], 'base64'));
   ok(await p.evaluate(async () => (await diplomaCanvas('s1', 'composition')) !== null && !diplomaInfo('s1').find(b => b.k === 'composition').earned), 'Un diploma sin conseguir no se puede descargar desde la app');
+
+  console.log('Nombre en el diploma: se cambia sin tocar el de la app');
+  ok((await p.textContent('#goalsPanel [data-dn=s1]')).includes('a nombre de Marta'), 'Dice a nombre de quién salen (por defecto, su nombre de la app)');
+  await p.click('#goalsPanel [data-action=dn-edit]'); await w(p, 120);
+  ok(await p.locator('#goalsPanel .dn-form input[name=dn]').count() === 1 && await p.locator('#modalRoot .modal').count() === 0, 'Se edita en línea, sin abrir ventana');
+  await p.fill('#goalsPanel .dn-form input[name=dn]', '  Marta   García López '); await p.click('#goalsPanel .dn-form [type=submit]'); await w(p, 300);
+  ok(await p.evaluate(() => window.__DB.profiles.find(x => x.id === 's1').diploma_name) === 'Marta García López', 'Se guarda limpio (sin espacios de más)');
+  ok(await p.evaluate(() => window.__DB.profiles.find(x => x.id === 's1').display_name) === 'Marta', 'El nombre de la app no cambia');
+  ok((await p.textContent('#goalsPanel [data-dn=s1]')).includes('a nombre de Marta García López'), 'La línea muestra el nombre nuevo');
+  const [dl3] = await Promise.all([p.waitForEvent('download'), p.click('.dipl-c.on [data-action=diploma]')]);
+  ok(dl3.suggestedFilename() === 'Diploma Guitarra - Marta García López.pdf', 'El PDF sale con el nombre formal: ' + dl3.suggestedFilename());
+  await p.click('#goalsPanel [data-action=dn-edit]'); await w(p, 120);
+  await p.fill('#goalsPanel .dn-form input[name=dn]', 'Marta'); await p.click('#goalsPanel .dn-form [type=submit]'); await w(p, 300);
+  ok(await p.evaluate(() => window.__DB.profiles.find(x => x.id === 's1').diploma_name) === null, 'Si vuelve a poner su nombre de la app, no se guarda aparte');
+  await p.click('#goalsPanel [data-action=dn-edit]'); await w(p, 120); await p.click('#goalsPanel [data-action=dn-cancel]'); await w(p, 120);
+  ok(await p.locator('#goalsPanel .dn-form').count() === 0, 'Cancelar deja la línea como estaba');
   await p.context().close();
 
   console.log('Alumna sin diplomas: no sale nada');
@@ -71,6 +87,7 @@ const path = require('path'), fs = require('fs');
   p = await open('s1', db2); await w(p, 400);
   ok(await p.locator('.modal .celebrate').count() === 1 && (await p.textContent('.modal')).includes('¡Has conseguido tu diploma!') && (await p.textContent('.modal')).includes('programa Composición') && await p.locator('.modal [data-action=diploma][data-b=composition]').count() === 1, 'La celebración anuncia el diploma nuevo con su botón');
   ok(!(await p.textContent('.modal')).includes('Guitarra'), 'No repite el diploma que ya tenía');
+  ok(await p.locator('.modal .celebrate [data-dn=s1] [data-action=dn-edit]').count() === 1, 'En la celebración también se puede cambiar el nombre del diploma');
   await p.locator('.modal').screenshot({ path: path.join(__dirname, 'shots', 'diploma-celebracion.png') });
   await p.context().close();
 
@@ -79,6 +96,7 @@ const path = require('path'), fs = require('fs');
   await p.evaluate(() => { studentDetailModal('s1'); }); await w(p, 400);
   ok(await p.locator('.stu-page [data-sp=goals] .dipl-c.on').count() === 1 && (await p.textContent('.stu-page [data-sp=goals] .dipl-c:not(.on)')).includes('Lleva 0 de 1 objetivos'), 'Ficha: el diploma conseguido y el progreso del otro');
   ok((await p.textContent('.stu-page [data-heard]')).includes('un alumno o amigo (Òscar)'), 'Ficha: «Nos conoció por un alumno o amigo (Òscar)»');
+  ok((await p.textContent('.stu-page [data-dn=s1]')).includes('Sus diplomas salen a nombre de Marta'), 'Ficha: el profesor ve a nombre de quién sale (y puede corregirlo)');
   const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('.stu-page .dipl-c.on [data-action=diploma]')]);
   ok(dl2.suggestedFilename() === 'Diploma Guitarra - Marta.pdf', 'El profesor también puede descargarlo (para imprimirlo o mandarlo)');
   await p.evaluate(() => { S.students.find(x => x.id === 's1').approved = false; S.stuPage = null; S.section = 'students'; render(); }); await w(p);

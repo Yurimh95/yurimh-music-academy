@@ -4777,3 +4777,16 @@ begin
   return new;
 end;
 $$;
+
+-- =====================================================================
+-- Nombre en el diploma (2026-12-04, Yuri): el alumno puede poner un nombre más formal
+-- solo para sus diplomas (para imprimirlo y enmarcarlo), sin cambiar su nombre en la app.
+-- null = se usa display_name. Lo ven su dueño y el profesor (como el resto de profiles).
+-- =====================================================================
+alter table public.profiles add column if not exists diploma_name text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_diploma_name_check') then
+    alter table public.profiles add constraint profiles_diploma_name_check
+      check (diploma_name is null or char_length(diploma_name) between 1 and 80);
+  end if;
+end $$;

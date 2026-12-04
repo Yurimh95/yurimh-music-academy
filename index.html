@@ -297,7 +297,7 @@ html[data-theme="light"] .perks li::before{color:var(--accent)}
 .gbar{flex:1;height:12px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
 .gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--neon));box-shadow:0 0 12px rgba(var(--neon-rgb),.45);transition:width .6s ease}
 /* Diplomas por bloque (2026-12-04) */
-.dipl{margin:12px 0 14px}.dipl-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.dipl{margin:12px 0 14px}.dipl-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:0 0 10px}.dipl-name b{color:var(--text)}.dipl-name .dn-form{flex:1;min-width:0;text-align:left}.dipl-name .dn-form input{width:100%}.celebrate .dipl-name{justify-content:center}.dipl-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
 .dipl-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
 .dipl-c{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);min-width:0}
 .dipl-c>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}.dipl-c b{color:var(--strong);font-size:14px}.dipl-c .sub{font-size:12.5px}
@@ -5337,7 +5337,7 @@ async function loadData(quiet = false) {
         sb.from('listening_items').select('*').order('created_at', { ascending: false }),
         sb.from('listening_assignments').select('*'),
         // sin avatar_src (la copia grande de la foto): no hace falta y pesa. Al añadir campos al perfil, añádelos aquí.
-        sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at, membership, member_since, member_until, heard_from, heard_detail').eq('role', 'student').order('display_name'),
+        sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at, membership, member_since, member_until, heard_from, heard_detail, diploma_name').eq('role', 'student').order('display_name'),
         sb.from('board_posts').select('*'),
         sb.from('board_recipients').select('*'),
         sb.from('board_reads').select('*'),
@@ -10360,16 +10360,47 @@ function diplomaInfo(sid) {
 }
 function diplomasHtml(sid, teacher) { // el alumno solo ve los conseguidos (Yuri: ni bloqueados); el profesor, también el progreso
   const l = diplomaInfo(sid).filter(b => teacher || b.earned); if (!l.length) return '';
-  return `<div class="dipl" data-dipl="${sid}"><div class="dipl-h">${ic('trophy', 'i ti')}Diplomas</div><div class="dipl-row">${l.map(b => b.earned
+  return `<div class="dipl" data-dipl="${sid}"><div class="dipl-h">${ic('trophy', 'i ti')}Diplomas</div>${l.some(b => b.earned) ? dnLine(sid) : ''}<div class="dipl-row">${l.map(b => b.earned
     ? `<div class="dipl-c on"><span class="gicon">${ic(b.i)}</span><div><b>${esc(b.t)}</b><span class="sub">Conseguido el ${esc(fmtDate((b.at || '').slice(0, 10)))}</span>
         <button class="btn sm primary" data-action="diploma" data-sid="${sid}" data-b="${b.k}">Descargar PDF</button></div></div>`
     : `<div class="dipl-c"><span class="gicon">${ic('lock')}</span><div><b>${esc(b.t)}</b><span class="sub">${teacher ? `Lleva ${b.d} de ${b.n} objetivos` : `Te ${b.n - b.d === 1 ? 'falta 1 objetivo' : `faltan ${b.n - b.d} objetivos`}`}</span>
         <div class="gbar" aria-hidden="true"><i style="width:${Math.round(b.d * 100 / b.n)}%"></i></div></div></div>`).join('')}</div></div>`;
 }
-function diplomaName(sid) {
-  const s = sid === (S.user && S.user.id) ? S.profile : (S.students || []).find(x => x.id === sid);
-  return ((s && s.display_name) || whoName(sid) || '').trim();
+const diplomaProf = sid => sid === (S.user && S.user.id) ? S.profile : (S.students || []).find(x => x.id === sid);
+function diplomaName(sid) { // el nombre formal del diploma (si lo ha puesto) o su nombre de la app
+  const s = diplomaProf(sid);
+  return ((s && (s.diploma_name || s.display_name)) || whoName(sid) || '').trim();
 }
+// Nombre en el diploma (Yuri, 2026-12-04): se cambia en línea, sin ventana, para que también sirva dentro de la celebración
+function dnLine(sid) {
+  const mine = sid === (S.user && S.user.id);
+  return `<div class="dipl-name" data-dn="${sid}"><span>${mine ? 'Tus diplomas salen' : 'Sus diplomas salen'} a nombre de <b>${esc(diplomaName(sid))}</b></span>
+    <button class="linkbtn" data-action="dn-edit" data-sid="${sid}">Cambiar</button></div>`;
+}
+function dnEdit(sid) {
+  const box = $(`[data-dn="${sid}"]`); if (!box) return;
+  const s = diplomaProf(sid) || {}, mine = sid === (S.user && S.user.id);
+  box.innerHTML = `<form class="dn-form" data-sid="${sid}">
+    <label class="f" style="margin:0">Nombre en ${mine ? 'tus' : 'sus'} diplomas
+      <input name="dn" maxlength="80" data-no-emoji value="${esc(s.diploma_name || s.display_name || '')}" placeholder="${esc(s.display_name || '')}"></label>
+    <p class="sub" style="margin:4px 0 8px">Por ejemplo, ${mine ? 'tu' : 'su'} nombre y apellidos completos, para imprimirlo y enmarcarlo. Solo cambia en los diplomas: en la app ${mine ? 'sigues' : 'sigue'} apareciendo como <b>${esc(s.display_name || '')}</b>.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="submit" class="btn sm primary">Guardar</button><button type="button" class="btn sm" data-action="dn-cancel" data-sid="${sid}">Cancelar</button></div></form>`;
+  const i = box.querySelector('input'); i.focus(); i.select();
+}
+function dnRefresh(sid) { $$(`[data-dn="${sid}"]`).forEach(b => { b.outerHTML = dnLine(sid); }); }
+document.addEventListener('submit', async e => {
+  const f = e.target; if (!f.classList || !f.classList.contains('dn-form')) return;
+  e.preventDefault();
+  const sid = f.dataset.sid, s = diplomaProf(sid); if (!s) return;
+  let v = f.dn.value.replace(/\s+/g, ' ').trim();
+  if (v === (s.display_name || '').trim()) v = ''; // igual que el de la app: no hace falta guardarlo aparte
+  const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+  const { error } = await sb.from('profiles').update({ diploma_name: v || null }).eq('id', sid);
+  btn.disabled = false;
+  if (error) return toast('No se pudo guardar: ' + errEs(error), 'bad');
+  s.diploma_name = v || null;
+  dnRefresh(sid); toast('Nombre del diploma guardado', 'ok');
+});
 const DIPL_SEAL = 'laurel-star'; // centro del sello (Yuri, 2026-12-04): laurel con estrella; también 'laurel' o 'logo'
 const DIPL_SIGNER = 'Yuri Moreno Hidalgo'; // nombre formal completo (Yuri)
 const DIPL_W = 2480, DIPL_H = 1754; // A4 apaisado (~212 ppp)
@@ -10605,7 +10636,7 @@ function goalsCelebrate() {
   openModal(`<div class="celebrate${newDipl.length ? ' dipl-win' : ''}"><div class="trophy">🏆</div>
       ${newDipl.length ? newDipl.map(x => `<h2>¡Has conseguido tu diploma!</h2>
         <p class="sub" style="margin:4px 0 12px">Has completado todos los objetivos del programa <b>${esc(x.t)}</b>. Enhorabuena.</p>
-        <p style="margin:0 0 14px"><button class="btn primary" data-action="diploma" data-sid="${S.user.id}" data-b="${x.k}">${ic('trophy')} Descargar el diploma (PDF)</button></p>`).join('')
+        <p style="margin:0 0 14px"><button class="btn primary" data-action="diploma" data-sid="${S.user.id}" data-b="${x.k}">${ic('trophy')} Descargar el diploma (PDF)</button></p>`).join('') + dnLine(S.user.id)
         + `<p class="sub" style="margin:8px 0 4px"><b>${win}</b></p>` : `<h2>${win}</h2>`}
       <ul class="gwins">${titles.map(t => `<li>${ic('check')} ${esc(t)}</li>`).join('')}</ul>
       ${goalBar(S.user.id)}
@@ -10948,6 +10979,8 @@ const goalActions = {
   'goal-edit'(el) { goalReturn = goalContext(el); goalFormModal(el.dataset.id); },
   'goal-back'() { goalBack(); },
   diploma(el) { diplomaDownload(el); },
+  'dn-edit'(el) { dnEdit(el.dataset.sid); },
+  'dn-cancel'(el) { dnRefresh(el.dataset.sid); },
   async 'goal-toggle'(el) {
     const gid = el.dataset.id, sid = el.dataset.sid, d = goalDoneRow(gid, sid), ctx = goalContext(el);
     el.disabled = true;

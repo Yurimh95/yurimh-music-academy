@@ -397,6 +397,7 @@
       if(nw.nickname && nw.nickname.length>30) throw new Error('violates check constraint nickname');
       if(nw.avatar!=null && !(nw.avatar.length<=40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar))) throw new Error('violates check constraint avatar');
     }
+    if (table==='profiles' && nw.diploma_name!=null && (String(nw.diploma_name).length<1||String(nw.diploma_name).length>80)) throw new Error('violates check constraint profiles_diploma_name_check');
     if (table==='profiles' && nw.color_vision!=null && !['protan','deutan','tritan'].includes(nw.color_vision)) throw new Error('violates check constraint profiles_color_vision_check');
     if (table==='profiles' && nw.avatar_lg!=null && !(nw.avatar_lg.length<=160000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_lg))) throw new Error('violates check constraint avatar_lg');
     if (table==='profiles' && nw.avatar_src!=null && !(nw.avatar_src.length<=120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_src))) throw new Error('violates check constraint avatar_src');
