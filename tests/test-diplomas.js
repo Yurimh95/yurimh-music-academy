@@ -1,4 +1,4 @@
-// Diplomas (2026-12-04): uno por bloque de objetivos (Guitarra, Composición y BSO, Producción Musical y Mezcla), al tener
+// Diplomas (2026-12-04): uno por bloque de objetivos (Guitarra, Bandas Sonoras para Medios Audiovisuales, Producción Musical y Mezcla), al tener
 // conseguidos TODOS los generales de ese bloque. El PDF se genera en el navegador.
 // También la pregunta «¿Cómo has conocido la academia?» del registro y dónde la ve el profesor.
 // Seed: etapas 1-3 (aquí la 3 pasa a Composición); g1-g4 generales; Marta (s1) tiene g1 y g2.
@@ -69,7 +69,7 @@ const path = require('path'), fs = require('fs');
   const db2 = JSON.parse(JSON.stringify(db));
   db2.goals_done.push({ id: 'gd10', goal_id: 'g4', student_id: 's1', done_at: '2026-12-04T10:00:00Z', seen_at: null });
   p = await open('s1', db2); await w(p, 400);
-  ok(await p.locator('.modal .celebrate').count() === 1 && (await p.textContent('.modal')).includes('¡Has conseguido el diploma de Composición y BSO!') && await p.locator('.modal [data-action=diploma][data-b=composition]').count() === 1, 'La celebración anuncia el diploma nuevo con su botón');
+  ok(await p.locator('.modal .celebrate').count() === 1 && (await p.textContent('.modal')).includes('¡Has conseguido el diploma de Bandas Sonoras para Medios Audiovisuales!') && await p.locator('.modal [data-action=diploma][data-b=composition]').count() === 1, 'La celebración anuncia el diploma nuevo con su botón');
   ok(!(await p.textContent('.modal')).includes('diploma de Guitarra'), 'No repite el diploma que ya tenía');
   await p.locator('.modal').screenshot({ path: path.join(__dirname, 'shots', 'diploma-celebracion.png') });
   await p.context().close();

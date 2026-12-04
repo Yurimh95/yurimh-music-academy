@@ -10251,7 +10251,7 @@ const goalsFor = sid => S.goalItems.filter(g => !g.student_id || g.student_id ==
 const goalDoneRow = (gid, sid) => S.goalDone.find(d => d.goal_id === gid && d.student_id === sid);
 const stageTitle = n => (S.goalStages.find(s => s.stage === n) || {}).title || '';
 // Bloques de la lista general (2026-12-01, Yuri): mismos valores que el check goals_stages_block_check
-const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra', i: 'guitar' }, { k: 'composition', t: 'Composición y BSO', full: 'Composición y Banda Sonora', i: 'clapper' }, { k: 'production', t: 'Producción Musical y Mezcla', i: 'faders' }];
+const GOAL_BLOCKS = [{ k: 'guitar', t: 'Guitarra', i: 'guitar' }, { k: 'composition', t: 'Bandas Sonoras para Medios Audiovisuales', i: 'clapper' }, { k: 'production', t: 'Producción Musical y Mezcla', i: 'faders' }];
 const stageBlock = n => { const s = S.goalStages.find(x => x.stage === n); return (s && s.block) || 'guitar'; };
 const stageNums = () => [...new Set(S.goalItems.filter(g => !g.student_id).map(g => g.stage).concat(S.goalStages.map(s => s.stage)))].sort((a, b) => a - b);
 function goalGroups(sid, teacher) { // personales primero; luego las etapas en orden
@@ -10297,7 +10297,7 @@ function goalGroupsHtml(sid, teacher, openKeys) {
         ${teacher && gr.key === 'p' ? `<div><button class="btn sm" data-action="goal-new" data-sid="${sid}">+ Objetivo personal</button></div>` : ''}</div>
     </details>`;
   };
-  // Bloques (Guitarra, Composición y BSO, Producción y mezcla): plegados salvo el de la etapa actual.
+  // Bloques (Guitarra, Bandas Sonoras para Medios Audiovisuales, Producción Musical y Mezcla): plegados salvo el de la etapa actual.
   // Con un solo bloque en uso, las etapas van sueltas como siempre.
   const pers = groups.filter(g => g.key === 'p'), stages = groups.filter(g => g.key !== 'p');
   const blocks = GOAL_BLOCKS.map(b => ({ ...b, groups: stages.filter(g => stageBlock(g.num) === b.k) })).filter(b => b.groups.length);
@@ -10331,7 +10331,7 @@ function goalsFichaHtml(sid) {
     ${diplomasHtml(sid, true)}`;
 }
 /* ============================ DIPLOMAS (2026-12-04, Yuri) ============================
-   Uno por bloque de la lista general (Guitarra, Composición y BSO, Producción y mezcla): se gana al tener
+   Uno por bloque de la lista general (Guitarra, Bandas Sonoras para Medios Audiovisuales, Producción Musical y Mezcla): se gana al tener
    conseguidos TODOS los objetivos generales de las etapas de ese bloque (los personales no cuentan).
    El PDF se dibuja en un canvas (A4 apaisado) y se mete como JPEG en un PDF hecho a mano: sin librerías. */
 function diplomaInfo(sid) {
@@ -10403,17 +10403,15 @@ async function diplomaCanvas(sid, bk) {
   // Cabecera
   text(APP_NAME.toUpperCase(), W / 2, 300, `500 42px ${CIN}`, INK, 16);
   rule(358, 330);
-  text('DIPLOMA', W / 2, 520, `700 140px ${CIN}`, gold(W / 2 - 600, 400, W / 2 + 600, 520), 30);
+  text('DIPLOMA', W / 2, 550, `700 140px ${CIN}`, gold(W / 2 - 600, 430, W / 2 + 600, 550), 30);
   // A quién
-  text('Se otorga a', W / 2, 650, `italic 500 56px ${GAR}`, INK2);
+  text('Se otorga a', W / 2, 700, `italic 500 56px ${GAR}`, INK2);
   const name = diplomaName(sid);
-  text(name, W / 2, 810, fitFont(name, `italic 600 {s}px ${GAR}`, 150, W - 640), INK);
-  c.fillStyle = gold(W / 2 - 620, 0, W / 2 + 620, 0); c.fillRect(W / 2 - 620, 852, 1240, 2);
-  text('por completar el programa de', W / 2, 940, `italic 500 54px ${GAR}`, INK2);
+  text(name, W / 2, 870, fitFont(name, `italic 600 {s}px ${GAR}`, 150, W - 640), INK);
+  c.fillStyle = gold(W / 2 - 620, 0, W / 2 + 620, 0); c.fillRect(W / 2 - 620, 912, 1240, 2);
+  text('por completar el programa de', W / 2, 1010, `italic 500 54px ${GAR}`, INK2);
   const bt = (b.full || b.t).toUpperCase();
-  text(bt, W / 2, 1045, fitFont(bt, `700 {s}px ${CIN}`, 80, W - 700, 10), INK, 10);
-  const why = `Ha conseguido los ${b.n} objetivos de ${b.stages === 1 ? 'su etapa' : `sus ${b.stages} etapas`} con dedicación y constancia.`;
-  text(why, W / 2, 1140, fitFont(why, `500 {s}px ${GAR}`, 48, W - 700), INK2);
+  text(bt, W / 2, 1125, fitFont(bt, `700 {s}px ${CIN}`, 80, W - 700, 10), INK, 10);
   // Pie: firma (izquierda), sello dorado (centro) y fecha (derecha)
   const foot = (x, big, font, small) => { text(big, x, 1478, font, INK); c.fillStyle = 'rgba(20,32,61,.55)'; c.fillRect(x - 290, 1500, 580, 2); text(small, x, 1548, `500 28px ${CIN}`, INK2, 6); };
   foot(600, DIPL_SIGNER, fitFont(DIPL_SIGNER, `italic 600 {s}px ${GAR}`, 80, 600), 'PROFESOR');

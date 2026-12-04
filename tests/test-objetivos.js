@@ -130,7 +130,7 @@ const navTo = async (p, s) => {
   ok(await p.locator('.modal .celebrate').count()===1 && (await p.textContent('.modal')).includes('cejilla en la 6ª'), 'En directo: celebra al momento');
   await p.context().close();
 
-  // ================= BLOQUES (Guitarra, Composición y BSO, Producción y mezcla) =================
+  // ================= BLOQUES (Guitarra, Bandas Sonoras para Medios Audiovisuales, Producción y mezcla) =================
   p = await open('s1');
   await goto(p,'homework'); await p.click('.tab[data-t=goals]'); await wait(p,200);
   ok(await p.locator('#goalsPanel details.gblock').count()===0, 'Con un solo bloque en uso, las etapas van sueltas como antes');
@@ -160,7 +160,7 @@ const navTo = async (p, s) => {
   // Profesor: elige el bloque de cada etapa en la lista general
   p = await open('t1', undefined, bdb);
   await p.evaluate(()=>goalsCatalogModal()); await wait(p,200);
-  ok(JSON.stringify(await p.$$eval('.modal .gcat-block', hs=>hs.map(h=>h.textContent.trim()))) === JSON.stringify(['Guitarra','Composición y BSO','Producción Musical y Mezcla']), 'Lista general: rótulo de cada bloque');
+  ok(JSON.stringify(await p.$$eval('.modal .gcat-block', hs=>hs.map(h=>h.textContent.trim()))) === JSON.stringify(['Guitarra','Bandas Sonoras para Medios Audiovisuales','Producción Musical y Mezcla']), 'Lista general: rótulo de cada bloque');
   ok(await p.locator('.modal select.gstage-block').count()===5, 'Un selector de bloque por etapa');
   await p.selectOption('.modal select.gstage-block[data-stage="3"]', 'composition'); await wait(p,300);
   ok((await snapshot(p)).goals_stages.find(s=>s.stage===3).block==='composition', 'Cambiar el bloque se guarda');
