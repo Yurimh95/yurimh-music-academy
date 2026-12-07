@@ -14,8 +14,19 @@ const DEFAULT_TZ = "Europe/Madrid";
 const REMIND_HOURS = 8;
 const supa = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
+// El botón "Sincronizar ahora" llama desde el navegador: hace falta CORS (si no, el navegador corta la
+// llamada antes de enviarla y la app enseña un error).
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return new Response("Método no permitido", { status: 405 });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return new Response("Método no permitido", { status: 405, headers: CORS });
+  const res = await handle();
+  for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+  return res;
+});
+
+async function handle(): Promise<Response> {
   const icsUrl = Deno.env.get("CALENDAR_ICS_URL");
   const { data: st } = await supa.from("lessons_sync").select("*").eq("id", 1).maybeSingle();
   const now = Date.now();
@@ -110,4 +121,4 @@ Deno.serve(async (req) => {
     await supa.from("lessons_sync").update({ last_error: msg }).eq("id", 1);
     return Response.json({ error: msg }, { status: 200 });
   }
-});
+}
