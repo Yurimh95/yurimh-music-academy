@@ -81,9 +81,13 @@ const path = require('path');
   ok(!!ins, 'RLS: el alumno no puede reaccionar');
   const forge = await s.evaluate(async () => (await sb.from('listening_assignments').update({ teacher_read_at: null }).eq('id', 'a2').select()).data[0].teacher_read_at);
   ok(!!forge, 'El alumno no puede quitar ni poner la marca de leído');
-  await s.fill('.modal textarea[data-q=likes]', 'Me flipa el bajo, y la batería'); await s.waitForTimeout(1300);
-  ok(!(await s.evaluate(() => __DB.listening_assignments.find(a => a.id === 'a2').teacher_read_at)), 'Si cambia sus respuestas, deja de estar leído');
-  ok(await s.locator('.modal .ans-seen').count() === 0, 'Y el aviso de leído desaparece de su pantalla');
+  // Aprobada: ya no puede cambiar sus respuestas (2026-12-09, Yuri)
+  ok(await s.locator('.modal textarea[data-q]').count() === 0 && await s.locator('.modal textarea[data-fix]').count() === 0, 'Aprobada: sin cajas para cambiar respuestas ni corregir');
+  ok((await s.locator('.modal #lsSend').textContent()).includes('no se puede cambiar') && await s.locator('.modal [data-action=ls-unsend]').count() === 0, 'Lo dice, y sin "Deshacer el envío"');
+  const forgeAns = await s.evaluate(async () => (await sb.from('listening_assignments').update({ answers: { likes: 'otra' } }).eq('id', 'a2').select()).data[0]);
+  ok(forgeAns.answers.likes !== 'otra' && !!forgeAns.teacher_read_at, 'La base de datos tampoco deja cambiarlas; sigue aprobada');
+  const forgeFix = await s.evaluate(async () => (await sb.from('listening_assignments').update({ answer_fixes: { 1: { likes: 'x' } } }).eq('id', 'a2').select()).error);
+  ok(!!forgeFix, 'Ni escribir una corrección sin que se la pidan');
   const n = await s.evaluate(() => notifText(S.notifs.find(n => n.kind === 'listening_approved')).replace(/<[^>]+>/g, ''));
   ok(n === 'Yuri ha aprobado tus respuestas de Kind of Blue', 'Texto del aviso: ' + n);
   const nf = await s.evaluate(() => notifText({ kind: 'listening_feedback', actor_id: 't1', extra: 'Kind of Blue' }).replace(/<[^>]+>/g, ''));

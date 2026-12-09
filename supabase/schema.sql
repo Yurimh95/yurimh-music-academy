@@ -4820,6 +4820,8 @@ end $$;
 --   La corrección va aparte, en answer_fixes = {"<vuelta>": {"<pregunta>": texto}}, una entrada por cada
 --   vez que se le devolvió (1, 2…), así el profesor ve la original y cada corrección debajo, en otro color.
 --   · El alumno solo puede escribir en la vuelta actual (redo_count); las anteriores quedan fijas.
+--   · Aprobada: tampoco puede cambiar nada (ni respuestas ni corrección). Hasta que el profesor la revisa
+--     o la aprueba, sí puede cambiar lo enviado (y deshacer el envío).
 --   · "Enviar revisada" exige al menos una corrección en la vuelta actual ('redo_no_fix').
 --   · El profesor no las cambia.
 -- =====================================================================
@@ -4858,15 +4860,15 @@ begin
     or new.redo_count  is distinct from old.redo_count then
       raise exception 'Solo el profesor puede modificar esos campos';
     end if;
-    -- Ya devuelta alguna vez: lo enviado queda fijo (2026-12-09, Yuri); la corrección va en answer_fixes
-    if old.redo_count > 0 then
+    -- Ya revisada (devuelta alguna vez o aprobada): lo enviado queda fijo (2026-12-09, Yuri); la corrección va en answer_fixes
+    if old.redo_count > 0 or old.teacher_read_at is not null then
       new.answers := old.answers;
       new.listened := old.listened;
       new.listened_at := old.listened_at;
     end if;
     new.answer_fixes := coalesce(new.answer_fixes, '{}'::jsonb);
     if new.answer_fixes is distinct from old.answer_fixes then
-      if old.redo_count = 0 or not public.listening_answer_fixes_ok(new.answer_fixes)
+      if old.redo_count = 0 or old.teacher_read_at is not null or not public.listening_answer_fixes_ok(new.answer_fixes)
          or (new.answer_fixes - old.redo_count::text) is distinct from (old.answer_fixes - old.redo_count::text) then
         raise exception 'Solo puedes escribir la corrección de ahora';
       end if;

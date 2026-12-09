@@ -1306,6 +1306,7 @@ label.f>.emo-wrap{margin-top:6px}
 .ls-sent-ic{color:var(--ok);line-height:1.3}
 .ls-sent b{color:var(--ok)}
 .ls-sent .sub{display:block;margin-top:2px}
+.ls-send .sub.ls-fine,.ls-sent .sub.ls-fine{font-size:.78em;color:var(--faint);margin-top:4px} /* letra pequeña: hasta cuándo se puede cambiar */
 .ls-cta{display:flex;gap:12px;align-items:flex-start;margin:10px 0 4px;padding:14px;border-radius:12px;background:rgba(var(--neon-rgb),.08);border:1px solid rgba(var(--neon-rgb),.45)}
 .ls-cta-ic{font-size:26px;line-height:1}
 .ls-cta b{display:block;color:var(--strong)}
@@ -6723,20 +6724,23 @@ function lsFixNow(a) {
   if (Object.keys(now).length) fixes[a.redo_count] = now; else delete fixes[a.redo_count];
   return fixes;
 }
+// Letra pequeña (2026-12-09, Yuri): hasta cuándo se pueden cambiar las respuestas
+const LS_FINE = () => `Podrás cambiar tus respuestas hasta que ${esc(teacherName())} las revise o las apruebe. Después ya no, solo corregirlas si te lo pide.`;
 function lsSendInner(a) {
   if (isTeacher() || !cur || cur.id !== a.id) return '';
   if (a.redo_at) return `<div class="ls-send"><button type="button" class="btn primary" data-action="redo-send" data-id="${a.id}">Enviar revisada</button>
     <div class="sub">Escribe al menos una corrección. Lo que enviaste la primera vez se queda tal cual.</div></div>`;
-  if (ansLocked(a)) return `<div class="ls-sent"><span class="ls-sent-ic">${SEEN_ICON}</span><div><b>Revisada y enviada a ${esc(teacherName())}</b><span class="sub">${fixOpen(a) ? 'Si cambias tu corrección, se actualiza sola.' : ''}</span></div></div>`;
+  if (ansLocked(a)) return `<div class="ls-sent"><span class="ls-sent-ic">${SEEN_ICON}</span><div><b>${a.redo_count ? 'Revisada y enviada' : 'Enviada'} a ${esc(teacherName())}</b><span class="sub">${fixOpen(a) ? 'Si cambias tu corrección, se actualiza sola.' : `Ya la ha ${a.teacher_read_at ? 'aprobado' : 'revisado'}: no se puede cambiar.`}</span></div></div>`;
   const ans = lsAnswersNow(a), n = QUESTIONS.filter(q => (ans[q.k] || '').trim()).length, miss = QUESTIONS.length - n;
   if (!cur.listened) return `<div class="ls-send">
       <div class="ls-prog" aria-label="${n} de ${QUESTIONS.length} respuestas">${QUESTIONS.map(q => `<i class="${(ans[q.k] || '').trim() ? 'on' : ''}"></i>`).join('')}<span>${n}/${QUESTIONS.length}</span></div>
       <button type="button" class="btn primary ${miss ? 'off' : ''}" data-action="ls-send">Enviar respuestas</button>
       <div class="sub">${miss ? `Te ${miss === 1 ? 'falta 1 respuesta' : `faltan ${miss} respuestas`} para poder enviarla. Mientras, se guardan solas como borrador: ${esc(teacherName())} no las verá hasta que la envíes.`
-        : `¡Ya las tienes todas! Al enviarla, la escucha cuenta como hecha y ${esc(teacherName())} la recibe.`}</div></div>`;
+        : `¡Ya las tienes todas! Al enviarla, la escucha cuenta como hecha y ${esc(teacherName())} la recibe.`}</div>
+      <div class="sub ls-fine">${LS_FINE()}</div></div>`;
   const it = a.item || {}, others = cmList('listening').filter(x => x.item_id === it.id && x.author_id !== S.user.id).length;
   const mine = cmList('listening').some(x => x.item_id === it.id && x.author_id === S.user.id);
-  return `<div class="ls-sent"><span class="ls-sent-ic">${SEEN_ICON}</span><div><b>Enviada a ${esc(teacherName())}</b><span class="sub">Si cambias algo, se actualiza sola. <button type="button" class="linkbtn" data-action="ls-unsend">Deshacer el envío</button></span></div></div>
+  return `<div class="ls-sent"><span class="ls-sent-ic">${SEEN_ICON}</span><div><b>Enviada a ${esc(teacherName())}</b><span class="sub">Si cambias algo, se actualiza sola. <button type="button" class="linkbtn" data-action="ls-unsend">Deshacer el envío</button></span><span class="sub ls-fine">${LS_FINE()}</span></div></div>
     ${mine ? '' : `<div class="ls-cta">
       <div class="ls-cta-ic" aria-hidden="true">💬</div>
       <div><b>¿Qué te ha parecido? Cuéntaselo al grupo</b>
@@ -7431,7 +7435,7 @@ const NOTE_TAG = { redo: 'Para revisar', note: '', fixed: 'Corregido' }; // el �
    answer_fixes = {"<vuelta>": {"<pregunta>": texto}}; cada vez que se devuelve hay una vuelta nueva y las anteriores
    quedan fijas. El profesor ve la original y cada corrección debajo, en otro color (--accent, con su etiqueta). "Enviar revisada"
    exige al menos una corrección en la vuelta actual ('redo_no_fix'). */
-const ansLocked = a => (a.redo_count || 0) > 0;
+const ansLocked = a => (a.redo_count || 0) > 0 || !!a.teacher_read_at; // devuelta alguna vez o aprobada
 const fixOpen = a => !isTeacher() && ansLocked(a) && !a.teacher_read_at; // el alumno puede escribir en la vuelta actual
 const fixRound = (a, n) => ((a.answer_fixes || {})[n] || {});
 const fixRounds = a => Object.keys(a.answer_fixes || {}).map(Number).filter(n => n > 0).sort((x, y) => x - y);
