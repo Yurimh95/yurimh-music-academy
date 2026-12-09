@@ -404,17 +404,28 @@
     if (table==='listening_assignments' && !isTeacher()) {
       if (nw.item_id!==old.item_id||nw.student_id!==old.student_id||nw.note!==old.note||nw.due_date!==old.due_date
           ||JSON.stringify(nw.review_notes||{})!==JSON.stringify(old.review_notes||{})||JSON.stringify(nw.review_kinds||{})!==JSON.stringify(old.review_kinds||{})||(nw.redo_count||0)!==(old.redo_count||0)) throw new Error('Solo el profesor puede modificar esos campos');
+      // Ya devuelta alguna vez: lo enviado queda fijo; la corrección va en answer_fixes (2026-12-09)
+      if ((old.redo_count||0) > 0) { nw.answers = old.answers; nw.listened = old.listened; nw.listened_at = old.listened_at; }
+      nw.answer_fixes = nw.answer_fixes || {};
+      if (JSON.stringify(nw.answer_fixes)!==JSON.stringify(old.answer_fixes||{})) {
+        const rc = String(old.redo_count||0), strip = o => JSON.stringify(Object.fromEntries(Object.entries(o||{}).filter(([k])=>k!==rc).sort()));
+        const qk=['highlights','likes','dislikes','learned','would_use','would_never_use'];
+        const okF = typeof nw.answer_fixes==='object' && Object.entries(nw.answer_fixes).every(([k,v])=>/^[1-9][0-9]?$/.test(k)&&v&&typeof v==='object'&&Object.entries(v).every(([q,t])=>qk.includes(q)&&typeof t==='string'&&t.length<=5000));
+        if (!(old.redo_count>0) || !okF || strip(nw.answer_fixes)!==strip(old.answer_fixes)) throw new Error('Solo puedes escribir la corrección de ahora');
+      }
       // Enviar exige las 6 respuestas (2026-12-01); las antiguas enviadas a medias se pueden seguir tocando
       if (nw.listened && !answersFull(nw.answers) && (!old.listened || answersFull(old.answers))) throw new Error('answers_incomplete');
-      nw.teacher_read_at = JSON.stringify(nw.answers)!==JSON.stringify(old.answers) ? null : (old.teacher_read_at||null);
+      nw.teacher_read_at = (JSON.stringify(nw.answers)!==JSON.stringify(old.answers)||JSON.stringify(nw.answer_fixes)!==JSON.stringify(old.answer_fixes||{})) ? null : (old.teacher_read_at||null);
       // Corrección pedida: el alumno solo puede darla por enviada, y con todo hecho
       if (!old.redo_at) nw.redo_at=null;
       else if ((nw.redo_at||null)!==old.redo_at) {
         if (nw.redo_at) nw.redo_at=old.redo_at;
         else if (!(nw.listened && answersFull(nw.answers))) throw new Error('redo_incomplete');
+        else if (!Object.values(nw.answer_fixes[String(old.redo_count||0)]||{}).some(v=>(v||'').trim())) throw new Error('redo_no_fix');
         else nw.teacher_read_at=null;
       }
     } else if (table==='listening_assignments') { // profesor
+      nw.answer_fixes = old.answer_fixes || {}; // las correcciones son del alumno
       nw.review_notes = nw.review_notes||{};
       const keys=['_','highlights','likes','dislikes','learned','would_use','would_never_use'];
       if (typeof nw.review_notes!=='object'||Object.entries(nw.review_notes).some(([k,v])=>!keys.includes(k)||typeof v!=='string'||v.length>2000)) throw new Error('Comentarios de revisión no válidos');
@@ -427,7 +438,7 @@
       else { if (nw.teacher_read_at && !old.teacher_read_at) nw.redo_at=null; nw.redo_count=old.redo_count||0; }
     }
     if (table==='listening_assignments' && old.redo_at && !nw.redo_at && !nw.teacher_read_at) nw.updated_at=new Date().toISOString();
-    if (table==='listening_assignments' && (JSON.stringify(nw.answers)!==JSON.stringify(old.answers)||nw.listened!==old.listened)) nw.updated_at=new Date().toISOString();
+    if (table==='listening_assignments' && (JSON.stringify(nw.answers)!==JSON.stringify(old.answers)||nw.listened!==old.listened||JSON.stringify(nw.answer_fixes||{})!==JSON.stringify(old.answer_fixes||{}))) nw.updated_at=new Date().toISOString();
     if (table==='listening_assignments') { nw.completed_at = old.completed_at ? old.completed_at : (nw.listened && answersFull(nw.answers) ? new Date().toISOString() : null);
       nw.mult = old.mult || 1;
       nw.points = (nw.redo_at || !nw.completed_at) ? null : (old.points != null ? old.points : pointsCalc(nw)); }

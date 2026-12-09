@@ -4812,3 +4812,134 @@ do $$ begin
       check (diploma_name is null or char_length(diploma_name) between 1 and 80);
   end if;
 end $$;
+
+-- =====================================================================
+-- Correcciones de las respuestas (2026-12-09, Yuri)
+--   Al devolver una escucha "Para revisar", lo que el alumno envió queda fijo tal cual: ya no puede
+--   cambiar ni borrar sus respuestas (answers) en cuanto se le ha pedido una revisión (redo_count > 0).
+--   La corrección va aparte, en answer_fixes = {"<vuelta>": {"<pregunta>": texto}}, una entrada por cada
+--   vez que se le devolvió (1, 2…), así el profesor ve la original y cada corrección debajo, en otro color.
+--   · El alumno solo puede escribir en la vuelta actual (redo_count); las anteriores quedan fijas.
+--   · "Enviar revisada" exige al menos una corrección en la vuelta actual ('redo_no_fix').
+--   · El profesor no las cambia.
+-- =====================================================================
+alter table public.listening_assignments add column if not exists answer_fixes jsonb not null default '{}'::jsonb;
+
+create or replace function public.listening_answer_fixes_ok(f jsonb)
+returns boolean language sql immutable set search_path = public as $$
+  select jsonb_typeof(f) = 'object'
+     and not exists (select 1 from jsonb_each(f) r
+                     where r.key !~ '^[1-9][0-9]?$' or jsonb_typeof(r.value) <> 'object'
+                        or exists (select 1 from jsonb_each(r.value) e
+                                   where e.key not in ('highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')
+                                      or jsonb_typeof(e.value) <> 'string' or length(e.value #>> '{}') > 5000));
+$$;
+
+-- ¿Hay alguna corrección escrita en esa vuelta?
+create or replace function public.listening_fix_any(f jsonb, n integer)
+returns boolean language sql immutable set search_path = public as $$
+  select exists (select 1 from jsonb_each_text(coalesce(f -> n::text, '{}'::jsonb)) e where btrim(e.value) <> '');
+$$;
+
+create or replace function public.listening_assignments_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not public.is_teacher() then
+    if new.item_id     is distinct from old.item_id
+    or new.student_id  is distinct from old.student_id
+    or new.note        is distinct from old.note
+    or new.due_date    is distinct from old.due_date
+    or new.assigned_at is distinct from old.assigned_at
+    or new.review_notes is distinct from old.review_notes
+    or new.review_kinds is distinct from old.review_kinds
+    or new.redo_count  is distinct from old.redo_count then
+      raise exception 'Solo el profesor puede modificar esos campos';
+    end if;
+    -- Ya devuelta alguna vez: lo enviado queda fijo (2026-12-09, Yuri); la corrección va en answer_fixes
+    if old.redo_count > 0 then
+      new.answers := old.answers;
+      new.listened := old.listened;
+      new.listened_at := old.listened_at;
+    end if;
+    new.answer_fixes := coalesce(new.answer_fixes, '{}'::jsonb);
+    if new.answer_fixes is distinct from old.answer_fixes then
+      if old.redo_count = 0 or not public.listening_answer_fixes_ok(new.answer_fixes)
+         or (new.answer_fixes - old.redo_count::text) is distinct from (old.answer_fixes - old.redo_count::text) then
+        raise exception 'Solo puedes escribir la corrección de ahora';
+      end if;
+    end if;
+    -- Enviar (listened = true) exige las 6 respuestas (2026-12-01, Yuri: llegaban a medias). Las que ya estaban
+    -- enviadas a medias de antes (p. ej. contestadas por WhatsApp) se pueden seguir tocando.
+    if new.listened and not public.listening_answers_full(new.answers)
+       and (not old.listened or public.listening_answers_full(old.answers)) then
+      raise exception 'answers_incomplete';
+    end if;
+    -- La aprobación solo la pone el profesor; si el alumno cambia sus respuestas o su corrección, deja de estar aprobada
+    new.teacher_read_at := case when new.answers is distinct from old.answers or new.answer_fixes is distinct from old.answer_fixes
+                                then null else old.teacher_read_at end;
+    -- Corrección pedida: el alumno solo puede darla por enviada, con todo hecho y con alguna corrección escrita
+    if old.redo_at is null then new.redo_at := null;
+    elsif new.redo_at is distinct from old.redo_at then
+      if new.redo_at is not null then new.redo_at := old.redo_at;
+      elsif not (new.listened and public.listening_answers_full(new.answers)) then
+        raise exception 'redo_incomplete';
+      elsif not public.listening_fix_any(new.answer_fixes, old.redo_count) then
+        raise exception 'redo_no_fix';
+      else
+        new.teacher_read_at := null;
+      end if;
+    end if;
+  elsif auth.uid() is not null then -- profesor
+    new.answer_fixes := old.answer_fixes; -- las correcciones son del alumno
+    if not public.listening_review_notes_ok(coalesce(new.review_notes, '{}'::jsonb)) then
+      raise exception 'Comentarios de revisión no válidos';
+    end if;
+    new.review_notes := coalesce(new.review_notes, '{}'::jsonb);
+    if not public.listening_review_kinds_ok(coalesce(new.review_kinds, '{}'::jsonb)) then
+      raise exception 'Comentarios de revisión no válidos';
+    end if;
+    -- Un tipo por comentario: se quitan los de comentarios borrados y los que falten toman el del momento
+    new.review_kinds := (select coalesce(jsonb_object_agg(e.key, coalesce(new.review_kinds ->> e.key,
+                            case when new.redo_at is not null then 'redo' else 'note' end)), '{}'::jsonb)
+                         from jsonb_each(new.review_notes) e);
+    -- Al aprobar, lo que pedía corrección queda como corregido (gris)
+    if new.teacher_read_at is not null and old.teacher_read_at is null then
+      new.review_kinds := (select coalesce(jsonb_object_agg(e.key,
+                              case when e.value #>> '{}' = 'redo' then 'fixed' else e.value #>> '{}' end), '{}'::jsonb)
+                           from jsonb_each(new.review_kinds) e);
+    end if;
+    if new.redo_at is not null and old.redo_at is null then      -- pide corrección
+      new.teacher_read_at := null;
+      new.redo_count := old.redo_count + 1;
+    elsif new.teacher_read_at is not null and old.teacher_read_at is null then -- aprueba
+      new.redo_at := null;
+      new.redo_count := old.redo_count;
+    else
+      new.redo_count := old.redo_count;
+    end if;
+  end if;
+  if new.answers is distinct from old.answers or new.listened is distinct from old.listened
+     or new.answer_fixes is distinct from old.answer_fixes then
+    new.updated_at = now();
+  end if;
+  -- El alumno reenvía corregida: cuenta como respuesta nueva en la cola del profesor
+  if old.redo_at is not null and new.redo_at is null and new.teacher_read_at is null then
+    new.updated_at = now();
+  end if;
+  if auth.uid() is not null then new.mult := old.mult; end if;
+  new.completed_at := case when old.completed_at is not null then old.completed_at
+                           when auth.uid() is null and new.completed_at is not null then new.completed_at
+                           when new.listened and public.listening_answers_full(new.answers) then now()
+                           else null end;
+  -- Puntos: una vez, al quedar terminada. Con una corrección pendiente quedan en pausa (null) y al
+  -- reenviarla se recalculan con la fecha en que se terminó la primera vez.
+  new.points := case when auth.uid() is null then new.points
+                     when new.redo_at is not null or new.completed_at is null then null
+                     when old.points is not null then old.points
+                     else public.listening_points_for(new.item_id, new.mult, new.due_date, new.assigned_at, new.completed_at) end;
+  return new;
+end;
+$$;

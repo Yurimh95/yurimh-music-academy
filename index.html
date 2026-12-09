@@ -1260,6 +1260,13 @@ label.f>.emo-wrap{margin-top:6px}
 .qblock .q{font-weight:600;color:var(--strong);margin-bottom:6px;font-size:14.5px}
 .ans{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
 .ans.none{color:var(--faint);font-style:italic}
+.ans-otag{display:block;font-size:.78em;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 0 3px} /* correcciones (2026-12-09) */
+.ans-fix{margin:6px 0 2px;padding:8px 11px;border-radius:10px;background:rgba(var(--accent-rgb),.09);border:1px solid rgba(var(--accent-rgb),.25);border-left:3px solid var(--accent);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ans-fix b{display:block;font-size:.8em;color:var(--accent);margin-bottom:2px;white-space:normal}
+.ans-fix.new{box-shadow:0 0 0 1px rgba(var(--accent-rgb),.35)}
+.fix-in{margin:6px 0 4px}
+.fix-in>span{color:var(--accent);font-weight:600;font-size:.88em}
+.fix-in textarea{border-left:3px solid var(--accent)}
 .ans-line{display:flex;align-items:flex-start;gap:6px}
 .ans-line .ans{flex:1;min-width:0}
 .ans-rxbtn{flex:none;width:32px;height:32px;margin-top:4px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;opacity:.55;transition:opacity .15s,background .15s}
@@ -2323,6 +2330,8 @@ const ERR_TEXTS = [
   [/bad_parent/, 'Ese comentario ya no existe. No se puede responder.'],
   [/contact_limit/, 'Ya has enviado varios mensajes hoy. Yuri te contestará pronto; si hace falta, vuelve a escribir mañana.'],
   [/redo_incomplete/, 'Antes de enviarla, responde las 6 preguntas.'],
+  [/redo_no_fix/, 'Escribe al menos una corrección antes de enviarla.'],
+  [/corrección de ahora/, 'Lo que ya enviaste no se puede cambiar: escribe tu corrección debajo.'],
   [/answers_incomplete/, 'Para enviarla tienes que responder las 6 preguntas.'],
   [/email rate limit|rate limit exceeded.*email/i, ERR_CODES.over_email_send_rate_limit],
   [/rate limit|too many requests/i, ERR_CODES.over_request_rate_limit],
@@ -6594,14 +6603,20 @@ function studentModal(id) {
     ${a.note ? `<div class="callout"><b>Nota para ti</b>${esc(a.note)}</div>` : ''}
     <div data-ansread="${a.id}" style="margin-top:14px">${ansReadInner(a)}</div>
     <div data-anote="${a.id}|_">${ansNoteInner(a, '_')}</div>
-    ${QUESTIONS.map(q => `<label class="f qblock" style="color:inherit;margin:14px 0 4px">
+    ${QUESTIONS.map(q => { const v = ((a.answers || {})[q.k] || '').trim();
+      // Ya devuelta alguna vez: lo enviado queda fijo y la corrección va debajo (2026-12-09, Yuri)
+      if (ansLocked(a)) return `<div class="qblock" style="margin:14px 0 4px"><span class="q" style="display:block">${esc(q.q)}</span>${ansOrigTag(a, q.k) || (fixOpen(a) ? '<span class="ans-otag">Lo que enviaste</span>' : '')}
+          <div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${fixesHtml(a, q.k, fixOpen(a))}</div>
+        <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div>
+        ${fixOpen(a) ? `<label class="f fix-in"><span>${REDO_ICON} Tu corrección${a.redo_count > 1 ? ` (${a.redo_count}ª)` : ''}</span><textarea data-fix="${q.k}" rows="2" maxlength="5000" placeholder="Escribe aquí tu corrección, si quieres mejorar esta respuesta…">${esc(fixRound(a, a.redo_count)[q.k] || '')}</textarea></label>` : ''}`;
+      return `<label class="f qblock" style="color:inherit;margin:14px 0 4px">
         <span class="q" style="display:block">${esc(q.q)}</span>
         <textarea data-q="${q.k}" rows="3" placeholder="Escribe aquí…">${esc((a.answers || {})[q.k] || '')}</textarea>
-      </label><span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div>`).join('')}
-    <div class="savebar">
+      </label><span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div>`; }).join('')}
+    ${ansLocked(a) && !fixOpen(a) ? '' : `<div class="savebar">
       <span class="save-state" id="saveState">Los cambios se guardan solos</span>
       <button class="btn sm" data-action="save-now">Guardar ahora</button>
-    </div>
+    </div>`}
     <div id="lsSend">${lsSendInner(a)}</div>
     <div class="exports-title" id="lsGroup">Comentarios del grupo</div>
     <div class="sub" style="margin:4px 0 8px">Los ven los alumnos que tienen esto asignado y tu profesor. Tus 6 respuestas siguen siendo privadas.</div>
@@ -6642,8 +6657,21 @@ async function saveNow() {
   const c = cur;
   if (!c || !c.dirty || c.saving) return;
   const a = S.assigns.find(x => x.id === c.id);
-  if (!a || !$('[data-q]')) return;
+  if (!a || !$('textarea[data-q],textarea[data-fix]')) return;
   clearTimeout(c.timer);
+  if (ansLocked(a)) { // devuelta: solo se guarda la corrección de esta vuelta; lo enviado no se toca
+    if (!fixOpen(a)) return;
+    const answer_fixes = lsFixNow(a);
+    if (S.preview) { c.dirty = false; a.answer_fixes = answer_fixes; return setSaveState('Vista de prueba: no se guarda', ''); }
+    c.dirty = false; c.saving = true; setSaveState('Guardando…');
+    const { data, error } = await sb.from('listening_assignments').update({ answer_fixes }).eq('id', a.id).select();
+    c.saving = false;
+    if (error || !data || !data.length) { c.dirty = true; setSaveState('Error al guardar', 'bad'); toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad'); return; }
+    Object.assign(a, data[0]); updateAnsRead(a.id); lsSendRefresh();
+    setSaveState('Guardado ✓', 'ok');
+    if (c.dirty) c.timer = setTimeout(saveNow, 300);
+    return;
+  }
   const answers = lsAnswersNow(a);
   // Enviada y con una respuesta vaciada: vuelve a borrador (la base de datos no deja enviada una incompleta).
   // Las antiguas que ya se enviaron a medias (contestadas por WhatsApp) se respetan.
@@ -6685,12 +6713,21 @@ async function saveNow() {
 const lsFull = ans => QUESTIONS.every(q => ((ans || {})[q.k] || '').trim());
 function lsAnswersNow(a) {
   const answers = {};
-  QUESTIONS.forEach(q => { const t = $(`[data-q="${q.k}"]`); answers[q.k] = t ? t.value : ((a.answers || {})[q.k] || ''); });
+  QUESTIONS.forEach(q => { const t = $(`textarea[data-q="${q.k}"]`); answers[q.k] = t ? t.value : ((a.answers || {})[q.k] || ''); });
   return answers;
+}
+// Correcciones de la vuelta actual tal como están escritas (las de vueltas anteriores no cambian)
+function lsFixNow(a) {
+  const fixes = JSON.parse(JSON.stringify(a.answer_fixes || {})), now = {};
+  QUESTIONS.forEach(q => { const t = $(`[data-fix="${q.k}"]`); const v = t ? t.value : (fixRound(a, a.redo_count)[q.k] || ''); if (v.trim()) now[q.k] = v; });
+  if (Object.keys(now).length) fixes[a.redo_count] = now; else delete fixes[a.redo_count];
+  return fixes;
 }
 function lsSendInner(a) {
   if (isTeacher() || !cur || cur.id !== a.id) return '';
-  if (a.redo_at) return `<div class="ls-send"><button type="button" class="btn primary" data-action="redo-send" data-id="${a.id}">Enviar revisada</button></div>`;
+  if (a.redo_at) return `<div class="ls-send"><button type="button" class="btn primary" data-action="redo-send" data-id="${a.id}">Enviar revisada</button>
+    <div class="sub">Escribe al menos una corrección. Lo que enviaste la primera vez se queda tal cual.</div></div>`;
+  if (ansLocked(a)) return `<div class="ls-sent"><span class="ls-sent-ic">${SEEN_ICON}</span><div><b>Revisada y enviada a ${esc(teacherName())}</b><span class="sub">${fixOpen(a) ? 'Si cambias tu corrección, se actualiza sola.' : ''}</span></div></div>`;
   const ans = lsAnswersNow(a), n = QUESTIONS.filter(q => (ans[q.k] || '').trim()).length, miss = QUESTIONS.length - n;
   if (!cur.listened) return `<div class="ls-send">
       <div class="ls-prog" aria-label="${n} de ${QUESTIONS.length} respuestas">${QUESTIONS.map(q => `<i class="${(ans[q.k] || '').trim() ? 'on' : ''}"></i>`).join('')}<span>${n}/${QUESTIONS.length}</span></div>
@@ -6719,8 +6756,8 @@ function lsProgRefresh() { if (cur && !cur.listened && $('#lsSend .ls-prog')) ls
 function lsCheck(a) {
   const ans = lsAnswersNow(a), empty = QUESTIONS.filter(q => !(ans[q.k] || '').trim());
   if (!empty.length) return true;
-  empty.forEach(q => { const t = $(`[data-q="${q.k}"]`); if (t) t.classList.add('q-miss'); });
-  const t = $(`[data-q="${empty[0].k}"]`); if (t) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
+  empty.forEach(q => { const t = $(`textarea[data-q="${q.k}"]`); if (t) t.classList.add('q-miss'); });
+  const t = $(`textarea[data-q="${empty[0].k}"]`); if (t) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
   toast(`Para enviarla, responde las 6 preguntas (te ${empty.length === 1 ? 'falta 1' : `faltan ${empty.length}`})`, 'warn');
   return false;
 }
@@ -6735,7 +6772,9 @@ function lsGoComments(write) {
 function currentExport() {
   const a = S.assigns.find(x => x.id === cur.id);
   if (!lsCheck(a)) return null; // como enviar: solo con las 6 respuestas (2026-12-01)
-  const answers = lsAnswersNow(a);
+  // Devuelta: se exporta lo último de cada respuesta (la corrección, si la hay)
+  const fx = ansLocked(a) ? { ...a, answer_fixes: lsFixNow(a) } : null;
+  const answers = fx ? Object.fromEntries(QUESTIONS.map(q => [q.k, ansFinal(fx, q.k)])) : lsAnswersNow(a);
   return { name: S.profile.display_name, title: a.item.title, kind: a.item.kind, url: a.item.url, answers };
 }
 function buildText(d, wa) {
@@ -7369,9 +7408,9 @@ async function blockAdd(kind, pattern) { // inserta y devuelve la fila; si ya es
 function answersHtml(a) {
   return `<div data-anote="${a.id}|_">${ansNoteInner(a, '_')}</div>` + QUESTIONS.map((q, i) => {
     const v = ((a.answers || {})[q.k] || '').trim();
-    return `<div class="qblock"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="ans-line"><div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${v
+    return `<div class="qblock"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans-line"><div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${v
       ? `<button type="button" class="ans-rxbtn" data-arx-open="${a.id}" data-q="${q.k}" title="Reaccionar a esta respuesta" aria-label="Reaccionar a esta respuesta">${EMOJI_ICON}</button>` : ''}</div>
-      <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div></div>`;
+      ${fixesHtml(a, q.k)}<span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div></div>`;
   }).join('') + `<div class="ans-read" data-ansread="${a.id}">${ansReadInner(a)}</div>`;
 }
 /* ---- Revisión de las respuestas (2026-11-29, Yuri): "Aprobar" o "Para revisar" ----
@@ -7386,6 +7425,31 @@ const teacherName = () => { const t = Object.values(S.dir).find(d => d.role === 
    para que no dependa solo del color. Sin tipo guardado (filas antiguas): de revisión si alguna vez se pidió corrección. */
 const noteKind = (a, k) => (a.review_kinds || {})[k] || (a.redo_count ? 'redo' : 'note');
 const NOTE_TAG = { redo: 'Para revisar', note: '', fixed: 'Corregido' }; // el ✔ ya va de icono
+/* ---- Correcciones (2026-12-09, Yuri) ----
+   En cuanto se devuelve una escucha (redo_count > 0), lo enviado queda fijo: el alumno no puede cambiar ni borrar
+   sus respuestas (lo impide también el guard). La corrección se escribe aparte, bajo cada respuesta, y se guarda en
+   answer_fixes = {"<vuelta>": {"<pregunta>": texto}}; cada vez que se devuelve hay una vuelta nueva y las anteriores
+   quedan fijas. El profesor ve la original y cada corrección debajo, en otro color (--accent, con su etiqueta). "Enviar revisada"
+   exige al menos una corrección en la vuelta actual ('redo_no_fix'). */
+const ansLocked = a => (a.redo_count || 0) > 0;
+const fixOpen = a => !isTeacher() && ansLocked(a) && !a.teacher_read_at; // el alumno puede escribir en la vuelta actual
+const fixRound = (a, n) => ((a.answer_fixes || {})[n] || {});
+const fixRounds = a => Object.keys(a.answer_fixes || {}).map(Number).filter(n => n > 0).sort((x, y) => x - y);
+const fixAny = (a, n) => Object.values(fixRound(a, n)).some(v => (v || '').trim());
+function ansFinal(a, k) { // lo último que dice: la corrección más reciente o, si no hay, la original
+  const r = fixRounds(a).reverse().map(n => (fixRound(a, n)[k] || '').trim()).find(Boolean);
+  return r || ((a.answers || {})[k] || '').trim();
+}
+function fixesHtml(a, k, skipCur) {
+  const many = fixRounds(a).length > 1 || (a.redo_count || 0) > 1;
+  return fixRounds(a).map(n => {
+    const v = (fixRound(a, n)[k] || '').trim();
+    if (!v || (skipCur && n === a.redo_count)) return '';
+    const fresh = isTeacher() && n === a.redo_count && !a.redo_at && !a.teacher_read_at;
+    return `<div class="ans-fix ${fresh ? 'new' : ''}" data-fixround="${n}"><b>${REDO_ICON} ${many ? `${n}ª corrección` : 'Corrección'}${fresh ? ' · nueva' : ''}</b>${esc(v)}</div>`;
+  }).join('');
+}
+const ansOrigTag = (a, k) => fixRounds(a).some(n => (fixRound(a, n)[k] || '').trim()) ? '<span class="ans-otag">Respuesta original</span>' : '';
 function ansNoteInner(a, qk) {
   const v = ((a.review_notes || {})[qk] || '').trim(); if (!v) return '';
   const who = isTeacher() ? 'Tu comentario' : teacherName(), stu = !isTeacher(), kind = noteKind(a, qk);
@@ -7460,7 +7524,7 @@ function ansReadInner(a) {
       ${a.redo_count ? `<span class="sub">La ha revisado ${a.redo_count === 1 ? 'tras devolvérsela' : `tras devolvérsela ${a.redo_count} veces`}.</span>` : ''}`;
   }
   const who = esc(teacherName());
-  if (a.redo_at) return `<div class="callout warn ans-redo"><b>${REDO_ICON} Para revisar · ${who} te pide que revises tus respuestas</b><span class="sub">${esc(timeAgo(a.redo_at))}. Mira sus comentarios, cambia lo que haga falta y pulsa «Enviar revisada».</span>
+  if (a.redo_at) return `<div class="callout warn ans-redo"><b>${REDO_ICON} Para revisar · ${who} te pide que revises tus respuestas</b><span class="sub">${esc(timeAgo(a.redo_at))}. Mira sus comentarios y escribe tu corrección debajo de cada respuesta que quieras mejorar. Lo que enviaste se queda tal cual, para que ${who} vea los dos. Luego pulsa «Enviar revisada».</span>
       <div class="actions" style="margin-top:10px"><button type="button" class="btn sm primary" data-action="redo-send" data-id="${a.id}">Enviar revisada</button></div></div>`;
   if (a.teacher_read_at) return `<div class="callout ok ans-seen">${SEEN_ICON} <b>Aprobada</b> · ${who} ha dado por buenas tus respuestas ${esc(timeAgo(a.teacher_read_at))}</div>`;
   if (a.redo_count && n) return `<div class="callout ans-seen">${SEEN_ICON} <b>Revisada y enviada</b> · ${who} la leerá.</div>`;
@@ -7491,7 +7555,7 @@ function reviewNotesModal(aid, mode) {
     <form id="rnForm" class="stack" data-id="${a.id}" data-mode="${redo ? 'redo' : 'notes'}">
       <label class="f">Mensaje general<textarea data-rn="_" rows="3" maxlength="2000" placeholder="${redo ? 'Qué tiene que mejorar en conjunto…' : 'Un comentario sobre el conjunto…'}">${esc(rn._ || '')}</textarea></label>
       ${QUESTIONS.map((q, i) => { const v = ((a.answers || {})[q.k] || '').trim();
-        return `<div class="rn-q"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>
+        return `<div class="rn-q"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${fixesHtml(a, q.k)}
           <textarea data-rn="${q.k}" rows="2" maxlength="2000" placeholder="Comentario a esta respuesta (opcional)" aria-label="Comentario a la respuesta ${i + 1}">${esc(rn[q.k] || '')}</textarea></div>`; }).join('')}
       <div class="actions" style="justify-content:flex-end"><button type="button" class="btn ghost" data-action="rn-cancel">Cancelar</button>
         <button type="submit" class="btn ${redo ? 'warn' : 'primary'}">${redo ? `${REDO_ICON} Para revisar` : 'Guardar comentarios'}</button></div>
@@ -8845,6 +8909,11 @@ const actions = {
   async 'redo-send'(el) { // el alumno reenvía sus respuestas revisadas
     const a = S.assigns.find(x => x.id === el.dataset.id); if (!a) return;
     if (!lsCheck(a)) return;
+    // Al menos una corrección (2026-12-09, Yuri): si no, la devolvería igual
+    if (!fixAny({ answer_fixes: cur && cur.id === a.id ? lsFixNow(a) : a.answer_fixes }, a.redo_count)) {
+      const t = $('[data-fix]'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
+      return toast('Escribe al menos una corrección debajo de la respuesta que quieras mejorar', 'warn');
+    }
     el.disabled = true;
     if (cur && cur.id === a.id) { clearTimeout(cur.timer); while (cur.saving) await new Promise(r => setTimeout(r, 80)); cur.listened = true; cur.dirty = true; await saveNow(); }
     const { data, error } = await sb.from('listening_assignments').update({ redo_at: null }).eq('id', a.id).select();
@@ -9228,6 +9297,7 @@ document.addEventListener('click', async e => {
 /* Autoguardado del modal de alumno */
 document.addEventListener('input', e => {
   if (cur && e.target.matches('[data-q]')) { markDirty(); e.target.classList.remove('q-miss'); lsProgRefresh(); }
+  if (cur && e.target.matches('[data-fix]')) markDirty();
   if (e.target.matches('#dmForm textarea')) { const t = e.target; t.style.height = ''; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; } // crece al escribir
   if (e.target.matches('#itemForm [name=url]')) itemUrlChanged(e.target);
   if (e.target.id === 'catQ') { catState().q = e.target.value; const l = $('#catList'); if (l) l.innerHTML = catalogList(); }
@@ -11479,7 +11549,7 @@ async function enterPreview(member = false) {
       review_kinds: { _: 'redo', learned: 'redo', likes: 'note' } },
     { due_date: date(10) }
   ];
-  const assigns = items.map((it, i) => ({ id: fid(), item_id: it.id, student_id: PREVIEW_ID, item: it, note: null, due_date: null, assigned_at: iso(-(i + 2) * DAY), listened: false, listened_at: null, answers: {}, updated_at: iso(-DAY), teacher_read_at: null, redo_at: null, redo_count: 0, review_notes: {}, review_kinds: {}, ...states[i] }));
+  const assigns = items.map((it, i) => ({ id: fid(), item_id: it.id, student_id: PREVIEW_ID, item: it, note: null, due_date: null, assigned_at: iso(-(i + 2) * DAY), listened: false, listened_at: null, answers: {}, updated_at: iso(-DAY), teacher_read_at: null, redo_at: null, redo_count: 0, review_notes: {}, review_kinds: {}, answer_fixes: {}, ...states[i] }));
   const itemIds = new Set(items.map(i => i.id));
   const readA = assigns.find(a => a.teacher_read_at);
   // Avisos: los que son para todos (reales). Todos leídos menos el más reciente.
