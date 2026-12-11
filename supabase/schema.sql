@@ -4945,3 +4945,67 @@ begin
   return new;
 end;
 $$;
+
+-- =====================================================================
+--  ESCUCHA ANALÍTICA · REACCIONES DEL PROFESOR A LAS CORRECCIONES (2026-12-11, Yuri)
+--   · Igual que listening_answer_reactions, pero para cada corrección (answer_fixes[vuelta][pregunta]):
+--     una reacción por corrección, cualquier emoji, solo la pone el profesor y la ven ese alumno y el profesor.
+--   · Mismo aviso que las reacciones a las respuestas ('listening_feedback', uno por escucha sin leer).
+-- =====================================================================
+create table if not exists public.listening_fix_reactions (
+  assignment_id uuid not null references public.listening_assignments(id) on delete cascade,
+  round         smallint not null check (round between 1 and 100),
+  question      text not null check (question in ('highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')),
+  user_id       uuid not null references public.profiles(id) on delete cascade,
+  emoji         text not null check (char_length(emoji) between 1 and 32),
+  created_at    timestamptz not null default now(),
+  primary key (assignment_id, round, question, user_id)
+);
+create index if not exists listening_fix_reactions_user_idx on public.listening_fix_reactions (user_id);
+grant select, insert, update, delete on public.listening_fix_reactions to authenticated;
+revoke all on public.listening_fix_reactions from anon;
+alter table public.listening_fix_reactions enable row level security;
+
+drop policy if exists listening_fix_reactions_select on public.listening_fix_reactions;
+create policy listening_fix_reactions_select on public.listening_fix_reactions for select to authenticated
+  using (public.is_teacher()
+         or (public.is_approved() and exists (select 1 from public.listening_assignments a
+                                              where a.id = assignment_id and a.student_id = (select auth.uid()))));
+drop policy if exists listening_fix_reactions_insert_teacher on public.listening_fix_reactions;
+create policy listening_fix_reactions_insert_teacher on public.listening_fix_reactions for insert to authenticated
+  with check (public.is_teacher() and user_id = (select auth.uid()));
+drop policy if exists listening_fix_reactions_update_teacher on public.listening_fix_reactions;
+create policy listening_fix_reactions_update_teacher on public.listening_fix_reactions for update to authenticated
+  using (public.is_teacher() and user_id = (select auth.uid()))
+  with check (public.is_teacher() and user_id = (select auth.uid()));
+drop policy if exists listening_fix_reactions_delete_teacher on public.listening_fix_reactions;
+create policy listening_fix_reactions_delete_teacher on public.listening_fix_reactions for delete to authenticated
+  using (public.is_teacher() and user_id = (select auth.uid()));
+
+create or replace function public.listening_feedback_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare a record;
+begin
+  if tg_table_name not in ('listening_answer_reactions', 'listening_fix_reactions') then return null; end if; -- aprobar va por listening_redo_notify
+  if tg_op = 'UPDATE' and new.emoji = old.emoji then return null; end if;
+  select la.student_id, la.item_id, li.title into a
+    from public.listening_assignments la join public.listening_items li on li.id = la.item_id
+    where la.id = new.assignment_id;
+  if a.student_id is not null then
+    perform public.notify(a.student_id, 'listening_feedback', new.user_id, a.item_id, a.title);
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function public.listening_feedback_notify() from public, anon, authenticated;
+drop trigger if exists listening_fix_reactions_notify_trg on public.listening_fix_reactions;
+create trigger listening_fix_reactions_notify_trg after insert or update on public.listening_fix_reactions
+  for each row execute function public.listening_feedback_notify();
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'listening_fix_reactions') then
+    alter publication supabase_realtime add table public.listening_fix_reactions;
+  end if;
+end $$;

@@ -1268,7 +1268,7 @@ label.f>.emo-wrap{margin-top:6px}
 .fix-in>span{color:var(--accent);font-weight:600;font-size:.88em}
 .fix-in textarea{border-left:3px solid var(--accent)}
 .ans-line{display:flex;align-items:flex-start;gap:6px}
-.ans-line .ans{flex:1;min-width:0}
+.ans-line .ans,.ans-line .ans-fix{flex:1;min-width:0}
 .ans-rxbtn{flex:none;width:32px;height:32px;margin-top:4px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;opacity:.55;transition:opacity .15s,background .15s}
 .ans-rxbtn svg{width:20px;height:20px}
 .ans-rxbtn:hover,.ans-rxbtn:focus-visible{opacity:1;background:rgba(var(--accent-rgb),.12);color:var(--accent)}
@@ -2270,7 +2270,7 @@ const S = {
   posts: [], recipients: [], reads: [],
   fposts: [], fcomments: [], lcomments: [], reactions: [], reports: [], dir: {},
   stories: [], storyViews: [], storyRx: [],
-  dms: [], dmRx: [], ansRx: [], blocks: [], dmContacts: [], dmCan: {}, dmWith: null, notifs: [], mates: [],
+  dms: [], dmRx: [], ansRx: [], fixRx: [], blocks: [], dmContacts: [], dmCan: {}, dmWith: null, notifs: [], mates: [],
   homework: [], payPlans: [], payRecords: [], payMonth: null,
   goalStages: [], goalItems: [], goalDone: [], goalPending: false, streakAwards: [], rankPending: false,
   lessons: [], lessonNames: [], lessonSync: null, agendaWeek: null,
@@ -3400,7 +3400,7 @@ function dropTargetLocal(type, id) { // limpia en memoria lo que la base de dato
 /* ===================== TIEMPO REAL (Supabase Realtime) =====================
    La base de datos avisa al momento de cada cambio, respetando las mismas reglas RLS:
    nadie recibe en directo lo que no podría ver. Los borrados solo traen la clave. */
-const RT_TABLES = ['dm_reactions', 'listening_answer_reactions', 'listening_note_reactions', 'feed_posts', 'feed_comments', 'listening_comments', 'reactions', 'board_posts', 'board_recipients',
+const RT_TABLES = ['dm_reactions', 'listening_answer_reactions', 'listening_fix_reactions', 'listening_note_reactions', 'feed_posts', 'feed_comments', 'listening_comments', 'reactions', 'board_posts', 'board_recipients',
   'board_reads', 'listening_items', 'listening_assignments', 'profiles', 'moderation_reports', 'dm_messages', 'notifications', 'homework_tasks', 'classmates', 'goals_items', 'goals_done',
   'listening_folders', 'listening_genres', 'listening_item_genres', 'stories', 'story_views', 'story_reactions'];
 const RT_LIST = { listening_folders: 'folders', listening_genres: 'genres', listening_item_genres: 'itemGenres', board_posts: 'posts', board_recipients: 'recipients', board_reads: 'reads', listening_items: 'items', listening_assignments: 'assigns', moderation_reports: 'reports', homework_tasks: 'homework', goals_items: 'goalItems', goals_done: 'goalDone' };
@@ -3550,6 +3550,12 @@ async function rtHandle(t, p) {
     S.ansRx = S.ansRx.filter(r => k(r) !== key);
     if (ev !== 'DELETE') S.ansRx.push(row);
     return updateAnsRx(src.assignment_id, src.question);
+  }
+  if (t === 'listening_fix_reactions') { // reacciones del profe a las correcciones
+    const k = r => r.assignment_id + '|' + r.round + '|' + r.question + '|' + r.user_id, src = ev === 'DELETE' ? old : row, key = k(src);
+    S.fixRx = (S.fixRx || []).filter(r => k(r) !== key);
+    if (ev !== 'DELETE') S.fixRx.push(row);
+    return updateAnsRx(src.assignment_id, src.question + '@' + src.round);
   }
   if (t === 'listening_note_reactions') { // reacciones del alumno a los comentarios del profe
     const k = r => r.assignment_id + '|' + r.note_key + '|' + r.user_id, src = ev === 'DELETE' ? old : row, key = k(src);
@@ -5391,6 +5397,8 @@ async function loadData(quiet = false) {
     try { await loadLessons(); } catch (e) { console.warn('Agenda:', e.message || e); S.lessons = []; }
     try { const { data, error } = await sb.from('listening_answer_reactions').select('*'); if (error) throw error; S.ansRx = data || []; }
     catch (e) { console.warn('Reacciones a respuestas:', e.message || e); S.ansRx = []; }
+    try { const { data, error } = await sb.from('listening_fix_reactions').select('*'); if (error) throw error; S.fixRx = data || []; }
+    catch (e) { console.warn('Reacciones a correcciones:', e.message || e); S.fixRx = []; }
     try { const { data, error } = await sb.from('listening_note_reactions').select('*'); if (error) throw error; S.noteRx = data || []; }
     catch (e) { console.warn('Reacciones a comentarios:', e.message || e); S.noteRx = []; }
     try { await loadLibrary(); } catch (e) { console.warn('Carpetas y géneros:', e.message || e); S.folders = []; S.genres = []; S.itemGenres = []; }
@@ -6607,9 +6615,9 @@ function studentModal(id) {
     ${QUESTIONS.map(q => { const v = ((a.answers || {})[q.k] || '').trim();
       // Ya devuelta alguna vez: lo enviado queda fijo y la corrección va debajo (2026-12-09, Yuri)
       if (ansLocked(a)) return `<div class="qblock" style="margin:14px 0 4px"><span class="q" style="display:block">${esc(q.q)}</span>${ansOrigTag(a, q.k) || (fixOpen(a) ? '<span class="ans-otag">Lo que enviaste</span>' : '')}
-          <div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${fixesHtml(a, q.k, fixOpen(a))}</div>
-        <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div>
-        ${fixOpen(a) ? `<label class="f fix-in"><span>${REDO_ICON} Tu corrección${a.redo_count > 1 ? ` (${a.redo_count}ª)` : ''}</span><textarea data-fix="${q.k}" rows="2" maxlength="5000" placeholder="Escribe aquí tu corrección, si quieres mejorar esta respuesta…">${esc(fixRound(a, a.redo_count)[q.k] || '')}</textarea></label>` : ''}`;
+          <div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div><span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span>${fixesHtml(a, q.k, fixOpen(a))}</div>
+        <div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div>
+        ${fixOpen(a) ? `<label class="f fix-in"><span>${REDO_ICON} Tu corrección${a.redo_count > 1 ? ` (${a.redo_count}ª)` : ''}</span><textarea data-fix="${q.k}" rows="2" maxlength="5000" placeholder="Escribe aquí tu corrección, si quieres mejorar esta respuesta…">${esc(fixRound(a, a.redo_count)[q.k] || '')}</textarea></label><span class="ans-rx" data-ansrx="${a.id}|${q.k}@${a.redo_count}">${ansRxInner(a.id, q.k + '@' + a.redo_count)}</span>` : ''}`;
       return `<label class="f qblock" style="color:inherit;margin:14px 0 4px">
         <span class="q" style="display:block">${esc(q.q)}</span>
         <textarea data-q="${q.k}" rows="3" placeholder="Escribe aquí…">${esc((a.answers || {})[q.k] || '')}</textarea>
@@ -7414,7 +7422,7 @@ function answersHtml(a) {
     const v = ((a.answers || {})[q.k] || '').trim();
     return `<div class="qblock"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans-line"><div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${v
       ? `<button type="button" class="ans-rxbtn" data-arx-open="${a.id}" data-q="${q.k}" title="Reaccionar a esta respuesta" aria-label="Reaccionar a esta respuesta">${EMOJI_ICON}</button>` : ''}</div>
-      ${fixesHtml(a, q.k)}<span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div></div>`;
+      <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span>${fixesHtml(a, q.k)}<div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div></div>`;
   }).join('') + `<div class="ans-read" data-ansread="${a.id}">${ansReadInner(a)}</div>`;
 }
 /* ---- Revisión de las respuestas (2026-11-29, Yuri): "Aprobar" o "Para revisar" ----
@@ -7450,7 +7458,10 @@ function fixesHtml(a, k, skipCur) {
     const v = (fixRound(a, n)[k] || '').trim();
     if (!v || (skipCur && n === a.redo_count)) return '';
     const fresh = isTeacher() && n === a.redo_count && !a.redo_at && !a.teacher_read_at;
-    return `<div class="ans-fix ${fresh ? 'new' : ''}" data-fixround="${n}"><b>${REDO_ICON} ${many ? `${n}ª corrección` : 'Corrección'}${fresh ? ' · nueva' : ''}</b>${esc(v)}</div>`;
+    const fk = k + '@' + n; // reacción del profe a esta corrección (2026-12-11, Yuri)
+    return `<div class="ans-line"><div class="ans-fix ${fresh ? 'new' : ''}" data-fixround="${n}"><b>${REDO_ICON} ${many ? `${n}ª corrección` : 'Corrección'}${fresh ? ' · nueva' : ''}</b>${esc(v)}</div>${isTeacher()
+      ? `<button type="button" class="ans-rxbtn" data-arx-open="${a.id}" data-q="${fk}" title="Reaccionar a esta corrección" aria-label="Reaccionar a esta corrección">${EMOJI_ICON}</button>` : ''}</div>
+      <span class="ans-rx" data-ansrx="${a.id}|${fk}">${ansRxInner(a.id, fk)}</span>`;
   }).join('');
 }
 const ansOrigTag = (a, k) => fixRounds(a).some(n => (fixRound(a, n)[k] || '').trim()) ? '<span class="ans-otag">Respuesta original</span>' : '';
@@ -7506,7 +7517,11 @@ const REDO_ICON = '<span class="redo-ic" aria-hidden="true">↺</span>';
    S.ansRx = filas de listening_answer_reactions (una por respuesta, cualquier emoji; solo las pone el profesor).
    listening_assignments.teacher_read_at = el profesor ha leído las respuestas (se quita sola si el alumno las cambia).
    Solo lo ven ese alumno y el profesor. La burbuja de emojis es la misma de los mensajes privados (#dmRxBox). */
-const ansRxOf = (aid, qk) => S.ansRx.filter(r => r.assignment_id === aid && r.question === qk);
+/* Las correcciones (2026-12-11) van en listening_fix_reactions (S.fixRx) con la clave '<pregunta>@<vuelta>'. */
+const fixKey = qk => { const [q, n] = String(qk).split('@'); return n ? { q, n: +n } : null; };
+const ansRxOf = (aid, qk) => { const f = fixKey(qk);
+  return f ? (S.fixRx || []).filter(r => r.assignment_id === aid && r.question === f.q && +r.round === f.n)
+    : S.ansRx.filter(r => r.assignment_id === aid && r.question === qk); };
 function ansRxInner(aid, qk) {
   const rows = ansRxOf(aid, qk); if (!rows.length) return '';
   const names = rows.map(r => `${r.user_id === S.user.id ? 'Tú' : whoName(r.user_id)} ${r.emoji}`).join(' · ');
@@ -7609,18 +7624,19 @@ function arxOpen(aid, qk, anchor, kind = 'arx') { // 'arx' = el profe a una resp
   popPush();
 }
 async function ansReact(aid, qk, emoji) {
-  const mine = ansRxOf(aid, qk).find(r => r.user_id === S.user.id), prev = S.ansRx.slice();
+  const f = fixKey(qk), key = f ? 'fixRx' : 'ansRx', table = f ? 'listening_fix_reactions' : 'listening_answer_reactions';
+  const mine = ansRxOf(aid, qk).find(r => r.user_id === S.user.id), prev = (S[key] || []).slice();
+  const match = f ? { assignment_id: aid, round: f.n, question: f.q, user_id: S.user.id } : { assignment_id: aid, question: qk, user_id: S.user.id };
   emojiRemember(emoji);
   if (mine && mine.emoji === emoji) { // la misma: se quita
-    S.ansRx = S.ansRx.filter(r => r !== mine); updateAnsRx(aid, qk);
-    const { error } = await sb.from('listening_answer_reactions').delete().eq('assignment_id', aid).eq('question', qk).eq('user_id', S.user.id);
-    if (error) { S.ansRx = prev; updateAnsRx(aid, qk); toast(errEs(error), 'bad'); }
+    S[key] = prev.filter(r => r !== mine); updateAnsRx(aid, qk);
+    const { error } = await Object.entries(match).reduce((q, [c, v]) => q.eq(c, v), sb.from(table).delete());
+    if (error) { S[key] = prev; updateAnsRx(aid, qk); toast(errEs(error), 'bad'); }
     return;
   }
-  const row = { assignment_id: aid, question: qk, user_id: S.user.id, emoji, created_at: new Date().toISOString() };
-  S.ansRx = [...S.ansRx.filter(r => r !== mine), row]; updateAnsRx(aid, qk);
-  const { error } = await sb.from('listening_answer_reactions').upsert({ assignment_id: aid, question: qk, user_id: S.user.id, emoji }, { onConflict: 'assignment_id,question,user_id' });
-  if (error) { S.ansRx = prev; updateAnsRx(aid, qk); toast(errEs(error), 'bad'); }
+  S[key] = [...prev.filter(r => r !== mine), { ...match, emoji, created_at: new Date().toISOString() }]; updateAnsRx(aid, qk);
+  const { error } = await sb.from(table).upsert({ ...match, emoji }, { onConflict: f ? 'assignment_id,round,question,user_id' : 'assignment_id,question,user_id' });
+  if (error) { S[key] = prev; updateAnsRx(aid, qk); toast(errEs(error), 'bad'); }
 }
 
 // Al pegar el enlace: elige el tipo y enseña (en gris) el título que se usará si dejas el campo vacío
@@ -10032,7 +10048,7 @@ async function downloadBackup(btn) { // solo profesor: todo lo que él puede lee
   try {
     const tables = {
       profiles: 'id, display_name, nickname, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, bio, instrument, level, favorites, gear, app_installed_at, membership, member_since, member_until',
-      listening_items: '*', listening_folders: '*', listening_genres: '*', listening_item_genres: '*', listening_assignments: '*', listening_comments: '*', listening_answer_reactions: '*', listening_note_reactions: '*', listening_streak_awards: '*',
+      listening_items: '*', listening_folders: '*', listening_genres: '*', listening_item_genres: '*', listening_assignments: '*', listening_comments: '*', listening_answer_reactions: '*', listening_fix_reactions: '*', listening_note_reactions: '*', listening_streak_awards: '*',
       board_posts: '*', board_recipients: '*', board_reads: '*',
       feed_posts: '*', feed_comments: '*', reactions: '*', moderation_reports: '*', stories: '*', story_views: '*', story_reactions: '*',
       homework_tasks: '*', payments_plans: '*', payments_records: '*', lessons: '*', lessons_students: '*',
@@ -11572,7 +11588,7 @@ async function enterPreview(member = false) {
     assigns, folders: S.folders.filter(f => items.some(i => i.folder_id === f.id)), genres: S.genres.slice(), itemGenres: S.itemGenres.filter(g => itemIds.has(g.item_id)),
     lcomments: S.lcomments.filter(c => itemIds.has(c.item_id)),
     ansRx: readA ? [{ assignment_id: readA.id, question: 'highlights', user_id: teacherId, emoji: '🔥', created_at: readA.teacher_read_at }] : [],
-    noteRx: [],
+    noteRx: [], fixRx: [],
     posts, reads: posts.slice(1).map(p => ({ post_id: p.id, student_id: PREVIEW_ID, read_at: iso(-DAY) })),
     fposts: S.fposts.slice(), fcomments: S.fcomments.slice(), reactions: S.reactions.slice(), dir,
     stories: S.stories.filter(storyLive), storyViews: [], storyRx: [],
@@ -11623,7 +11639,7 @@ async function exitPreview() {
     // setTimeout: evita llamar a supabase dentro del propio callback (puede bloquearse)
     setTimeout(() => {
       if (event === 'PASSWORD_RECOVERY') { recovering = true; viewRecovery(); }
-      else if (event === 'SIGNED_OUT') { rtStop(); S.feedQueue = []; S.user = null; S.profile = null; S.items = []; S.assigns = []; S.students = []; S.posts = []; S.recipients = []; S.reads = []; S.fposts = []; S.fcomments = []; S.lcomments = []; S.reactions = []; S.reports = []; S.dir = {}; S.dms = []; S.dmRx = []; S.ansRx = []; S.noteRx = []; S.blocks = []; S.dmContacts = []; S.dmCan = {}; S.dmWith = null; S.notifs = []; S.homework = []; S.payPlans = []; S.payRecords = []; S.payMonth = null; S.goalStages = []; S.goalItems = []; S.goalDone = []; S.streakAwards = []; S.lessons = []; S.lessonNames = []; S.lessonSync = null; S.agendaWeek = null; S.section = 'feed'; applyCvd(null); if (S.closingAccount) { S.closingAccount = false; viewDeleted(); } else viewAuth(); }
+      else if (event === 'SIGNED_OUT') { rtStop(); S.feedQueue = []; S.user = null; S.profile = null; S.items = []; S.assigns = []; S.students = []; S.posts = []; S.recipients = []; S.reads = []; S.fposts = []; S.fcomments = []; S.lcomments = []; S.reactions = []; S.reports = []; S.dir = {}; S.dms = []; S.dmRx = []; S.ansRx = []; S.fixRx = []; S.noteRx = []; S.blocks = []; S.dmContacts = []; S.dmCan = {}; S.dmWith = null; S.notifs = []; S.homework = []; S.payPlans = []; S.payRecords = []; S.payMonth = null; S.goalStages = []; S.goalItems = []; S.goalDone = []; S.streakAwards = []; S.lessons = []; S.lessonNames = []; S.lessonSync = null; S.agendaWeek = null; S.section = 'feed'; applyCvd(null); if (S.closingAccount) { S.closingAccount = false; viewDeleted(); } else viewAuth(); }
       else if (event === 'SIGNED_IN' && !recovering && (!S.user || S.user.id !== (session && session.user.id))) route();
     }, 0);
   });
