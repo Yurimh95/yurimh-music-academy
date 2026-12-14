@@ -5,7 +5,7 @@ with g(name, pos, subs) as (values
   ('Metal',          1, array['Heavy metal', 'Thrash metal', 'Power metal', 'Metal sinfónico', 'Death metal melódico', 'Metalcore y post-hardcore']),
   ('Rock',           2, array['Rock clásico', 'Hard rock', 'Glam y AOR', 'Rock progresivo', 'Pop punk y pop rock', 'J-rock y visual kei']),
   ('Pop',            3, array['Pop internacional', 'Pop en español', 'K-pop', 'J-pop y anime']),
-  ('Electrónica',    4, array['Synthwave', 'Trance', 'Eurodance y eurobeat', 'Hard dance']),
+  ('Electrónica',    4, array['Synthwave', 'Trance', 'Eurodance y eurobeat', 'Hard dance', 'Dance y house']),
   ('Urbano',         5, array['Reguetón']),
   ('Clásica',        6, array['Barroco', 'Romántico']),
   ('Bandas sonoras', 7, array['Cine', 'Videojuegos', 'Música épica y tráileres'])
