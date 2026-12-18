@@ -163,11 +163,29 @@ const path = require('path');
     reviewNotesModal('a2', 'notes'); const ta = document.querySelector('#rnForm textarea[data-rn=learned]'); ta.value = ta.value + ' (errata)';
     await rnSubmit(document.querySelector('#rnForm')); return a.review_kinds; });
   ok(kTypo.learned === 'fixed' && kTypo.likes === 'note', 'Editar un comentario con "Guardar comentarios" conserva su tipo (' + JSON.stringify(kTypo) + ')');
+  await t2.waitForTimeout(500);
   // Editar sin cambiar el texto no cambia el tipo; cambiarlo con "Para revisar" lo vuelve rojo
   const kinds2 = await t2.evaluate(async () => { const a = S.assigns.find(x => x.id === 'a2');
     reviewNotesModal('a2', 'redo'); document.querySelector('#rnForm textarea[data-rn=likes]').value = 'Esto también tienes que mirarlo';
+    document.querySelector('#rnForm [data-rnk=likes] input[value=redo]').checked = true;
     await rnSubmit(document.querySelector('#rnForm')); return a.review_kinds; });
-  ok(kinds2.likes === 'redo' && kinds2.learned === 'fixed', 'Cambiado con "Para revisar": rojo; el corregido sigue gris (' + JSON.stringify(kinds2) + ')');
+  ok(kinds2.likes === 'redo' && kinds2.learned === 'fixed', 'Cambiado a "Para revisar" en su selector: rojo; el corregido sigue gris (' + JSON.stringify(kinds2) + ')');
+  await t2.waitForTimeout(500); // que llegue el eco en tiempo real del cambio anterior
+  // Elegir el tipo de cada comentario (2026-12-18, Yuri): con "Guardar comentarios" se puede añadir uno de revisión, y al revés
+  const kinds3 = await t2.evaluate(async () => { const a = S.assigns.find(x => x.id === 'a2');
+    reviewNotesModal('a2', 'notes'); const f = document.querySelector('#rnForm');
+    const init = { ww: f.querySelector('[data-rnk=would_use]').dataset.init, ln: f.querySelector('[data-rnk=likes]').dataset.init };
+    f.querySelector('[data-rnk=would_use] input[value=note]').checked = true; // por si empieza en revisar, se cambia dos veces
+    f.querySelector('textarea[data-rn=would_use]').value = 'Esto hay que revisarlo';
+    f.querySelector('[data-rnk=would_use] input[value=redo]').checked = true;
+    f.querySelector('textarea[data-rn=dislikes]').value = 'Solo un apunte';
+    f.querySelector('[data-rnk=dislikes] input[value=note]').checked = true;
+    await rnSubmit(f); return { k: a.review_kinds, init }; });
+  ok(kinds3.k.would_use === 'redo' && kinds3.k.dislikes === 'note' && kinds3.k.likes === 'redo' && kinds3.k.learned === 'fixed',
+    'Con "Guardar comentarios": el elegido "Para revisar" va en rojo, el elegido "Comentario" en su color y los demás no cambian (' + JSON.stringify(kinds3) + ')');
+  ok(kinds3.init.ln === 'redo' && kinds3.init.ww === 'redo', 'El selector empieza en el tipo que ya tiene; uno nuevo con la escucha en revisión, en "Para revisar" (' + JSON.stringify(kinds3.init) + ')');
+  await t2.evaluate(() => reviewNotesModal('a2', 'notes')); await t2.waitForTimeout(150);
+  await shot(t2, 'corregir-6-selector-tipo'); await t2.evaluate(() => closeModal());
   const s4 = await open('s2', await t2.evaluate(() => JSON.parse(JSON.stringify(__DB))));
   await s4.evaluate(() => studentModal('a2')); await s4.waitForTimeout(150);
   ok((await s4.locator('.modal .ans-fix').textContent()).includes('1ª corrección'), 'Segunda vuelta: ve su 1ª corrección, fija');

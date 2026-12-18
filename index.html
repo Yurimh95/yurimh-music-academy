@@ -895,6 +895,18 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .rn-q .ans{font-size:.92em;color:var(--muted);white-space:pre-wrap;margin-bottom:6px;overflow-wrap:anywhere}
 .rn-q .ans.none{font-style:italic;color:var(--faint)}
 .rn-q textarea{width:100%}
+/* Tipo de cada comentario, a elección (2026-12-18, Yuri): "Para revisar" (rojo) o "Comentario" (amistoso) */
+.rn-kind{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.rnk-o{position:relative;display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;font-weight:500;color:var(--muted);cursor:pointer;user-select:none}
+.rnk-o input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.rnk-o svg{width:13px;height:13px}
+.rnk-o.k-redo{--c:var(--bad);--c-rgb:var(--bad-rgb)}
+.rnk-o.k-note{--c:var(--note);--c-rgb:var(--note-rgb)}
+.rnk-o:hover{border-color:rgba(var(--c-rgb),.5)}
+.rnk-o:has(input:checked){color:var(--c);border-color:var(--c);background:rgba(var(--c-rgb),.1);font-weight:600}
+.rnk-o:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.rn-box:has(.k-redo input:checked) textarea{border-left:3px solid var(--bad)}
+.rn-box:has(.k-note input:checked) textarea{border-left:3px solid var(--note)}
 .track .tredo{color:var(--warn);font-weight:800;font-size:1.1em}
 .rv-foot{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px}
 @media (max-width:980px){ .mod-grid{grid-template-columns:minmax(0,1fr)} }
@@ -7558,6 +7570,14 @@ function updateAnsRead(aid) {
   $$(`[data-readchip="${aid}"]`).forEach(el => { el.innerHTML = ansReadChip(a); });
   $$(`[data-anote^="${aid}|"]`).forEach(el => { el.innerHTML = ansNoteInner(a, el.dataset.anote.split('|')[1]); });
 }
+/* Selector del tipo de cada comentario (2026-12-18, Yuri: con la escucha ya devuelta no podía añadir uno "de revisión").
+   Empieza en el tipo que ya tiene; uno nuevo, en "Para revisar" si se está devolviendo o ya está en revisión. */
+function rnKindHtml(a, k, mode) {
+  const had = ((a.review_notes || {})[k] || '').trim();
+  const init = had ? (noteKind(a, k) === 'note' ? 'note' : 'redo') : mode === 'redo' || a.redo_at ? 'redo' : 'note';
+  const o = v => `<label class="rnk-o k-${v}"><input type="radio" name="rnk-${k}" value="${v}" ${init === v ? 'checked' : ''}>${v === 'redo' ? `${REDO_ICON} Para revisar` : `${ic('comment')} Comentario`}</label>`;
+  return `<div class="rn-kind" role="radiogroup" aria-label="Tipo de comentario" data-rnk="${k}" data-init="${init}">${o('redo')}${o('note')}</div>`;
+}
 // Ventana del profesor para pedir corrección (mode 'redo') o solo dejar comentarios ('notes').
 // Al acabar vuelve a donde estaba: la revisión rápida, la ventana de la escucha o la ficha del alumno.
 function reviewNotesModal(aid, mode) {
@@ -7570,12 +7590,12 @@ function reviewNotesModal(aid, mode) {
       <button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <p class="sub" style="margin:0 0 12px">${redo
       ? `Le llega un aviso y la escucha vuelve a sus pendientes. Los puntos de esta escucha quedan en pausa hasta que la revise y te la envíe. Los comentarios son opcionales, pero le ayudan a saber qué mejorar.`
-      : `Solo los ve ${esc(name)}. No cambia el estado de la escucha.`}</p>
+      : `Solo los ve ${esc(name)}. No cambia el estado de la escucha.`} En cada uno eliges si es <b>para revisar</b> o solo un <b>comentario</b>.</p>
     <form id="rnForm" class="stack" data-id="${a.id}" data-mode="${redo ? 'redo' : 'notes'}">
-      <label class="f">Mensaje general<textarea data-rn="_" rows="3" maxlength="2000" placeholder="${redo ? 'Qué tiene que mejorar en conjunto…' : 'Un comentario sobre el conjunto…'}">${esc(rn._ || '')}</textarea></label>
+      <div class="rn-box"><label class="f" style="margin-bottom:0">Mensaje general<textarea data-rn="_" rows="3" maxlength="2000" placeholder="${redo ? 'Qué tiene que mejorar en conjunto…' : 'Un comentario sobre el conjunto…'}">${esc(rn._ || '')}</textarea></label>${rnKindHtml(a, '_', mode)}</div>
       ${QUESTIONS.map((q, i) => { const v = ((a.answers || {})[q.k] || '').trim();
         return `<div class="rn-q"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${fixesHtml(a, q.k)}
-          <textarea data-rn="${q.k}" rows="2" maxlength="2000" placeholder="Comentario a esta respuesta (opcional)" aria-label="Comentario a la respuesta ${i + 1}">${esc(rn[q.k] || '')}</textarea></div>`; }).join('')}
+          <div class="rn-box"><textarea data-rn="${q.k}" rows="2" maxlength="2000" placeholder="Comentario a esta respuesta (opcional)" aria-label="Comentario a la respuesta ${i + 1}">${esc(rn[q.k] || '')}</textarea>${rnKindHtml(a, q.k, mode)}</div></div>`; }).join('')}
       <div class="actions" style="justify-content:flex-end"><button type="button" class="btn ghost" data-action="rn-cancel">Cancelar</button>
         <button type="submit" class="btn ${redo ? 'warn' : 'primary'}">${redo ? `${REDO_ICON} Para revisar` : 'Guardar comentarios'}</button></div>
     </form>`);
@@ -7594,11 +7614,11 @@ async function rnSubmit(f) {
   const notes = {};
   $$('[data-rn]', f).forEach(t => { const v = t.value.trim(); if (v) notes[t.dataset.rn] = v.slice(0, 2000); });
   const redo = f.dataset.mode === 'redo', btn = $('[type=submit]', f);
-  // Tipo: el comentario que no cambia conserva el suyo. "Para revisar" marca en rojo lo nuevo o cambiado;
-  // "Guardar comentarios" solo da tipo 'note' a lo nuevo: corregir una errata no le quita el rojo (Yuri, 2026-11-30)
+  // Tipo: lo que se elige en cada comentario. Si no se toca el selector, el que ya existía conserva el suyo
+  // (corregir una errata no le quita el rojo, Yuri 2026-11-30; y un "Corregido" sigue gris)
   const old = a.review_notes || {}, kinds = {};
-  Object.keys(notes).forEach(k => { const had = (old[k] || '').trim();
-    kinds[k] = had && (notes[k] === had || !redo) ? noteKind(a, k) : redo ? 'redo' : 'note'; });
+  Object.keys(notes).forEach(k => { const g = $(`[data-rnk="${k}"]`, f), pick = g && ($('input:checked', g) || {}).value;
+    kinds[k] = (old[k] || '').trim() && (!pick || pick === g.dataset.init) ? noteKind(a, k) : pick || (redo ? 'redo' : 'note'); });
   const payload = { review_notes: notes, review_kinds: kinds };
   if (redo) payload.redo_at = new Date().toISOString();
   if (btn) btn.disabled = true;
