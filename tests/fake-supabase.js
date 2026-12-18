@@ -575,6 +575,9 @@
       return {data:true,error:null}; }
     if(name==='teacher_avatar'){ const t=DB.profiles.find(p=>p.role==='teacher'&&p.avatar); return {data:t?t.avatar:null,error:null}; } // pública: solo la foto del profesor
     if(!me) return {data:null,error:{message:'No autenticado'}};
+    if(name==='get_my_profile'){ // tu perfil sin las copias grandes de la foto (arranque rápido, 2026-12-18)
+      const pr=DB.profiles.find(p=>p.id===me); if(!pr) return {data:null,error:null};
+      const {avatar_src,avatar_lg,...lite}=JSON.parse(JSON.stringify(pr)); return {data:{...lite,has_avatar_src:!!avatar_src},error:null}; }
     if(name==='listening_catalog_points') return {data: isApproved()?catPts():null, error:null};
     if(name==='get_listening_badge'){ // v4: puntos, récord y nivel de llama (0-3), nunca los días de hoy
       if(!isApproved()) return {data:[],error:null};

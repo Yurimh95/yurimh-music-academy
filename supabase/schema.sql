@@ -4525,9 +4525,13 @@ insert into public.user_presence (user_id) select id from public.profiles on con
 -- La app la llama al abrirse y al volver a ella (como mucho una vez cada 10 min)
 create or replace function public.presence_touch(p_tz text default null)
 returns void language plpgsql security definer set search_path = public as $$
-declare z text := case when p_tz is not null and exists (select 1 from pg_timezone_names where name = p_tz) then p_tz end;
+-- La zona se valida probándola (now() at time zone): mirar pg_timezone_names tardaba 0,3 s (2026-12-18)
+declare z text;
 begin
   if auth.uid() is null then return; end if;
+  if p_tz is not null and char_length(p_tz) <= 64 then
+    begin perform now() at time zone p_tz; z := p_tz; exception when others then z := null; end;
+  end if;
   insert into public.user_presence (user_id, last_seen_at, tz) values (auth.uid(), now(), coalesce(z, 'Europe/Madrid'))
   on conflict (user_id) do update set last_seen_at = now(), tz = coalesce(z, public.user_presence.tz);
   update public.notifications set read_at = now()
@@ -5009,3 +5013,16 @@ begin
     alter publication supabase_realtime add table public.listening_fix_reactions;
   end if;
 end $$;
+
+-- =========================================================================
+-- ARRANQUE RÁPIDO (2026-12-18)
+-- Tu perfil al abrir la app, sin las dos copias grandes de la foto (avatar_src y avatar_lg, unos 280 KB),
+-- que solo hacen falta al reencuadrarla o ampliarla. has_avatar_src dice si hay original para reencuadrar.
+-- Invoker: lee con las mismas reglas que un select normal (cada cual, su propia fila).
+create or replace function public.get_my_profile()
+returns jsonb language sql stable security invoker set search_path = public as $$
+  select (to_jsonb(p) - 'avatar_src' - 'avatar_lg') || jsonb_build_object('has_avatar_src', p.avatar_src is not null)
+  from public.profiles p where p.id = auth.uid();
+$$;
+revoke execute on function public.get_my_profile() from public, anon;
+grant execute on function public.get_my_profile() to authenticated;

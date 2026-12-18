@@ -4932,11 +4932,6 @@ function storyReplyHtml(m) {
   if (!s) return `<div class="msg-story off">${VD_ICON}<span>${label} · ya no está disponible</span></div>`;
   return `<button type="button" class="msg-story" data-action="story-open" data-id="${s.author_id}" data-story="${s.id}" data-single="1"><img data-ph-src="${esc(vdBase('story', s.author_id, s.id, stMedia(s)))}_t.jpg" alt=""><span>${label}</span></button>`;
 }
-async function loadStories() {
-  const r = await Promise.all([sb.from('stories').select('*').order('created_at', { ascending: true }), sb.from('story_views').select('*'), sb.from('story_reactions').select('*')]);
-  const err = r.map(x => x.error).find(Boolean); if (err) throw err;
-  S.stories = r[0].data || []; S.storyViews = r[1].data || []; S.storyRx = r[2].data || [];
-}
 // Cada minuto: fuera las stories caducadas y los vídeos de posts que han caducado
 setInterval(() => {
   if (!S.profile || !S.user) return;
@@ -5310,7 +5305,8 @@ async function route() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { S.user = null; S.profile = null; const hs = history.state || {}; return landingSkip() ? viewAuth() : hs.lp === 'auth' ? viewAuth(hs.mode || 'login') : viewLanding(); }
   S.user = session.user;
-  const { data: prof, error } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
+  // Sin las copias grandes de la foto (avatar_src, avatar_lg): se piden al reencuadrarla (editAvatar). 2026-12-18
+  const { data: prof, error } = await sb.rpc('get_my_profile');
   if (error) return viewFatal('No se pudo leer tu perfil: ' + errEs(error));
   if (!prof) return viewFatal('No existe tu perfil. ¿Se ejecutó el SQL de supabase.sql antes de crear la cuenta?');
   S.profile = prof;
@@ -5337,7 +5333,13 @@ async function route() {
 // quiet = true: resincronización en segundo plano (si falla, no muestra la pantalla de error)
 async function loadData(quiet = false) {
   try {
-    const me = S.user.id;
+    const me = S.user.id, teacher = S.profile.role === 'teacher';
+    /* Arranque rápido (2026-12-18): TODO se pide a la vez, en una sola tanda. Antes iba en ~15 tandas seguidas
+       y en el móvil (0,3 s por viaje a Supabase) la app tardaba 4-5 s en abrir. Al añadir datos nuevos,
+       mételos aquí (en `soft` si no deben tumbar la app) y nunca con un await suelto antes o después. */
+    const ok = r => { if (r.error) throw r.error; return r.data; };
+    // Partes secundarias: si fallan, la app sigue con su valor vacío
+    const soft = (label, run, empty) => Promise.resolve().then(run).catch(e => { console.warn(label + ':', e.message || e); empty(); });
     const common = [
       sb.from('feed_posts').select('*').order('created_at', { ascending: false }).limit(100),
       sb.from('feed_comments').select('*'),
@@ -5346,82 +5348,81 @@ async function loadData(quiet = false) {
       sb.rpc('get_directory')
     ];
     // Mensajes privados, bloqueos propios, contactos y notificaciones (iguales para profe y alumno)
-    const extra = await Promise.all([
+    const extra = [
       sb.from('dm_messages').select('*').order('created_at', { ascending: true }).limit(1000),
       sb.from('user_blocks').select('*'),
       sb.rpc('get_dm_contacts'),
       sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(60),
       sb.from('classmates').select('*'),
       sb.from('dm_reactions').select('*')
-    ]);
-    const exErr = extra.map(x => x.error).find(Boolean);
-    if (exErr) throw exErr;
-    S.dms = extra[0].data || []; S.blocks = extra[1].data || []; S.notifs = extra[3].data || []; S.mates = extra[4].data || []; S.dmRx = extra[5].data || [];
-    notifTraySweep();
-    S.dmContacts = (extra[2].data || []).map(x => typeof x === 'string' ? x : x.get_dm_contacts || x.id);
+    ];
+    const main = teacher ? [
+      sb.from('listening_items').select('*').order('created_at', { ascending: false }),
+      sb.from('listening_assignments').select('*'),
+      // sin avatar_src (la copia grande de la foto): no hace falta y pesa. Al añadir campos al perfil, añádelos aquí.
+      sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at, membership, member_since, member_until, heard_from, heard_detail, diploma_name').eq('role', 'student').order('display_name'),
+      sb.from('board_posts').select('*'),
+      sb.from('board_recipients').select('*'),
+      sb.from('board_reads').select('*'),
+      sb.from('moderation_reports').select('*'),
+      sb.from('homework_tasks').select('*').order('created_at', { ascending: false }).limit(2000),
+      sb.from('payments_plans').select('*'),
+      sb.from('payments_records').select('*').order('period', { ascending: false }).limit(3000)
+    ] : [
+      sb.from('listening_assignments').select('*, item:listening_items(*)').eq('student_id', me),
+      sb.from('board_posts').select('*'),
+      sb.from('board_reads').select('*').eq('student_id', me),
+      sb.from('moderation_reports').select('*').eq('reporter_id', me),
+      sb.from('homework_tasks').select('*').eq('student_id', me).order('created_at', { ascending: false }).limit(500)
+    ];
+    // Lo secundario se guarda aparte y solo se aplica si lo principal ha llegado bien
+    const side = {};
+    const sideTasks = [
+      soft('Stories', () => Promise.all([sb.from('stories').select('*').order('created_at', { ascending: true }), sb.from('story_views').select('*'), sb.from('story_reactions').select('*')])
+        .then(r => { side.stories = ok(r[0]) || []; side.storyViews = ok(r[1]) || []; side.storyRx = ok(r[2]) || []; }),
+        () => { side.stories = []; side.storyViews = []; side.storyRx = []; }),
+      // La Agenda no debe tumbar la app si su parte de la base de datos aún no existe o falla
+      soft('Agenda', () => lessonsQuery().then(v => Object.assign(side, v)), () => { side.lessons = []; }),
+      soft('Reacciones a respuestas', () => sb.from('listening_answer_reactions').select('*').then(r => { side.ansRx = ok(r) || []; }), () => { side.ansRx = []; }),
+      soft('Reacciones a correcciones', () => sb.from('listening_fix_reactions').select('*').then(r => { side.fixRx = ok(r) || []; }), () => { side.fixRx = []; }),
+      soft('Reacciones a comentarios', () => sb.from('listening_note_reactions').select('*').then(r => { side.noteRx = ok(r) || []; }), () => { side.noteRx = []; }),
+      soft('Carpetas y géneros', () => Promise.all([sb.from('listening_folders').select('*'), sb.from('listening_genres').select('*'), sb.from('listening_item_genres').select('*')])
+        .then(r => { side.folders = ok(r[0]) || []; side.genres = ok(r[1]) || []; side.itemGenres = ok(r[2]) || []; }),
+        () => { side.folders = []; side.genres = []; side.itemGenres = []; }),
+      soft('Objetivos', () => Promise.all([sb.from('goals_stages').select('*').order('stage'), sb.from('goals_items').select('*').order('sort'), sb.from('goals_done').select('*')])
+        .then(r => { side.goalStages = ok(r[0]) || []; side.goalItems = ok(r[1]) || []; side.goalDone = ok(r[2]) || []; }),
+        () => { side.goalStages = []; side.goalItems = []; side.goalDone = []; }),
+      soft('Total del catálogo', () => sb.rpc('listening_catalog_points').then(r => { side.catalogPts = ok(r) || 0; }), () => { side.catalogPts = 0; })
+    ];
+    side.blocked = [];
+    if (teacher) sideTasks.push(
+      soft('Mensajes desde la web', () => sb.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200).then(r => { side.contacts = ok(r) || []; }), () => { side.contacts = []; }),
+      // Quién tiene las notificaciones activadas (ficha del alumno). Si falla, la ficha no dice nada.
+      soft('Push', () => sb.rpc('get_push_status').then(r => { side.pushOn = {}; (ok(r) || []).forEach(x => { side.pushOn[x.user_id] = x.devices; }); }), () => { side.pushOn = null; }),
+      // correos y dominios que no pueden registrarse
+      soft('Correos bloqueados', () => sb.from('blocked_emails').select('*').order('created_at', { ascending: false }).then(r => { side.blocked = ok(r) || []; }), () => { side.blocked = []; })
+    );
+    const [ex, mn, cm] = await Promise.all([Promise.all(extra), Promise.all(main), Promise.all(common), Promise.all(sideTasks)]);
+    const err = ex.concat(mn, cm).map(x => x.error).find(Boolean);
+    if (err) throw err;
+    S.dms = ex[0].data || []; S.blocks = ex[1].data || []; S.notifs = ex[3].data || []; S.mates = ex[4].data || []; S.dmRx = ex[5].data || [];
+    S.dmContacts = (ex[2].data || []).map(x => typeof x === 'string' ? x : x.get_dm_contacts || x.id);
     S.dmCan = {}; S.dmContacts.forEach(id => { S.dmCan[id] = true; });
-    if (S.profile.role === 'teacher') {
-      const [i, a, p, bp, br, bd, rp, hw, pp, pr, fp, fc, lc, rx, dr] = await Promise.all([
-        sb.from('listening_items').select('*').order('created_at', { ascending: false }),
-        sb.from('listening_assignments').select('*'),
-        // sin avatar_src (la copia grande de la foto): no hace falta y pesa. Al añadir campos al perfil, añádelos aquí.
-        sb.from('profiles').select('id, display_name, nickname, avatar, email, role, approved, archived_at, created_at, birth_date, family_dm_ok, app_installed_at, membership, member_since, member_until, heard_from, heard_detail, diploma_name').eq('role', 'student').order('display_name'),
-        sb.from('board_posts').select('*'),
-        sb.from('board_recipients').select('*'),
-        sb.from('board_reads').select('*'),
-        sb.from('moderation_reports').select('*'),
-        sb.from('homework_tasks').select('*').order('created_at', { ascending: false }).limit(2000),
-        sb.from('payments_plans').select('*'),
-        sb.from('payments_records').select('*').order('period', { ascending: false }).limit(3000),
-        ...common
-      ]);
-      const err = [i, a, p, bp, br, bd, rp, hw, pp, pr, fp, fc, lc, rx, dr].map(x => x.error).find(Boolean);
-      if (err) throw err;
+    if (teacher) {
+      const [i, a, p, bp, br, bd, rp, hw, pp, pr] = mn;
       S.items = i.data; S.assigns = a.data; S.students = p.data;
       S.posts = bp.data; S.recipients = br.data; S.reads = bd.data; S.reports = rp.data;
       S.homework = hw.data || []; S.payPlans = pp.data || []; S.payRecords = pr.data || [];
-      S.fposts = fp.data; S.fcomments = fc.data; S.lcomments = lc.data; S.reactions = rx.data;
-      S.dir = {}; (dr.data || []).forEach(d => { S.dir[d.id] = d; });
-      try { const cm = await sb.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200); if (cm.error) throw cm.error; S.contacts = cm.data || []; } catch (e) { S.contacts = []; }
-      // Quién tiene las notificaciones activadas (ficha del alumno). Si falla, la ficha no dice nada.
-      try { const ps = await sb.rpc('get_push_status');
-        if (ps.error) throw ps.error;
-        S.pushOn = {}; (ps.data || []).forEach(x => { S.pushOn[x.user_id] = x.devices; });
-      } catch (e) { S.pushOn = null; }
     } else {
-      const [a, bp, bd, rp, hw, fp, fc, lc, rx, dr] = await Promise.all([
-        sb.from('listening_assignments').select('*, item:listening_items(*)').eq('student_id', me),
-        sb.from('board_posts').select('*'),
-        sb.from('board_reads').select('*').eq('student_id', me),
-        sb.from('moderation_reports').select('*').eq('reporter_id', me),
-        sb.from('homework_tasks').select('*').eq('student_id', me).order('created_at', { ascending: false }).limit(500),
-        ...common
-      ]);
-      const err = [a, bp, bd, rp, hw, fp, fc, lc, rx, dr].map(x => x.error).find(Boolean);
-      if (err) throw err;
+      const [a, bp, bd, rp, hw] = mn;
       S.assigns = (a.data || []).filter(x => x.item);
       S.posts = bp.data; S.reads = bd.data; S.reports = rp.data; S.homework = hw.data || [];
-      S.fposts = fp.data; S.fcomments = fc.data; S.lcomments = lc.data; S.reactions = rx.data;
-      S.dir = {}; (dr.data || []).forEach(d => { S.dir[d.id] = d; });
     }
-    // La Agenda no debe tumbar la app si su parte de la base de datos aún no existe o falla
-    try { await loadStories(); } catch (e) { console.warn('Stories:', e.message || e); S.stories = []; S.storyViews = []; S.storyRx = []; }
-    try { await loadLessons(); } catch (e) { console.warn('Agenda:', e.message || e); S.lessons = []; }
-    try { const { data, error } = await sb.from('listening_answer_reactions').select('*'); if (error) throw error; S.ansRx = data || []; }
-    catch (e) { console.warn('Reacciones a respuestas:', e.message || e); S.ansRx = []; }
-    try { const { data, error } = await sb.from('listening_fix_reactions').select('*'); if (error) throw error; S.fixRx = data || []; }
-    catch (e) { console.warn('Reacciones a correcciones:', e.message || e); S.fixRx = []; }
-    try { const { data, error } = await sb.from('listening_note_reactions').select('*'); if (error) throw error; S.noteRx = data || []; }
-    catch (e) { console.warn('Reacciones a comentarios:', e.message || e); S.noteRx = []; }
-    try { await loadLibrary(); } catch (e) { console.warn('Carpetas y géneros:', e.message || e); S.folders = []; S.genres = []; S.itemGenres = []; }
-    try { await loadGoals(); } catch (e) { console.warn('Objetivos:', e.message || e); S.goalStages = []; S.goalItems = []; S.goalDone = []; }
-    try { const { data, error } = await sb.rpc('listening_catalog_points'); if (error) throw error; S.catalogPts = data || 0; }
-    catch (e) { console.warn('Total del catálogo:', e.message || e); S.catalogPts = 0; }
-    S.blocked = [];
-    if (S.profile.role === 'teacher') { // correos y dominios que no pueden registrarse
-      try { const { data, error } = await sb.from('blocked_emails').select('*').order('created_at', { ascending: false }); if (error) throw error; S.blocked = data || []; }
-      catch (e) { console.warn('Correos bloqueados:', e.message || e); }
-    }
+    const [fp, fc, lc, rx, dr] = cm;
+    S.fposts = fp.data; S.fcomments = fc.data; S.lcomments = lc.data; S.reactions = rx.data;
+    S.dir = {}; (dr.data || []).forEach(d => { S.dir[d.id] = d; });
+    Object.assign(S, side);
+    notifTraySweep();
     return true;
   } catch (e) {
     const m = String(e.message || e);
@@ -6043,7 +6044,7 @@ function profileView() {
           <div class="prof-avbtns">
             <label class="btn primary sm" for="avatarFile">${safeAvatar(p.avatar) ? 'Cambiar foto' : 'Elegir foto'}</label>
             <input type="file" id="avatarFile" accept="image/*" hidden>
-            ${safeAvatar(p.avatar) && p.avatar_src ? '<button class="btn sm" data-action="avatar-edit">Editar encuadre</button>' : ''}
+            ${safeAvatar(p.avatar) && (p.avatar_src || p.has_avatar_src) ? '<button class="btn sm" data-action="avatar-edit">Editar encuadre</button>' : ''}
             ${safeAvatar(p.avatar) ? '<button class="btn ghost sm" data-action="avatar-remove">Quitar foto</button>' : ''}
           </div></div>
         <form id="nameForm">
@@ -6164,6 +6165,10 @@ async function processAvatar(file) {
 }
 async function editAvatar() {
   const p = S.profile;
+  if (!p.avatar_src && p.has_avatar_src) { // al abrir la app no se descarga la original: se pide ahora
+    const { data } = await sb.from('profiles').select('avatar_src, avatar_crop').eq('id', S.user.id).maybeSingle();
+    if (data) Object.assign(p, data);
+  }
   const img = p.avatar_src ? await loadImg(p.avatar_src) : null;
   if (!img) return toast('No hay foto original guardada. Vuelve a elegirla', 'bad');
   openCrop(img, p.avatar_src, p.avatar_crop);
@@ -9984,7 +9989,8 @@ function agendaGrid(days, list) {
       ${days.map(dayCol).join('')}
     </div></div></div>`;
 }
-async function loadLessons() {
+// Devuelve lo que hay que guardar en S (no lo guarda): así loadData lo pide a la vez que todo lo demás
+async function lessonsQuery() {
   const from = new Date(); from.setDate(from.getDate() - 150); // de sobra para contar las clases de los bonos de Pagos
   const to = new Date(); to.setDate(to.getDate() + 60);
   if (isTeacher()) {
@@ -9994,13 +10000,13 @@ async function loadLessons() {
       sb.from('lessons_sync').select('*').eq('id', 1).maybeSingle()
     ]);
     const err = [l, ls, sy].map(x => x.error).find(Boolean); if (err) throw err;
-    S.lessons = l.data || []; S.lessonNames = ls.data || []; S.lessonSync = sy.data || null;
-  } else {
-    const { data, error } = await sb.from('lessons').select('*').eq('student_id', S.user.id).gte('starts_at', new Date(Date.now() - 3 * 3600000).toISOString()).order('starts_at').limit(10);
-    if (error) throw error;
-    S.lessons = data || [];
+    return { lessons: l.data || [], lessonNames: ls.data || [], lessonSync: sy.data || null };
   }
+  const { data, error } = await sb.from('lessons').select('*').eq('student_id', S.user.id).gte('starts_at', new Date(Date.now() - 3 * 3600000).toISOString()).order('starts_at').limit(10);
+  if (error) throw error;
+  return { lessons: data || [] };
 }
+async function loadLessons() { Object.assign(S, await lessonsQuery()); }
 
 /* ======================= PRIVACIDAD Y COPIA DE SEGURIDAD ======================= */
 /* ---- Bloquear (y, si quieres, denunciar a la vez, como en WhatsApp) ----
@@ -10348,16 +10354,6 @@ Volverá a ver Deberes y Objetivos y su acceso ya no caducará.`)) return;
    los marca desde la ficha del alumno. Al conseguir uno, el alumno ve una celebración
    (goalsCelebrate) la próxima vez que abre la app, o al momento si la tiene abierta. */
 const MODULE_GOALS = 'Objetivos';
-async function loadGoals() {
-  const [st, it, dn] = await Promise.all([
-    sb.from('goals_stages').select('*').order('stage'),
-    sb.from('goals_items').select('*').order('sort'),
-    sb.from('goals_done').select('*')
-  ]);
-  const e = [st, it, dn].map(x => x.error).find(Boolean);
-  if (e) throw e;
-  S.goalStages = st.data || []; S.goalItems = it.data || []; S.goalDone = dn.data || [];
-}
 const goalSort = (a, b) => (a.stage || 0) - (b.stage || 0) || (a.sort || 0) - (b.sort || 0) || (a.created_at || '').localeCompare(b.created_at || '');
 const goalsFor = sid => S.goalItems.filter(g => !g.student_id || g.student_id === sid).sort(goalSort);
 const goalDoneRow = (gid, sid) => S.goalDone.find(d => d.goal_id === gid && d.student_id === sid);
