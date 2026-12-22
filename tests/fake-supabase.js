@@ -236,7 +236,7 @@
     payments_records: r => /^\d{4}-\d{2}-01$/.test(r.period) && ['monthly','class','subscription'].includes(r.kind) && (r.months==null || (r.months>=1 && r.months<=12)) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes==null || (r.classes>=1 && r.classes<=30)),
     payments_plans: r => ['monthly','per_class','free','subscription'].includes(r.mode) && (r.amount==null || (r.amount>=0 && r.amount<100000)) && (r.classes_per_payment==null || (r.classes_per_payment>=1 && r.classes_per_payment<=30)),
     listening_fix_reactions: r => ['highlights','likes','dislikes','learned','would_use','would_never_use'].includes(r.question) && r.round>=1 && r.round<=100 && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
-    listening_note_reactions: r => ['_','highlights','likes','dislikes','learned','would_use','would_never_use'].includes(r.note_key) && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
+    listening_note_reactions: r => /^(_|highlights|likes|dislikes|learned|would_use|would_never_use)(@([2-9]|[1-9][0-9]))?$/.test(r.note_key) && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
     listening_answer_reactions: r => ['highlights','likes','dislikes','learned','would_use','would_never_use'].includes(r.question) && r.emoji && r.emoji.length<=32 && DB.listening_assignments.some(a=>a.id===r.assignment_id),
     listening_folders: r => r.name && String(r.name).trim().length>=1 && String(r.name).length<=60 && !DB.listening_folders.some(f=>f.id!==r.id && f.name.trim().toLowerCase()===String(r.name).trim().toLowerCase()),
     listening_genres: r => r.name && String(r.name).trim().length>=1 && String(r.name).length<=60
@@ -432,11 +432,11 @@
     } else if (table==='listening_assignments') { // profesor
       nw.answer_fixes = old.answer_fixes || {}; // las correcciones son del alumno
       nw.review_notes = nw.review_notes||{};
-      const keys=['_','highlights','likes','dislikes','learned','would_use','would_never_use'];
-      if (typeof nw.review_notes!=='object'||Object.entries(nw.review_notes).some(([k,v])=>!keys.includes(k)||typeof v!=='string'||v.length>2000)) throw new Error('Comentarios de revisión no válidos');
+      const keyOk=k=>/^(_|highlights|likes|dislikes|learned|would_use|would_never_use)(@([2-9]|[1-9][0-9]))?$/.test(k);
+      if (typeof nw.review_notes!=='object'||Object.entries(nw.review_notes).some(([k,v])=>!keyOk(k)||typeof v!=='string'||v.length>2000)) throw new Error('Comentarios de revisión no válidos');
       // Tipo de cada comentario (review_kinds): uno por comentario; al aprobar, 'redo' pasa a 'fixed'
       const kd=nw.review_kinds||{};
-      if (typeof kd!=='object'||Object.entries(kd).some(([k,v])=>!keys.includes(k)||!['redo','note','fixed'].includes(v))) throw new Error('Comentarios de revisión no válidos');
+      if (typeof kd!=='object'||Object.entries(kd).some(([k,v])=>!keyOk(k)||!['redo','note','fixed'].includes(v))) throw new Error('Comentarios de revisión no válidos');
       nw.review_kinds=Object.fromEntries(Object.keys(nw.review_notes).map(k=>[k, kd[k] || (nw.redo_at ? 'redo' : 'note')]));
       if (nw.teacher_read_at && !old.teacher_read_at) Object.keys(nw.review_kinds).forEach(k=>{ if (nw.review_kinds[k]==='redo') nw.review_kinds[k]='fixed'; });
       if (nw.redo_at && !old.redo_at){ nw.teacher_read_at=null; nw.redo_count=(old.redo_count||0)+1; }

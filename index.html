@@ -894,7 +894,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .rn-q .q{font-weight:600;margin-bottom:4px}
 .rn-q .ans{font-size:.92em;color:var(--muted);white-space:pre-wrap;margin-bottom:6px;overflow-wrap:anywhere}
 .rn-q .ans.none{font-style:italic;color:var(--faint)}
-.rn-q textarea{width:100%}
+.rn-q textarea,.rn-gen textarea{width:100%}
+.rn-gen .q{font-weight:600;margin-bottom:4px}
+.rn-box.num{margin:8px 0;padding:9px 11px;border:1px solid var(--line);border-radius:10px} /* varias revisiones: un recuadro cada una */
+.rn-box.num.new{border-color:rgba(var(--accent-rgb),.45)}
+.rn-num{display:block;font-size:.82em;color:var(--muted);margin-bottom:5px}
+.rn-box.new>.rn-num{color:var(--accent)}
 /* Tipo de cada comentario, a elección (2026-12-18, Yuri): "Para revisar" (rojo) o "Comentario" (amistoso) */
 .rn-kind{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
 .rnk-o{position:relative;display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;font-weight:500;color:var(--muted);cursor:pointer;user-select:none}
@@ -7482,15 +7487,27 @@ function fixesHtml(a, k, skipCur) {
   }).join('');
 }
 const ansOrigTag = (a, k) => fixRounds(a).some(n => (fixRound(a, n)[k] || '').trim()) ? '<span class="ans-otag">Respuesta original</span>' : '';
-function ansNoteInner(a, qk) {
-  const v = ((a.review_notes || {})[qk] || '').trim(); if (!v) return '';
-  const who = isTeacher() ? 'Tu comentario' : teacherName(), stu = !isTeacher(), kind = noteKind(a, qk);
+/* ---- Varias revisiones por respuesta (2026-12-23, Yuri) ----
+   Cada comentario nuevo va en su propio recuadro, numerado como las correcciones, sin pisar el anterior. En review_notes,
+   review_kinds y listening_note_reactions la 1ª usa la clave de siempre ('learned') y las demás 'learned@2', 'learned@3'…
+   (también el mensaje general: '_', '_@2'…). La clave no cambia aunque se borre otra; el número que se ve es la posición. */
+const noteBase = k => String(k).split('@')[0], noteN = k => +(String(k).split('@')[1] || 1);
+const noteKeys = (a, q) => Object.keys(a.review_notes || {}).filter(k => noteBase(k) === q && (a.review_notes[k] || '').trim()).sort((x, y) => noteN(x) - noteN(y));
+function noteNextKey(a, q) { // cuenta también las reacciones: una clave borrada con reacción no se reutiliza
+  const used = [...Object.keys(a.review_notes || {}), ...(S.noteRx || []).filter(r => r.assignment_id === a.id).map(r => r.note_key)].filter(k => noteBase(k) === q).map(noteN);
+  const n = used.length ? Math.max(...used) + 1 : 1;
+  return n > 1 ? q + '@' + n : q;
+}
+const ansNoteInner = (a, q) => noteKeys(a, q).map((k, i, l) => ansNoteBox(a, k, l.length > 1 ? i + 1 : 0)).join('');
+function ansNoteBox(a, key, num) { // num: 0 si es la única
+  const v = a.review_notes[key].trim(), qk = noteBase(key);
+  const who = isTeacher() ? (num ? `Tu ${num}ª revisión` : 'Tu comentario') : teacherName() + (num ? ` · ${num}ª revisión` : ''), stu = !isTeacher(), kind = noteKind(a, key);
   const icon = kind === 'redo' ? REDO_ICON : kind === 'fixed' ? '<span class="an-ic" aria-hidden="true">✔</span>' : ic('comment');
   // El alumno reacciona con un emoji (Yuri: sin respuestas escritas, que serían un hilo sin fin; para hablarlo, el privado)
-  return `<div class="ans-note-w ${qk === '_' ? 'gen' : ''}"><div class="ans-note k-${kind} ${qk === '_' ? 'gen' : ''}" data-kind="${kind}">${icon}<div class="an-body"><b>${esc(who)}${NOTE_TAG[kind] ? ` · ${NOTE_TAG[kind]}` : ''}</b>${esc(v)}</div>${stu
-      ? `<button type="button" class="ans-rxbtn an-rxbtn" data-nrx-open="${a.id}" data-q="${qk}" title="Reaccionar a este comentario" aria-label="Reaccionar a este comentario">${EMOJI_ICON}</button>` : ''}</div>
-    <div class="an-foot"><span class="ans-rx" data-noterx="${a.id}|${qk}">${noteRxInner(a.id, qk)}</span>${stu
-      ? `<button type="button" class="linkbtn an-dm" data-action="note-dm" data-id="${a.id}" data-q="${qk}">Hablarlo por privado</button>` : ''}</div></div>`;
+  return `<div class="ans-note-w ${qk === '_' ? 'gen' : ''}"><div class="ans-note k-${kind} ${qk === '_' ? 'gen' : ''}" data-kind="${kind}" data-nkey="${key}">${icon}<div class="an-body"><b>${esc(who)}${NOTE_TAG[kind] ? ` · ${NOTE_TAG[kind]}` : ''}</b>${esc(v)}</div>${stu
+      ? `<button type="button" class="ans-rxbtn an-rxbtn" data-nrx-open="${a.id}" data-q="${key}" title="Reaccionar a este comentario" aria-label="Reaccionar a este comentario">${EMOJI_ICON}</button>` : ''}</div>
+    <div class="an-foot"><span class="ans-rx" data-noterx="${a.id}|${key}">${noteRxInner(a.id, key)}</span>${stu
+      ? `<button type="button" class="linkbtn an-dm" data-action="note-dm" data-id="${a.id}" data-q="${key}">Hablarlo por privado</button>` : ''}</div></div>`;
 }
 /* ---- Reacciones del alumno a los comentarios de revisión (2026-11-29, Yuri) ----
    S.noteRx = filas de listening_note_reactions (una por comentario y persona; solo las pone el alumno de esa escucha).
@@ -7520,7 +7537,7 @@ async function noteReact(aid, k, emoji) {
 // "Hablarlo por privado": abre el chat con el profesor con el comentario citado en la caja (sin enviarlo)
 async function noteToDm(aid, k) {
   const a = S.assigns.find(x => x.id === aid), t = Object.values(S.dir).find(d => d.role === 'teacher'); if (!a || !t) return;
-  const it = S.items.find(i => i.id === a.item_id) || a.item || { title: 'Escucha' }, q = QUESTIONS.find(x => x.k === k);
+  const it = S.items.find(i => i.id === a.item_id) || a.item || { title: 'Escucha' }, q = QUESTIONS.find(x => x.k === noteBase(k));
   const note = ((a.review_notes || {})[k] || '').trim();
   const head = `Sobre tu comentario en «${it.title}»${q ? ` (${q.q})` : ''}:`;
   const text = `${head}\n${note.split('\n').map(l => '> ' + l).join('\n')}\n\n`.slice(0, 1900);
@@ -7551,9 +7568,9 @@ function ansReadInner(a) {
   const n = answeredCount(a), hasNotes = Object.values(a.review_notes || {}).some(v => (v || '').trim());
   if (isTeacher()) {
     if (!n) return '';
-    const comment = `<button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">${hasNotes ? 'Editar comentarios' : 'Comentar sin decidir'}</button>`;
+    const comment = `<button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">${hasNotes ? 'Añadir o editar comentarios' : 'Comentar sin decidir'}</button>`;
     if (a.redo_at) return `<span class="chip warn">${REDO_ICON} En revisión · ${esc(timeAgo(a.redo_at))}</span><span class="sub">Se la has devuelto; esperando a que la corrija.</span>
-      <button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">Editar comentarios</button><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}">Aprobar igualmente</button>`;
+      <button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">${hasNotes ? 'Añadir o editar comentarios' : 'Añadir comentarios'}</button><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}">Aprobar igualmente</button>`;
     if (!a.listened) return `<span class="chip">✎ Borrador</span><span class="sub">Aún no la ha enviado: puede seguir cambiando las respuestas.</span>`;
     if (a.teacher_read_at) return `<span class="chip ok">${SEEN_ICON} Aprobada ${esc(timeAgo(a.teacher_read_at))}</span><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}" data-off="1">Quitar aprobación</button>${comment}`;
     return `<span class="rv-dec"><button type="button" class="btn sm primary" data-action="ans-read" data-id="${a.id}">${SEEN_ICON} Aprobar</button><button type="button" class="btn sm warn" data-action="ans-redo" data-id="${a.id}">${REDO_ICON} Para revisar</button></span>${comment}
@@ -7583,11 +7600,20 @@ function rnKindHtml(a, k, mode) {
   const o = v => `<label class="rnk-o k-${v}"><input type="radio" name="rnk-${k}" value="${v}" ${init === v ? 'checked' : ''}>${v === 'redo' ? `${REDO_ICON} Para revisar` : `${ic('comment')} Comentario`}</label>`;
   return `<div class="rn-kind" role="radiogroup" aria-label="Tipo de comentario" data-rnk="${k}" data-init="${init}">${o('redo')}${o('note')}</div>`;
 }
+// Cajas de una respuesta (o del mensaje general, '_'): las revisiones que ya hay, cada una en su recuadro, y una vacía para la nueva
+function rnBoxes(a, q, mode, what, ph) {
+  const keys = noteKeys(a, q), next = noteNextKey(a, q);
+  const box = (k, i, isNew) => {
+    const tag = keys.length ? `<b class="rn-num">${i + 1}ª revisión${isNew ? ' · nueva' : ''}</b>` : '';
+    return `<div class="rn-box ${keys.length ? 'num' : ''} ${isNew ? 'new' : ''}">${tag}<textarea data-rn="${k}" rows="${q === '_' && !keys.length ? 3 : 2}" maxlength="2000" placeholder="${isNew ? ph : 'Vacía: se borrará al guardar'}" aria-label="${what}${keys.length ? `, ${i + 1}ª revisión` : ''}">${isNew ? '' : esc(a.review_notes[k])}</textarea>${rnKindHtml(a, k, mode)}</div>`;
+  };
+  return keys.map((k, i) => box(k, i, false)).join('') + box(next, keys.length, true);
+}
 // Ventana del profesor para pedir corrección (mode 'redo') o solo dejar comentarios ('notes').
 // Al acabar vuelve a donde estaba: la revisión rápida, la ventana de la escucha o la ficha del alumno.
 function reviewNotesModal(aid, mode) {
   const a = S.assigns.find(x => x.id === aid); if (!a) return;
-  const it = S.items.find(i => i.id === a.item_id) || { title: 'Escucha' }, rn = a.review_notes || {}, name = studentName(a.student_id);
+  const it = S.items.find(i => i.id === a.item_id) || { title: 'Escucha' }, name = studentName(a.student_id);
   S.rnBack = { to: $('.rv-nav') ? 'rv' : $('#modalRoot').firstChild ? 'item' : 'page', aid };
   const redo = mode === 'redo';
   openModal(`
@@ -7595,12 +7621,12 @@ function reviewNotesModal(aid, mode) {
       <button class="x" data-action="close" aria-label="Cerrar">×</button></div>
     <p class="sub" style="margin:0 0 12px">${redo
       ? `Le llega un aviso y la escucha vuelve a sus pendientes. Los puntos de esta escucha quedan en pausa hasta que la revise y te la envíe. Los comentarios son opcionales, pero le ayudan a saber qué mejorar.`
-      : `Solo los ve ${esc(name)}. No cambia el estado de la escucha.`} En cada uno eliges si es <b>para revisar</b> o solo un <b>comentario</b>.</p>
+      : `Solo los ve ${esc(name)}. No cambia el estado de la escucha.`} En cada uno eliges si es <b>para revisar</b> o solo un <b>comentario</b>.${Object.values(a.review_notes || {}).some(v => (v || '').trim()) ? ' Lo nuevo va en su propio recuadro; lo anterior se queda, y puedes corregirlo o vaciarlo para borrarlo.' : ''}</p>
     <form id="rnForm" class="stack" data-id="${a.id}" data-mode="${redo ? 'redo' : 'notes'}">
-      <div class="rn-box"><label class="f" style="margin-bottom:0">Mensaje general<textarea data-rn="_" rows="3" maxlength="2000" placeholder="${redo ? 'Qué tiene que mejorar en conjunto…' : 'Un comentario sobre el conjunto…'}">${esc(rn._ || '')}</textarea></label>${rnKindHtml(a, '_', mode)}</div>
+      <div class="rn-gen"><div class="q">Mensaje general</div>${rnBoxes(a, '_', mode, 'Mensaje general', redo ? 'Qué tiene que mejorar en conjunto…' : 'Un comentario sobre el conjunto…')}</div>
       ${QUESTIONS.map((q, i) => { const v = ((a.answers || {})[q.k] || '').trim();
         return `<div class="rn-q"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${fixesHtml(a, q.k)}
-          <div class="rn-box"><textarea data-rn="${q.k}" rows="2" maxlength="2000" placeholder="Comentario a esta respuesta (opcional)" aria-label="Comentario a la respuesta ${i + 1}">${esc(rn[q.k] || '')}</textarea>${rnKindHtml(a, q.k, mode)}</div></div>`; }).join('')}
+          ${rnBoxes(a, q.k, mode, `Comentario a la respuesta ${i + 1}`, 'Comentario a esta respuesta (opcional)')}</div>`; }).join('')}
       <div class="actions" style="justify-content:flex-end"><button type="button" class="btn ghost" data-action="rn-cancel">Cancelar</button>
         <button type="submit" class="btn ${redo ? 'warn' : 'primary'}">${redo ? `${REDO_ICON} Para revisar` : 'Guardar comentarios'}</button></div>
     </form>`);
@@ -11581,8 +11607,8 @@ async function enterPreview(member = false) {
     { due_date: date(-3) },
     { listened: true, listened_at: iso(-DAY), answers: { highlights: fullAns.highlights, likes: fullAns.likes } },
     { listened: true, listened_at: iso(-3 * DAY), answers: fullAns, completed_at: iso(-3 * DAY), points: null, redo_at: iso(-DAY), redo_count: 1,
-      review_notes: { _: 'Vas bien, pero quiero respuestas más concretas.', learned: '¿En qué canción lo has oído? Pon un ejemplo.', likes: '¡Muy buena observación!' },
-      review_kinds: { _: 'redo', learned: 'redo', likes: 'note' } },
+      review_notes: { _: 'Vas bien, pero quiero respuestas más concretas.', learned: '¿En qué canción lo has oído? Pon un ejemplo.', 'learned@2': 'Y di también en qué minuto suena.', likes: '¡Muy buena observación!' },
+      review_kinds: { _: 'redo', learned: 'redo', 'learned@2': 'redo', likes: 'note' } },
     { due_date: date(10) }
   ];
   const assigns = items.map((it, i) => ({ id: fid(), item_id: it.id, student_id: PREVIEW_ID, item: it, note: null, due_date: null, assigned_at: iso(-(i + 2) * DAY), listened: false, listened_at: null, answers: {}, updated_at: iso(-DAY), teacher_read_at: null, redo_at: null, redo_count: 0, review_notes: {}, review_kinds: {}, answer_fixes: {}, ...states[i] }));

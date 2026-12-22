@@ -3877,7 +3877,7 @@ create or replace function public.listening_review_notes_ok(n jsonb)
 returns boolean language sql immutable set search_path = public as $$
   select jsonb_typeof(n) = 'object'
      and not exists (select 1 from jsonb_each(n) e
-                     where e.key not in ('_', 'highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')
+                     where e.key !~ '^(_|highlights|likes|dislikes|learned|would_use|would_never_use)(@([2-9]|[1-9][0-9]))?$'
                         or jsonb_typeof(e.value) <> 'string' or length(e.value #>> '{}') > 2000);
 $$;
 
@@ -3892,7 +3892,7 @@ create or replace function public.listening_review_kinds_ok(k jsonb)
 returns boolean language sql immutable set search_path = public as $$
   select jsonb_typeof(k) = 'object'
      and not exists (select 1 from jsonb_each(k) e
-                     where e.key not in ('_', 'highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')
+                     where e.key !~ '^(_|highlights|likes|dislikes|learned|would_use|would_never_use)(@([2-9]|[1-9][0-9]))?$'
                         or jsonb_typeof(e.value) <> 'string' or (e.value #>> '{}') not in ('redo', 'note', 'fixed'));
 $$;
 
@@ -4028,12 +4028,17 @@ create or replace trigger listening_assignments_redo_notify_trg after update of 
 -- =====================================================================
 create table if not exists public.listening_note_reactions (
   assignment_id uuid not null references public.listening_assignments(id) on delete cascade,
-  note_key      text not null check (note_key in ('_', 'highlights', 'likes', 'dislikes', 'learned', 'would_use', 'would_never_use')),
+  note_key      text not null check (note_key ~ '^(_|highlights|likes|dislikes|learned|would_use|would_never_use)(@([2-9]|[1-9][0-9]))?$'),
   user_id       uuid not null references public.profiles(id) on delete cascade,
   emoji         text not null check (char_length(emoji) between 1 and 32),
   created_at    timestamptz not null default now(),
   primary key (assignment_id, note_key, user_id)
 );
+-- Varias revisiones por respuesta (2026-12-23, Yuri): la 1ª usa la clave de siempre y las demás '<clave>@2', '<clave>@3'…
+-- (igual en review_notes y review_kinds), así cada una conserva su texto, su tipo y su reacción.
+alter table public.listening_note_reactions drop constraint if exists listening_note_reactions_note_key_check;
+alter table public.listening_note_reactions add constraint listening_note_reactions_note_key_check
+  check (note_key ~ '^(_|highlights|likes|dislikes|learned|would_use|would_never_use)(@([2-9]|[1-9][0-9]))?$');
 create index if not exists listening_note_reactions_user_idx on public.listening_note_reactions (user_id);
 grant select, insert, update, delete on public.listening_note_reactions to authenticated;
 revoke all on public.listening_note_reactions from anon;
