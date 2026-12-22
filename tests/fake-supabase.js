@@ -407,6 +407,7 @@
     if (table==='profiles' && nw.avatar_lg!=null && !(nw.avatar_lg.length<=160000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_lg))) throw new Error('violates check constraint avatar_lg');
     if (table==='profiles' && nw.avatar_src!=null && !(nw.avatar_src.length<=120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_src))) throw new Error('violates check constraint avatar_src');
     if (table==='listening_assignments' && !isTeacher()) {
+      nw.review_rounds = old.review_rounds;
       if (nw.item_id!==old.item_id||nw.student_id!==old.student_id||nw.note!==old.note||nw.due_date!==old.due_date
           ||JSON.stringify(nw.review_notes||{})!==JSON.stringify(old.review_notes||{})||JSON.stringify(nw.review_kinds||{})!==JSON.stringify(old.review_kinds||{})||(nw.redo_count||0)!==(old.redo_count||0)) throw new Error('Solo el profesor puede modificar esos campos');
       // Ya devuelta alguna vez: lo enviado queda fijo; la corrección va en answer_fixes (2026-12-09)
@@ -431,6 +432,9 @@
       }
     } else if (table==='listening_assignments') { // profesor
       nw.answer_fixes = old.answer_fixes || {}; // las correcciones son del alumno
+      // listening_review_rounds: tras qué corrección va cada revisión
+      { const rc=old.redo_count||0, was=old.review_rounds||{};
+        nw.review_rounds=Object.fromEntries(Object.keys(nw.review_notes||{}).map(k=>[k, was[k] ?? Math.max(k in (old.review_notes||{})||old.redo_at ? rc-1 : rc, 0)])); }
       nw.review_notes = nw.review_notes||{};
       const keyOk=k=>/^(_|highlights|likes|dislikes|learned|would_use|would_never_use)(@([2-9]|[1-9][0-9]))?$/.test(k);
       if (typeof nw.review_notes!=='object'||Object.entries(nw.review_notes).some(([k,v])=>!keyOk(k)||typeof v!=='string'||v.length>2000)) throw new Error('Comentarios de revisión no válidos');

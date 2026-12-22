@@ -6637,9 +6637,9 @@ function studentModal(id) {
     ${QUESTIONS.map(q => { const v = ((a.answers || {})[q.k] || '').trim();
       // Ya devuelta alguna vez: lo enviado queda fijo y la corrección va debajo (2026-12-09, Yuri)
       if (ansLocked(a)) return `<div class="qblock" style="margin:14px 0 4px"><span class="q" style="display:block">${esc(q.q)}</span>${ansOrigTag(a, q.k) || (fixOpen(a) ? '<span class="ans-otag">Lo que enviaste</span>' : '')}
-          <div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div><span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span>${fixesHtml(a, q.k, fixOpen(a))}</div>
-        <div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div>
-        ${fixOpen(a) ? `<label class="f fix-in"><span>${REDO_ICON} Tu corrección${a.redo_count > 1 ? ` (${a.redo_count}ª)` : ''}</span><textarea data-fix="${q.k}" rows="2" maxlength="5000" placeholder="Escribe aquí tu corrección, si quieres mejorar esta respuesta…">${esc(fixRound(a, a.redo_count)[q.k] || '')}</textarea></label><span class="ans-rx" data-ansrx="${a.id}|${q.k}@${a.redo_count}">${ansRxInner(a.id, q.k + '@' + a.redo_count)}</span>` : ''}`;
+          <div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div><span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span></div>
+        <div data-anote="${a.id}|${q.k}"${fixOpen(a) ? ` data-cur="${a.redo_count}"` : ''}>${ansNoteInner(a, q.k, fixOpen(a) ? a.redo_count : 0, 'pre')}</div>
+        ${fixOpen(a) ? `<label class="f fix-in"><span>${REDO_ICON} Tu corrección${a.redo_count > 1 ? ` (${a.redo_count}ª)` : ''}</span><textarea data-fix="${q.k}" rows="2" maxlength="5000" placeholder="Escribe aquí tu corrección, si quieres mejorar esta respuesta…">${esc(fixRound(a, a.redo_count)[q.k] || '')}</textarea></label><span class="ans-rx" data-ansrx="${a.id}|${q.k}@${a.redo_count}">${ansRxInner(a.id, q.k + '@' + a.redo_count)}</span><div data-anote-post="${a.id}|${q.k}" data-cur="${a.redo_count}">${ansNoteInner(a, q.k, a.redo_count, 'post')}</div>` : ''}`;
       return `<label class="f qblock" style="color:inherit;margin:14px 0 4px">
         <span class="q" style="display:block">${esc(q.q)}</span>
         <textarea data-q="${q.k}" rows="3" placeholder="Escribe aquí…">${esc((a.answers || {})[q.k] || '')}</textarea>
@@ -7444,7 +7444,7 @@ function answersHtml(a) {
     const v = ((a.answers || {})[q.k] || '').trim();
     return `<div class="qblock"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans-line"><div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${v
       ? `<button type="button" class="ans-rxbtn" data-arx-open="${a.id}" data-q="${q.k}" title="Reaccionar a esta respuesta" aria-label="Reaccionar a esta respuesta">${EMOJI_ICON}</button>` : ''}</div>
-      <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span>${fixesHtml(a, q.k)}<div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div></div>`;
+      <span class="ans-rx" data-ansrx="${a.id}|${q.k}">${ansRxInner(a.id, q.k)}</span><div data-anote="${a.id}|${q.k}">${ansNoteInner(a, q.k)}</div></div>`;
   }).join('') + `<div class="ans-read" data-ansread="${a.id}">${ansReadInner(a)}</div>`;
 }
 /* ---- Revisión de las respuestas (2026-11-29, Yuri): "Aprobar" o "Para revisar" ----
@@ -7474,17 +7474,14 @@ function ansFinal(a, k) { // lo último que dice: la corrección más reciente o
   const r = fixRounds(a).reverse().map(n => (fixRound(a, n)[k] || '').trim()).find(Boolean);
   return r || ((a.answers || {})[k] || '').trim();
 }
-function fixesHtml(a, k, skipCur) {
-  const many = fixRounds(a).length > 1 || (a.redo_count || 0) > 1;
-  return fixRounds(a).map(n => {
-    const v = (fixRound(a, n)[k] || '').trim();
-    if (!v || (skipCur && n === a.redo_count)) return '';
+function fixBox(a, k, n) { // la corrección de esa vuelta, si la hay
+    const many = fixRounds(a).length > 1 || (a.redo_count || 0) > 1, v = (fixRound(a, n)[k] || '').trim();
+    if (!v) return '';
     const fresh = isTeacher() && n === a.redo_count && !a.redo_at && !a.teacher_read_at;
     const fk = k + '@' + n; // reacción del profe a esta corrección (2026-12-11, Yuri)
     return `<div class="ans-line"><div class="ans-fix ${fresh ? 'new' : ''}" data-fixround="${n}"><b>${REDO_ICON} ${many ? `${n}ª corrección` : 'Corrección'}${fresh ? ' · nueva' : ''}</b>${esc(v)}</div>${isTeacher()
       ? `<button type="button" class="ans-rxbtn" data-arx-open="${a.id}" data-q="${fk}" title="Reaccionar a esta corrección" aria-label="Reaccionar a esta corrección">${EMOJI_ICON}</button>` : ''}</div>
       <span class="ans-rx" data-ansrx="${a.id}|${fk}">${ansRxInner(a.id, fk)}</span>`;
-  }).join('');
 }
 const ansOrigTag = (a, k) => fixRounds(a).some(n => (fixRound(a, n)[k] || '').trim()) ? '<span class="ans-otag">Respuesta original</span>' : '';
 /* ---- Varias revisiones por respuesta (2026-12-23, Yuri) ----
@@ -7498,7 +7495,20 @@ function noteNextKey(a, q) { // cuenta también las reacciones: una clave borrad
   const n = used.length ? Math.max(...used) + 1 : 1;
   return n > 1 ? q + '@' + n : q;
 }
-const ansNoteInner = (a, q) => noteKeys(a, q).map((k, i, l) => ansNoteBox(a, k, l.length > 1 ? i + 1 : 0)).join('');
+/* Intercaladas como una conversación (2026-12-23, Yuri): respuesta, 1ª revisión, 1ª corrección, 2ª revisión…
+   review_rounds[clave] = tras qué corrección va esa revisión (0 = tras la respuesta original); lo pone la base de datos al
+   escribirla. Las anteriores a esto no lo tienen: van justo antes de la última corrección pedida. */
+const noteAt = (a, k) => { const n = (a.review_rounds || {})[k]; return n == null ? Math.max((a.redo_count || 0) - 1, 0) : +n; };
+function ansSteps(a, q) { // [{ note, num } | { fix }] en orden
+  const keys = noteKeys(a, q), notes = keys.map((k, i) => ({ note: k, num: keys.length > 1 ? i + 1 : 0, at: noteAt(a, k) }));
+  const fixes = q === '_' ? [] : fixRounds(a).filter(n => (fixRound(a, n)[q] || '').trim()).map(n => ({ fix: n, at: n - .5 }));
+  return [...notes, ...fixes].sort((x, y) => x.at - y.at); // sort es estable: las de la misma vuelta, por número
+}
+// cur: vuelta que el alumno tiene abierta en su caja; 'pre' = lo de antes de la caja, 'post' = lo que va después
+function ansNoteInner(a, q, cur = 0, part = '') {
+  return ansSteps(a, q).filter(s => !cur || (s.fix !== cur && (part === 'post' ? s.at >= cur : s.at < cur)))
+    .map(s => s.fix ? fixBox(a, q, s.fix) : ansNoteBox(a, s.note, s.num)).join('');
+}
 function ansNoteBox(a, key, num) { // num: 0 si es la única
   const v = a.review_notes[key].trim(), qk = noteBase(key);
   const who = isTeacher() ? (num ? `Tu ${num}ª revisión` : 'Tu comentario') : teacherName() + (num ? ` · ${num}ª revisión` : ''), stu = !isTeacher(), kind = noteKind(a, key);
@@ -7590,7 +7600,8 @@ function updateAnsRead(aid) {
   const a = S.assigns.find(x => x.id === aid); if (!a) return;
   $$(`[data-ansread="${aid}"]`).forEach(el => { el.innerHTML = ansReadInner(a); });
   $$(`[data-readchip="${aid}"]`).forEach(el => { el.innerHTML = ansReadChip(a); });
-  $$(`[data-anote^="${aid}|"]`).forEach(el => { el.innerHTML = ansNoteInner(a, el.dataset.anote.split('|')[1]); });
+  $$(`[data-anote^="${aid}|"]`).forEach(el => { el.innerHTML = ansNoteInner(a, el.dataset.anote.split('|')[1], +el.dataset.cur || 0, 'pre'); });
+  $$(`[data-anote-post^="${aid}|"]`).forEach(el => { el.innerHTML = ansNoteInner(a, el.dataset.anotePost.split('|')[1], +el.dataset.cur, 'post'); });
 }
 /* Selector del tipo de cada comentario (2026-12-18, Yuri: con la escucha ya devuelta no podía añadir uno "de revisión").
    Empieza en el tipo que ya tiene; uno nuevo, en "Para revisar" si se está devolviendo o ya está en revisión. */
@@ -7607,7 +7618,7 @@ function rnBoxes(a, q, mode, what, ph) {
     const tag = keys.length ? `<b class="rn-num">${i + 1}ª revisión${isNew ? ' · nueva' : ''}</b>` : '';
     return `<div class="rn-box ${keys.length ? 'num' : ''} ${isNew ? 'new' : ''}">${tag}<textarea data-rn="${k}" rows="${q === '_' && !keys.length ? 3 : 2}" maxlength="2000" placeholder="${isNew ? ph : 'Vacía: se borrará al guardar'}" aria-label="${what}${keys.length ? `, ${i + 1}ª revisión` : ''}">${isNew ? '' : esc(a.review_notes[k])}</textarea>${rnKindHtml(a, k, mode)}</div>`;
   };
-  return keys.map((k, i) => box(k, i, false)).join('') + box(next, keys.length, true);
+  return ansSteps(a, q).map(s => s.fix ? fixBox(a, q, s.fix) : box(s.note, keys.indexOf(s.note), false)).join('') + box(next, keys.length, true);
 }
 // Ventana del profesor para pedir corrección (mode 'redo') o solo dejar comentarios ('notes').
 // Al acabar vuelve a donde estaba: la revisión rápida, la ventana de la escucha o la ficha del alumno.
@@ -7625,7 +7636,7 @@ function reviewNotesModal(aid, mode) {
     <form id="rnForm" class="stack" data-id="${a.id}" data-mode="${redo ? 'redo' : 'notes'}">
       <div class="rn-gen"><div class="q">Mensaje general</div>${rnBoxes(a, '_', mode, 'Mensaje general', redo ? 'Qué tiene que mejorar en conjunto…' : 'Un comentario sobre el conjunto…')}</div>
       ${QUESTIONS.map((q, i) => { const v = ((a.answers || {})[q.k] || '').trim();
-        return `<div class="rn-q"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>${fixesHtml(a, q.k)}
+        return `<div class="rn-q"><div class="q">${i + 1}. ${esc(q.q)}</div>${ansOrigTag(a, q.k)}<div class="ans ${v ? '' : 'none'}">${v ? esc(v) : 'Sin respuesta'}</div>
           ${rnBoxes(a, q.k, mode, `Comentario a la respuesta ${i + 1}`, 'Comentario a esta respuesta (opcional)')}</div>`; }).join('')}
       <div class="actions" style="justify-content:flex-end"><button type="button" class="btn ghost" data-action="rn-cancel">Cancelar</button>
         <button type="submit" class="btn ${redo ? 'warn' : 'primary'}">${redo ? `${REDO_ICON} Para revisar` : 'Guardar comentarios'}</button></div>

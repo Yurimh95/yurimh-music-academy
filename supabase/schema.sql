@@ -5020,6 +5020,31 @@ begin
 end $$;
 
 -- =========================================================================
+-- REVISIONES INTERCALADAS CON LAS CORRECCIONES (2026-12-23, Yuri)
+--   review_rounds = {"<clave de review_notes>": n}: tras qué corrección se escribió cada revisión (0 = tras la
+--   respuesta original). Lo pone siempre la base de datos al guardarla y no cambia al editar su texto. Las que ya
+--   existían quedan justo antes de la última corrección pedida (redo_count - 1); mientras no se guarde nada nuevo en
+--   esa escucha no tienen valor y la app aplica la misma regla.
+alter table public.listening_assignments add column if not exists review_rounds jsonb not null default '{}'::jsonb;
+
+create or replace function public.listening_review_rounds()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null then return new; end if;
+  if not public.is_teacher() then new.review_rounds := old.review_rounds; return new; end if;
+  new.review_rounds := (
+    select coalesce(jsonb_object_agg(k, coalesce(old.review_rounds -> k, to_jsonb(greatest(
+             case when old.review_notes ? k or old.redo_at is not null then old.redo_count - 1 else old.redo_count end, 0)))), '{}'::jsonb)
+    from jsonb_object_keys(coalesce(new.review_notes, '{}'::jsonb)) k);
+  return new;
+end;
+$$;
+revoke execute on function public.listening_review_rounds() from public, anon, authenticated;
+-- Va después de listening_assignments_guard_trg (orden alfabético), que valida review_notes
+create or replace trigger listening_assignments_rounds_trg before update on public.listening_assignments
+  for each row execute function public.listening_review_rounds();
+
+-- =========================================================================
 -- ARRANQUE RÁPIDO (2026-12-18)
 -- Tu perfil al abrir la app, sin las dos copias grandes de la foto (avatar_src y avatar_lg, unos 280 KB),
 -- que solo hacen falta al reencuadrarla o ampliarla. has_avatar_src dice si hay original para reencuadrar.

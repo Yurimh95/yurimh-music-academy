@@ -54,6 +54,11 @@ const path = require('path');
   const heads = await t.locator('.modal [data-anote="a2|learned"] .ans-note b').allTextContents();
   ok(heads.length === 3 && heads.every((h, i) => h.includes(`${i + 1}ª revisión`)), 'Tres recuadros numerados: ' + heads.join(' / '));
   await t.locator('.modal [data-anote="a2|learned"]').scrollIntoViewIfNeeded(); await shot(t, 'revisiones-2-profesor');
+  const order = p => p.evaluate(() => [...document.querySelectorAll('.modal [data-anote="a2|learned"] b, .modal [data-fix=learned], .modal [data-anote-post="a2|learned"] b')].map(e => e.tagName === 'TEXTAREA' ? 'caja' : (e.textContent.match(/\dª (revisión|corrección)/) || ['?'])[0]).join(' > '));
+  let o = await order(t);
+  ok(o === '1ª revisión > 1ª corrección > 2ª revisión > 3ª revisión', 'Intercaladas: ' + o);
+  const rr = r.review_rounds;
+  ok(rr._ === 0 && rr.learned === 0 && rr['learned@2'] === 1 && rr['learned@3'] === 1, 'Se guarda tras qué corrección va cada una (' + JSON.stringify(rr) + ')');
   const bad = await t.evaluate(async () => (await sb.from('listening_assignments').update({ review_notes: { 'learned@1': 'x' } }).eq('id', 'a2').select()).error);
   ok(!!bad, 'Una clave no válida se rechaza');
   const db1 = await dump(t);
@@ -81,6 +86,26 @@ const path = require('path');
     }
     await s.close();
   }
+
+  // ---------- El alumno corrige y el profesor comenta después, con la caja del alumno aún a la vista ----------
+  { const s = await open('s2', db1);
+    await s.evaluate(() => studentModal('a2')); await s.waitForTimeout(200);
+    o = await order(s); ok(o === '1ª revisión > 1ª corrección > 2ª revisión > 3ª revisión > caja', 'Alumno: su caja va al final (' + o + ')');
+    const forge = await s.evaluate(async () => (await sb.from('listening_assignments').update({ review_rounds: { learned: 9 } }).eq('id', 'a2').select()).data);
+    ok(forge && forge[0].review_rounds.learned === 0, 'El alumno no puede mover las revisiones');
+    await s.fill('.modal textarea[data-fix=learned]', 'En el compás 9'); await s.waitForTimeout(1300);
+    await s.click('.modal #lsSend [data-action=redo-send]'); await s.waitForTimeout(300);
+    const t2 = await open('t1', await dump(s)); await s.close();
+    await t2.evaluate(() => reviewNotesModal('a2', 'notes')); await t2.waitForTimeout(150);
+    await t2.fill('#rnForm textarea[data-rn="learned@4"]', 'Ahora sí'); await t2.click('#rnForm [type=submit]'); await t2.waitForTimeout(400);
+    await t2.evaluate(() => ansReviewModal('a2')); await t2.waitForTimeout(200);
+    o = await order(t2); ok(o === '1ª revisión > 1ª corrección > 2ª revisión > 3ª revisión > 2ª corrección > 4ª revisión', 'Segunda vuelta completa: ' + o);
+    await t2.evaluate(() => document.querySelector('.modal [data-anote="a2|learned"]').scrollIntoView({ block: 'center' })); await t2.waitForTimeout(3500); await shot(t2, 'revisiones-4-intercaladas');
+    const s2 = await open('s2', await dump(t2)); await t2.close();
+    await s2.evaluate(() => studentModal('a2')); await s2.waitForTimeout(200);
+    o = await order(s2); ok(o.endsWith('3ª revisión > caja > 4ª revisión'), 'Alumno: lo comentado después va bajo su caja (' + o + ')');
+    await s2.evaluate(() => updateAnsRead('a2')); ok(await order(s2) === o, 'Y al actualizarse en directo no se descoloca');
+    await s2.close(); }
 
   // ---------- Borrar una y aprobar ----------
   await t.evaluate(() => reviewNotesModal('a2', 'notes')); await t.waitForTimeout(150);
