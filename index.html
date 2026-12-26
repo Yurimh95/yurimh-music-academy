@@ -2009,6 +2009,7 @@ code{background:var(--panel2);border:1px solid var(--line);border-radius:6px;pad
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
 @media (max-width:760px){ #toast{bottom:84px} }
 .toast{background:var(--panel);border:1px solid var(--line-strong);color:var(--strong);border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.3),var(--glow-sm);animation:tin .2s ease-out}
+.toast .linkbtn{pointer-events:auto;margin-left:12px;font-weight:700}
 .toast.bad{border-color:rgba(var(--bad-rgb),.55)}
 .toast.ok{border-color:rgba(var(--ok-rgb),.55)}
 @keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -3676,12 +3677,14 @@ async function rtHandle(t, p) {
   if (t === 'goals_done' && ev === 'INSERT' && !teacher) goalsCelebrate(); // ¡logro nuevo!
 }
 
-function toast(msg, type = '') {
+// btn (opcional): HTML de un botón dentro del aviso (p. ej. "Deshacer"); entonces dura 8 s
+function toast(msg, type = '', btn = '') {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
   el.textContent = msg;
+  if (btn) el.insertAdjacentHTML('beforeend', btn);
   $('#toast').appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(() => el.remove(), btn ? 8000 : 3200);
 }
 
 /* ---- Botón "Atrás" (lateral del ratón, móvil o navegador) ----
@@ -7582,7 +7585,7 @@ function ansReadInner(a) {
     if (a.redo_at) return `<span class="chip warn">${REDO_ICON} En revisión · ${esc(timeAgo(a.redo_at))}</span><span class="sub">Se la has devuelto; esperando a que la corrija.</span>
       <button type="button" class="linkbtn" data-action="ans-notes" data-id="${a.id}">${hasNotes ? 'Añadir o editar comentarios' : 'Añadir comentarios'}</button><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}">Aprobar igualmente</button>`;
     if (!a.listened) return `<span class="chip">✎ Borrador</span><span class="sub">Aún no la ha enviado: puede seguir cambiando las respuestas.</span>`;
-    if (a.teacher_read_at) return `<span class="chip ok">${SEEN_ICON} Aprobada ${esc(timeAgo(a.teacher_read_at))}</span><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}" data-off="1">Quitar aprobación</button>${comment}`;
+    if (a.teacher_read_at) return `<span class="chip ok">${SEEN_ICON} Aprobada ${esc(timeAgo(a.teacher_read_at))}</span><button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}" data-off="1">Deshacer aprobación</button>${comment}`;
     return `<span class="rv-dec"><button type="button" class="btn sm primary" data-action="ans-read" data-id="${a.id}">${SEEN_ICON} Aprobar</button><button type="button" class="btn sm warn" data-action="ans-redo" data-id="${a.id}">${REDO_ICON} Para revisar</button></span>${comment}
       ${a.redo_count ? `<span class="sub">La ha revisado ${a.redo_count === 1 ? 'tras devolvérsela' : `tras devolvérsela ${a.redo_count} veces`}.</span>` : ''}`;
   }
@@ -7596,6 +7599,8 @@ function ansReadInner(a) {
 const ansReadChip = a => !answeredCount(a) ? '' : !a.listened ? '<span class="chip">✎ Borrador</span>' : a.redo_at ? `<span class="chip warn">${REDO_ICON} En revisión</span>`
   : a.teacher_read_at ? `<span class="chip ok">${SEEN_ICON} Aprobada</span>` : `<span class="chip acc">Sin leer${a.redo_count ? ` · ${a.redo_count + 1}ª vez` : ''}</span>`;
 function updateAnsRx(aid, qk) { $$(`[data-ansrx="${aid}|${qk}"]`).forEach(el => { el.innerHTML = ansRxInner(aid, qk); }); }
+// Botón "Deshacer" del aviso que sale al aprobar. La base de datos (approve_prev) la deja como estaba antes de aprobar.
+const undoApproveBtn = a => `<button type="button" class="linkbtn" data-action="ans-read" data-id="${a.id}" data-off="1">Deshacer</button>`;
 function updateAnsRead(aid) {
   const a = S.assigns.find(x => x.id === aid); if (!a) return;
   $$(`[data-ansread="${aid}"]`).forEach(el => { el.innerHTML = ansReadInner(a); });
@@ -8976,7 +8981,9 @@ const actions = {
     if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
     Object.assign(a, data[0]); updateAnsRead(a.id);
     if ($('.rv-nav')) ansReviewModal(a.id); // en la revisión rápida, el botón de abajo cambia a "Siguiente"
-    if (value) toast(`${studentName(a.student_id)} verá que has aprobado sus respuestas`, 'ok');
+    if (value) return toast(`${studentName(a.student_id)} verá que has aprobado sus respuestas`, 'ok', undoApproveBtn(a));
+    if (el.closest('.toast')) { el.closest('.toast').remove(); if (!$('#modalRoot').firstChild) softRender(); }
+    toast(a.redo_at ? 'Aprobación deshecha: vuelve a estar «Para revisar»' : 'Aprobación deshecha: vuelve a «Sin leer»', 'ok');
   },
   'ans-redo'(el) { reviewNotesModal(el.dataset.id, 'redo'); },
   'ans-notes'(el) { reviewNotesModal(el.dataset.id, 'notes'); },
@@ -9167,9 +9174,9 @@ Si no apuntas un pago, mañana por la mañana se volverá a archivar solo. Para 
     if (error || !data || !data.length) return toast('No se pudo guardar' + (error ? ': ' + errEs(error) : ''), 'bad');
     Object.assign(a, data[0]);
     const q = S.modQueue || [], next = q[q.indexOf(a.id) + 1];
-    if (next) return ansReviewModal(next);
+    if (next) { ansReviewModal(next); return toast(`Aprobada la de ${studentName(a.student_id)}`, 'ok', undoApproveBtn(a)); }
     const stu = modState().stu; closeModal();
-    toast(modAnswers('unread').length ? 'Aprobada' : stu ? `Al día con ${studentName(stu)}` : 'Estás al día: todo revisado', 'ok');
+    toast(modAnswers('unread').length ? 'Aprobada' : stu ? `Al día con ${studentName(stu)}` : 'Estás al día: todo revisado', 'ok', undoApproveBtn(a));
   },
   'mod-open-item'(el) { S.modQueue = null; uiStale = true; itemModal(el.dataset.id); }, // al cerrarla, la Moderación se pone al día
   'home-open-post'(el) { goPost(el.dataset.id); },

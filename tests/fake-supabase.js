@@ -407,7 +407,7 @@
     if (table==='profiles' && nw.avatar_lg!=null && !(nw.avatar_lg.length<=160000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_lg))) throw new Error('violates check constraint avatar_lg');
     if (table==='profiles' && nw.avatar_src!=null && !(nw.avatar_src.length<=120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(nw.avatar_src))) throw new Error('violates check constraint avatar_src');
     if (table==='listening_assignments' && !isTeacher()) {
-      nw.review_rounds = old.review_rounds;
+      nw.review_rounds = old.review_rounds; nw.approve_prev = old.approve_prev;
       if (nw.item_id!==old.item_id||nw.student_id!==old.student_id||nw.note!==old.note||nw.due_date!==old.due_date
           ||JSON.stringify(nw.review_notes||{})!==JSON.stringify(old.review_notes||{})||JSON.stringify(nw.review_kinds||{})!==JSON.stringify(old.review_kinds||{})||(nw.redo_count||0)!==(old.redo_count||0)) throw new Error('Solo el profesor puede modificar esos campos');
       // Ya devuelta alguna vez: lo enviado queda fijo; la corrección va en answer_fixes (2026-12-09)
@@ -443,7 +443,12 @@
       if (typeof kd!=='object'||Object.entries(kd).some(([k,v])=>!keyOk(k)||!['redo','note','fixed'].includes(v))) throw new Error('Comentarios de revisión no válidos');
       nw.review_kinds=Object.fromEntries(Object.keys(nw.review_notes).map(k=>[k, kd[k] || (nw.redo_at ? 'redo' : 'note')]));
       if (nw.teacher_read_at && !old.teacher_read_at) Object.keys(nw.review_kinds).forEach(k=>{ if (nw.review_kinds[k]==='redo') nw.review_kinds[k]='fixed'; });
-      if (nw.redo_at && !old.redo_at){ nw.teacher_read_at=null; nw.redo_count=(old.redo_count||0)+1; }
+      // listening_approve_undo: al aprobar se guarda cómo estaba; al deshacer, vuelve a estar igual (sin sumar otra vuelta)
+      const undo = old.teacher_read_at && !nw.teacher_read_at && !nw.redo_at, prev = old.approve_prev;
+      nw.approve_prev = nw.teacher_read_at ? (old.teacher_read_at ? prev : { redo_at: old.redo_at||null, kinds: {...(old.review_kinds||{})} }) : null;
+      if (undo) { Object.keys(nw.review_kinds).forEach(k=>{ if (nw.review_kinds[k]==='fixed' && (!prev || prev.kinds[k]==='redo')) nw.review_kinds[k]='redo'; });
+        nw.redo_at = prev && prev.redo_at || null; nw.redo_count=old.redo_count||0; }
+      else if (nw.redo_at && !old.redo_at){ nw.teacher_read_at=null; nw.redo_count=(old.redo_count||0)+1; }
       else { if (nw.teacher_read_at && !old.teacher_read_at) nw.redo_at=null; nw.redo_count=old.redo_count||0; }
     }
     if (table==='listening_assignments' && old.redo_at && !nw.redo_at && !nw.teacher_read_at) nw.updated_at=new Date().toISOString();

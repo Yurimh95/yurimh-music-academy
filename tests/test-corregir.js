@@ -134,6 +134,25 @@ const path = require('path');
   ok(r.review_notes.learned, 'Los comentarios se conservan como historial');
   ok(r.review_kinds.learned === 'fixed' && r.review_kinds._ === 'fixed', 'Al aprobar, los de revisión pasan a corregidos');
 
+  // Deshacer una aprobación dada sin querer (2026-12-26)
+  await t2.click('.toast [data-off]'); await t2.waitForTimeout(250);
+  r = await row(t2);
+  ok(!r.teacher_read_at && !r.redo_at && r.review_kinds.learned === 'redo', 'Deshacer (en el aviso) la devuelve a "Sin leer", con los comentarios para revisar');
+  await t2.evaluate(() => { const a = __DB.listening_assignments.find(x => x.id === 'a2'), v = { redo_at: '2026-12-20T10:00:00.000Z', points: null, review_notes: { ...a.review_notes, likes: 'Ya corregido' }, review_kinds: { ...a.review_kinds, likes: 'fixed' } }; Object.assign(a, v); Object.assign(S.assigns.find(x => x.id === 'a2'), JSON.parse(JSON.stringify(v))); ansReviewModal('a2'); });
+  const count = r.redo_count;
+  await t2.click('.modal [data-ansread=a2] [data-action=ans-read]'); await t2.waitForTimeout(250);
+  ok((await row(t2)).review_kinds.learned === 'fixed', 'En revisión y aprobada sin querer: sale como corregido');
+  await shot(t2, 'corregir-deshacer');
+  await t2.click('.modal [data-ansread=a2] [data-off]'); await t2.waitForTimeout(250);
+  r = await row(t2);
+  ok(r.redo_at === '2026-12-20T10:00:00.000Z' && r.redo_count === count && r.points === null, 'Deshacer: vuelve a "En revisión" con su fecha y sin sumar otra vuelta');
+  ok(r.review_kinds.learned === 'redo' && r.review_kinds.likes === 'fixed', 'El comentario vuelve a rojo; el que ya estaba corregido, no');
+  ok(await t2.evaluate(() => { const n = __DB.notifications.filter(n => n.user_id === 's2' && n.target_id === 'i1' && !n.read_at).map(n => n.kind); return n.includes('listening_redo') && !n.includes('listening_approved'); }), 'Luis ya no tiene el aviso de aprobada, sino el de revisar');
+  await t2.evaluate(() => { document.querySelectorAll('.toast').forEach(e => e.remove());
+    [__DB.listening_assignments, S.assigns].forEach(l => { const a = l.find(x => x.id === 'a2'); delete a.review_notes.likes; delete a.review_kinds.likes; }); });
+  await t2.click('.modal [data-ansread=a2] [data-action=ans-read]'); await t2.waitForTimeout(250);
+  await t2.evaluate(() => closeModal()); await t2.waitForTimeout(150);
+
   // Comentar sin decidir (desde la ficha del alumno)
   await t2.evaluate(() => { S.section = 'students'; render(); studentDetailModal('s2'); }); await t2.waitForTimeout(150);
   await t2.evaluate(() => { document.querySelectorAll('.stu-page details').forEach(d => { d.open = true; }); });

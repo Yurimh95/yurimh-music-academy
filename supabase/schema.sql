@@ -5056,3 +5056,40 @@ returns jsonb language sql stable security invoker set search_path = public as $
 $$;
 revoke execute on function public.get_my_profile() from public, anon;
 grant execute on function public.get_my_profile() to authenticated;
+
+-- =========================================================================
+-- DESHACER UNA APROBACIÓN (2026-12-26, Yuri: aprobó una sin querer)
+--   approve_prev = {"redo_at", "kinds"}: cómo estaba la escucha justo antes de aprobarla. Al quitar la aprobación vuelve a
+--   estar igual: los comentarios "corregidos" al aprobar vuelven a "para revisar" y, si estaba devuelta, sigue devuelta
+--   (misma fecha y misma vuelta, puntos en pausa). Solo lo escribe la base de datos. Las aprobadas antes de esto no lo tienen:
+--   vuelven a "Sin leer" con sus comentarios "corregidos" para revisar.
+alter table public.listening_assignments add column if not exists approve_prev jsonb;
+
+create or replace function public.listening_approve_undo()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null then return new; end if;
+  new.approve_prev := old.approve_prev;
+  if not public.is_teacher() then return new; end if;
+  if new.teacher_read_at is not null and old.teacher_read_at is null then
+    new.approve_prev := jsonb_build_object('redo_at', old.redo_at, 'kinds', old.review_kinds);
+  elsif new.teacher_read_at is null and old.teacher_read_at is not null then
+    if new.redo_at is null then
+      new.review_kinds := (select coalesce(jsonb_object_agg(e.key,
+                              case when e.value = 'fixed' and (old.approve_prev is null or old.approve_prev -> 'kinds' ->> e.key = 'redo')
+                                   then 'redo' else e.value end), '{}'::jsonb)
+                           from jsonb_each_text(new.review_kinds) e);
+      if old.approve_prev ->> 'redo_at' is not null then
+        new.redo_at := (old.approve_prev ->> 'redo_at')::timestamptz;
+        new.points := null;
+      end if;
+    end if;
+    new.approve_prev := null;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.listening_approve_undo() from public, anon, authenticated;
+-- Va después de listening_assignments_guard_trg (orden alfabético), que pasa los comentarios a 'fixed' al aprobar
+create or replace trigger listening_assignments_undo_trg before update on public.listening_assignments
+  for each row execute function public.listening_approve_undo();
