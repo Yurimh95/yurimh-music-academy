@@ -2,7 +2,7 @@
 -- Se ejecuta una vez después de schema.sql. Es idempotente: si un género ya existe, no lo repite.
 -- Después, la lista la cambia el profesor desde la app (Escucha analítica → Géneros).
 with g(name, pos, subs) as (values
-  ('Metal',          1, array['Heavy metal', 'Thrash metal', 'Power metal', 'Metal sinfónico', 'Death metal melódico', 'Metalcore y post-hardcore']),
+  ('Metal',          1, array['Heavy metal', 'Thrash metal', 'Power metal', 'Metal sinfónico', 'Death metal melódico', 'Metalcore', 'Post-hardcore']),
   ('Rock',           2, array['Rock clásico', 'Hard rock', 'Glam y AOR', 'Rock progresivo', 'Pop punk y pop rock', 'J-rock y visual kei']),
   ('Pop',            3, array['Pop internacional', 'Pop en español', 'K-pop', 'J-pop y anime']),
   ('Electrónica',    4, array['Synthwave', 'Trance', 'Eurodance y eurobeat', 'Hard dance', 'Dance y house']),
