@@ -1534,8 +1534,8 @@ html[data-theme="light"] .sll-big b{color:var(--accent)}
 .dm-thread-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .dm-thread-head b{color:var(--strong)}
 .dm-back{display:none;width:34px;height:34px;font-size:18px}
-.dm-thread{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
-.msg-row{display:flex}
+.dm-thread{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
+.msg-row{display:flex;position:relative}
 .msg-row.mine{justify-content:flex-end}
 .msg-day{align-self:center;margin:8px 0 2px;padding:3px 12px;border-radius:999px;background:var(--panel2);color:var(--muted);font-size:12px;font-weight:600}
 .msg{max-width:min(78%,520px);background:var(--panel2);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px}
@@ -1583,6 +1583,34 @@ html[data-theme="light"] .sll-big b{color:var(--accent)}
 .dmmenu button:hover{background:rgba(var(--accent-rgb),.12)}
 .dmmenu .danger{color:var(--bad)}
 .dmmenu .off{color:var(--muted);cursor:default}
+.dmmenu svg{width:17px;height:17px;flex:none}
+/* Responder a un mensaje: cita dentro de la burbuja, barra sobre la caja y deslizar en el móvil */
+.msg-quote{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 6px;padding:5px 9px;border:0;border-left:3px solid var(--accent);border-radius:8px;background:rgba(var(--accent-rgb),.12);color:inherit;font:inherit;font-size:13px;line-height:1.35;text-align:left;cursor:pointer}
+.msg-quote .q{flex:1;min-width:0}
+.msg-quote b{display:block;font-size:12.5px;color:var(--accent-hi)}
+.msg-quote .qt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;opacity:.85}
+.msg-quote .qt svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.msg-quote img{width:36px;height:36px;object-fit:cover;border-radius:6px;flex:none}
+.msg-quote.off{cursor:default;font-style:italic;opacity:.75}
+.msg-row.mine .msg-quote{border-left-color:#fff;background:rgba(0,0,0,.18)}
+.msg-row.mine .msg-quote b{color:#fff}
+.dm-re{display:flex;align-items:center;gap:8px;padding:10px 12px 0;border-top:1px solid var(--line)}
+.dm-re .msg-quote{margin:0;min-width:0;flex:1}
+.dm-re .msg-quote .qt{-webkit-line-clamp:1}
+#dmRe:not(:empty)~.dm-compose{border-top:0}
+.msg-rxbtn+.msg-rebtn{margin-left:-6px}
+.msg-row.mine .msg-rxbtn+.msg-rebtn{margin:0 -6px 0 0}
+.msg-row.flash .msg{animation:msgFlash 1.4s ease-out}
+@keyframes msgFlash{0%,45%{outline:3px solid rgba(var(--accent-rgb),.6);outline-offset:3px}100%{outline:3px solid transparent;outline-offset:3px}}
+.msg-swipe{position:absolute;left:4px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);color:var(--muted);opacity:0}
+.msg-swipe svg{width:18px;height:18px}
+.msg-swipe.go{background:var(--accent);color:#fff}
+/* Enviando (el reloj solo asoma si tarda) y no enviado */
+.msg-wait{display:inline-flex;animation:msgWait .2s .7s both}
+.msg-wait svg{width:12px;height:12px}
+@keyframes msgWait{from{opacity:0}to{opacity:1}}
+.msg-fail{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:4px;font-size:12.5px;color:var(--bad)}
+.msg-fail .linkbtn{font-size:12.5px}
 .dmrx .more{font-size:20px;color:var(--muted);background:var(--panel2)}
 .dm-compose{display:flex;gap:8px;align-items:flex-end;padding:12px;border-top:1px solid var(--line)}
 .dm-compose textarea{min-height:44px;max-height:140px;resize:none}
@@ -2217,7 +2245,9 @@ html[data-theme] .panel.wlc{border-color:rgba(var(--accent-rgb),.45);margin-bott
   <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
@@ -3596,7 +3626,7 @@ async function rtHandle(t, p) {
       const m = S.dms.find(x => x.id === row.id); if (!m) return;
       Object.assign(m, row); updateThread(); updateDmList(); refreshChrome(); return;
     }
-    if (!addUnique(S.dms, row, t)) return;
+    if (!addUnique(S.dms, row, t)) { if (S.dms.some(m => m.id === row.id && m._st)) dmDone(row); return; } // el eco de lo que estoy enviando
     const from = dmPartner(row);
     if (!S.dir[from]) await loadDirectory();
     const viewing = S.section === 'messages' && S.dmWith === from && !document.hidden;
@@ -3888,8 +3918,8 @@ async function phAddFiles(key, max, files) {
 
 // ---- Subir y borrar ----
 // Sube las fotos nuevas del borrador. Devuelve { photos (todas, en orden), paths (las subidas) } o null si falla.
-async function phUpload(key, kind, rowId, btn) {
-  const d = phDraft(key), fresh = d.filter(x => !x.existing), base = phBase(kind, S.user.id, rowId), done = [];
+async function phUpload(key, kind, rowId, btn, list) { // list: fotos ya sacadas del borrador (mensajes privados)
+  const d = list || phDraft(key), fresh = d.filter(x => !x.existing), base = phBase(kind, S.user.id, rowId), done = [];
   const label = btn ? btn.textContent : '';
   try {
     for (let i = 0; i < fresh.length; i++) {
@@ -3898,7 +3928,7 @@ async function phUpload(key, kind, rowId, btn) {
       const rs = await Promise.all([[x.k + '.jpg', x.big], [x.k + '_t.jpg', x.thumb]].map(([n, blob]) =>
         sb.storage.from(PH_BUCKET).upload(base + n, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false })
           .then(r => { if (!r.error) done.push(base + n); return r; })));
-      const err = rs.find(r => r.error);
+      const err = rs.find(r => r.error && !(list && /already exists|duplicate/i.test(r.error.message || ''))); // al reintentar, la que ya subió vale
       if (err) throw err.error;
     }
     return { photos: d.map(x => ({ k: x.k, w: x.w, h: x.h })), paths: done };
@@ -5357,7 +5387,7 @@ async function loadData(quiet = false) {
     ];
     // Mensajes privados, bloqueos propios, contactos y notificaciones (iguales para profe y alumno)
     const extra = [
-      sb.from('dm_messages').select('*').order('created_at', { ascending: true }).limit(1000),
+      sb.from('dm_messages').select('*').order('created_at', { ascending: false }).limit(1000),
       sb.from('user_blocks').select('*'),
       sb.rpc('get_dm_contacts'),
       sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(60),
@@ -5413,7 +5443,7 @@ async function loadData(quiet = false) {
     const [ex, mn, cm] = await Promise.all([Promise.all(extra), Promise.all(main), Promise.all(common), Promise.all(sideTasks)]);
     const err = ex.concat(mn, cm).map(x => x.error).find(Boolean);
     if (err) throw err;
-    S.dms = ex[0].data || []; S.blocks = ex[1].data || []; S.notifs = ex[3].data || []; S.mates = ex[4].data || []; S.dmRx = ex[5].data || [];
+    S.dms = dmMerge((ex[0].data || []).reverse()); S.blocks = ex[1].data || []; S.notifs = ex[3].data || []; S.mates = ex[4].data || []; S.dmRx = ex[5].data || [];
     S.dmContacts = (ex[2].data || []).map(x => typeof x === 'string' ? x : x.get_dm_contacts || x.id);
     S.dmCan = {}; S.dmContacts.forEach(id => { S.dmCan[id] = true; });
     if (teacher) {
@@ -8185,19 +8215,153 @@ function threadInner(id) {
   if (!msgs.length) return '<div class="sub center" style="margin:auto">Aún no os habéis escrito. ¡Saluda! 👋</div>';
   let lastDay = '';
   return msgs.map(m => {
-    const mine = m.sender_id === S.user.id, url = firstLink(m.body);
     const can = S.dmCan[id] !== false && id !== ACADEMY_ID;
     if (id === ACADEMY_ID) m = { ...m, body: '' }; // la bienvenida va con menciones pulsables (richText), abajo
     const wbody = id === ACADEMY_ID ? `<div class="msg-body">${richText(welcomeText())}</div>` : '';
     const day = msgDay(m.created_at), sep = day !== lastDay ? `<div class="msg-day" role="separator">${day}</div>` : '';
     lastDay = day;
-    return `${sep}<div class="msg-row ${mine ? 'mine' : ''}"><div class="msg-wrap"><div class="msg-line"><div class="msg" data-dmid="${m.id}">
-        ${m.story_id ? storyReplyHtml(m) : ''}${phOf('dm_message', m, 'dmph')}${wbody}${m.body ?`<div class="msg-body">${rtFormat(linkify(m.body))}</div>` : ''}${url ? linkCard(url) : ''}
-        <div class="msg-foot"><span title="${esc(new Date(m.created_at).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }))}">${msgTime(m.created_at)}</span>
-          ${mine && m.read_at ? `<span class="seen" title="Visto" aria-label="Visto">${SEEN_ICON}</span>` : ''}
-        </div>${dmMenuItems(m) ? `<button type="button" class="msg-more" data-dmmenu-open="${m.id}" title="Opciones" aria-label="Opciones del mensaje" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}</div>${can ? `<button type="button" class="msg-rxbtn" data-dmrx-open="${m.id}" title="Reaccionar" aria-label="Reaccionar">${EMOJI_ICON}</button>` : ''}</div>${dmRxChip(m.id)}</div></div>`;
+    return sep + dmRowHtml(m, can, wbody);
   }).join('');
 }
+function dmRowHtml(m, can, wbody = '') { // un mensaje. m._st: 'sending' (aún sin confirmar) o 'failed'
+  const mine = m.sender_id === S.user.id, url = firstLink(m.body), act = can && !m._st;
+  return `<div class="msg-row ${mine ? 'mine' : ''}"><div class="msg-wrap"><div class="msg-line"><div class="msg" data-dmid="${m.id}"${m._st ? ` data-st="${m._st}"` : ''}>
+        ${m.reply_to ? dmQuote(m.reply_to) : ''}${m.story_id ? storyReplyHtml(m) : ''}${phOf('dm_message', m, 'dmph')}${wbody}${m.body ? `<div class="msg-body">${rtFormat(linkify(m.body))}</div>` : ''}${url ? linkCard(url) : ''}
+        <div class="msg-foot"><span title="${esc(new Date(m.created_at).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }))}">${msgTime(m.created_at)}</span>
+          ${m._st === 'sending' ? `<span class="msg-wait" title="Enviando…" aria-label="Enviando">${ic('clock')}</span>` : ''}${mine && m.read_at ? `<span class="seen" title="Visto" aria-label="Visto">${SEEN_ICON}</span>` : ''}
+        </div>${!m._st && dmMenuItems(m) ? `<button type="button" class="msg-more" data-dmmenu-open="${m.id}" title="Opciones" aria-label="Opciones del mensaje" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}</div>${act ? `<button type="button" class="msg-rxbtn" data-dmrx-open="${m.id}" title="Reaccionar" aria-label="Reaccionar">${EMOJI_ICON}</button><button type="button" class="msg-rxbtn msg-rebtn" data-action="dm-reply" data-id="${m.id}" title="Responder" aria-label="Responder">${ic('reply')}</button>` : ''}</div>${dmRxChip(m.id)}${m._st === 'failed' ? `<div class="msg-fail" role="alert"><span>No enviado</span><button type="button" class="linkbtn" data-action="dm-retry" data-id="${m.id}">Reintentar</button><button type="button" class="linkbtn" data-action="dm-discard" data-id="${m.id}">Descartar</button></div>` : ''}</div></div>`;
+}
+/* ---- Enviar sin esperas (Yuri, 2027-01-01: "tardan demasiado en enviarse") ----
+   El mensaje sale en el chat al momento (_st 'sending') y se guarda por detrás, en orden y de uno en uno por persona.
+   Si falla, se queda con "Reintentar / Descartar" (y se reintenta solo al volver la conexión). DM_OUT: lo pendiente. */
+const DM_OUT = {}, dmQueue = {}, DM_TIMEOUT = 25000;
+function dmMerge(rows) { // al recargar los datos no se pierde lo que se está enviando o acaba de enviarse
+  const has = new Set(rows.map(m => m.id));
+  return rows.concat((S.dms || []).filter(m => !has.has(m.id) && m.sender_id === S.user.id && (m._st || Date.now() - (m._at || 0) < 15000)));
+}
+function dmSend(to, body, key) {
+  const id = phUuid(), photos = phDraft(key), reply = dmReply && dmReply.to === to ? dmReply.mid : null;
+  const last = S.dms.filter(m => dmPartner(m) === to).reduce((t, m) => Math.max(t, Date.parse(m.created_at)), 0);
+  phCommit(key, 'dm', id); // las fotos se ven ya, desde este dispositivo
+  DM_OUT[id] = { to, body, photos, reply, up: photos.length ? null : { photos: [], paths: [] } };
+  S.dms.push({ id, sender_id: S.user.id, recipient_id: to, body, photos: photos.map(x => ({ k: x.k, w: x.w, h: x.h })), story_id: null, reply_to: reply,
+    created_at: new Date(Math.max(Date.now(), last + 1)).toISOString(), read_at: null, _st: 'sending' });
+  dmReply = null;
+  updateThread(); scrollThread(); updateDmList();
+  dmEnqueue(id);
+}
+function dmEnqueue(id) { const to = DM_OUT[id].to; dmQueue[to] = (dmQueue[to] || Promise.resolve()).then(() => dmPush(id)); }
+async function dmPush(id) {
+  const o = DM_OUT[id]; if (!o || !S.user) return;
+  try {
+    if (!o.up) o.up = await phUpload(null, 'dm', id, null, o.photos);
+    if (!o.up) return dmFail(id); // phUpload ya ha avisado
+    if (!DM_OUT[id]) return phRemove(o.up.paths); // descartado mientras subían las fotos
+    let { data, error } = await Promise.race([
+      sb.from('dm_messages').insert({ id, sender_id: S.user.id, recipient_id: o.to, body: o.body, photos: o.up.photos, reply_to: o.reply }).select().single(),
+      new Promise((_, no) => setTimeout(() => no(new Error('Failed to fetch')), DM_TIMEOUT))]);
+    if (error && (error.code === '23505' || /duplicate key/i.test(error.message || ''))) // ya había llegado: se perdió la respuesta
+      ({ data, error } = await sb.from('dm_messages').select('*').eq('id', id).single());
+    if (error) dmFail(id, error); else dmDone(data);
+  } catch (e) { dmFail(id, e); }
+}
+function dmDone(row) {
+  delete DM_OUT[row.id];
+  const m = S.dms.find(x => x.id === row.id); if (!m) return;
+  Object.assign(m, row, { read_at: m.read_at || row.read_at, _at: Date.now() }); delete m._st; // el "visto" puede llegar antes
+  dmRowRefresh(m); updateDmList();
+}
+function dmFail(id, error) {
+  const o = DM_OUT[id], m = S.dms.find(x => x.id === id); if (!o || !m || !S.user) return;
+  if (error && /row-level security/i.test(error.message || '')) { // os habéis bloqueado o ya no hay permiso
+    phRemove(o.up && o.up.paths); delete DM_OUT[id];
+    S.dms = S.dms.filter(x => x.id !== id); S.dmCan[o.to] = false;
+    if (S.section === 'messages') render();
+    return toast('Ya no podéis escribiros en privado', 'bad');
+  }
+  m._st = 'failed'; dmRowRefresh(m); updateDmList();
+  // sin conexión basta con el "No enviado" del propio mensaje; lo demás sí se explica
+  if (error && !/failed to fetch|networkerror|load failed|fetch failed/i.test(error.message || '')) toast('No se pudo enviar: ' + errEs(error), 'bad');
+}
+function dmRetry(id) {
+  const m = S.dms.find(x => x.id === id); if (!m || m._st !== 'failed' || !DM_OUT[id]) return;
+  m._st = 'sending'; dmRowRefresh(m); dmEnqueue(id);
+}
+function dmRowRefresh(m) { // repinta solo ese mensaje
+  const t = $('#dmThread'), el = t && t.querySelector(`.msg[data-dmid="${m.id}"]`); if (!el) return;
+  const end = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
+  el.closest('.msg-row').outerHTML = dmRowHtml(m, S.dmCan[dmPartner(m)] !== false);
+  if (end) t.scrollTop = t.scrollHeight;
+}
+addEventListener('online', () => { if (S.user && !S.preview) S.dms.filter(m => m._st === 'failed').forEach(m => dmRetry(m.id)); });
+addEventListener('beforeunload', e => { if (S.user && (S.dms || []).some(m => m._st)) e.preventDefault(); }); // queda algo sin enviar
+/* ---- Responder a un mensaje (como WhatsApp) ----
+   dm_messages.reply_to = mensaje citado, de la misma conversación (lo comprueba la base de datos). No se guarda copia del
+   texto: si se borra el original, la cita dice "Mensaje no disponible". PC: botón al pasar el ratón o menú; móvil: deslizar
+   el mensaje a la derecha o mantener pulsado. */
+let dmReply = null; // { to, mid }: a qué mensaje estoy respondiendo
+function dmQuote(mid, bar = false) {
+  const q = S.dms.find(x => x.id === mid);
+  if (!q) return '<div class="msg-quote off"><span class="q">Mensaje no disponible</span></div>';
+  const ph = phList(q)[0], txt = (q.body || '').replace(/\s+/g, ' ').trim().slice(0, 200), who = q.sender_id === S.user.id ? 'Tú' : whoName(q.sender_id);
+  return `<button type="button" class="msg-quote" data-action="dm-goto" data-id="${mid}" title="Ir al mensaje"><span class="q"><b>${bar ? 'Respondiendo a ' + (who === 'Tú' ? 'ti' : esc(who)) : esc(who)}</b><span class="qt">${ph ? PH_ICON : ''}${esc(txt || (ph ? 'Foto' : ''))}</span></span>${ph ? `<img data-ph-src="${esc(phBase('dm', q.sender_id, q.id) + ph.k)}_t.jpg" alt="">` : ''}</button>`;
+}
+function dmReBar(id) {
+  if (!dmReply || dmReply.to !== id || !S.dms.some(m => m.id === dmReply.mid)) return '';
+  return `<div class="dm-re">${dmQuote(dmReply.mid, true)}<button type="button" class="x" data-action="dm-reply-cancel" title="Cancelar la respuesta" aria-label="Cancelar la respuesta">×</button></div>`;
+}
+function dmReRefresh() {
+  const b = $('#dmRe'); if (!b) return;
+  const h = dmReBar(S.dmWith), key = h && dmReply.mid; if ((b.dataset.mid || '') === key) return;
+  const t = $('#dmThread'), end = t && t.scrollHeight - t.scrollTop - t.clientHeight < 80;
+  b.innerHTML = h; b.dataset.mid = key;
+  if (end) t.scrollTop = t.scrollHeight;
+}
+function dmReplyTo(mid) {
+  const m = S.dms.find(x => x.id === mid); if (!m || m._st || S.dmCan[dmPartner(m)] === false) return;
+  dmReply = { to: dmPartner(m), mid }; dmReRefresh();
+  const ta = $('#dmForm textarea'); if (ta) ta.focus();
+}
+document.addEventListener('keydown', e => { // Esc cancela la respuesta (si no hay antes otra cosa que cerrar)
+  if (e.key === 'Escape' && dmReply && e.target.matches && e.target.matches('#dmForm textarea') && !dmRxFor && !$('#emojiBox') && !$('#fmtPop')) { dmReply = null; dmReRefresh(); }
+}, true);
+// Móvil: deslizar un mensaje hacia la derecha para responder
+let dmSw = null;
+function dmSwEnd(s) {
+  const line = s.line;
+  line.style.transition = 'transform .18s ease-out'; line.style.transform = '';
+  setTimeout(() => { line.style.transition = ''; }, 200);
+  if (s.tip) s.tip.remove();
+}
+document.addEventListener('touchstart', e => {
+  if (dmSw && dmSw.on) dmSwEnd(dmSw);
+  dmSw = null;
+  const t = e.target.closest ? e.target : e.target.parentElement, row = t && t.closest('#dmThread .msg-row'), p = e.touches[0];
+  if (!row || e.touches.length !== 1 || p.clientX < 24 || S.dmWith === ACADEMY_ID || S.dmCan[S.dmWith] === false || swpHScroll(t)) return; // el borde es del gesto Atrás
+  const msg = row.querySelector('.msg'); if (msg.dataset.st) return;
+  dmSw = { x: p.clientX, y: p.clientY, row, line: row.querySelector('.msg-line'), mid: msg.dataset.dmid, on: false, go: false };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  const s = dmSw; if (!s) return;
+  const p = e.touches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
+  if (!s.on) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    if (dx <= Math.abs(dy) * 1.5 || dmRxFor || !e.cancelable) { dmSw = null; return; }
+    s.on = true;
+    s.tip = document.createElement('span'); s.tip.className = 'msg-swipe'; s.tip.innerHTML = ic('reply'); s.row.appendChild(s.tip);
+  }
+  if (e.cancelable) e.preventDefault();
+  const d = Math.max(0, Math.min(76, (dx - 10) * .8)), go = d >= 48;
+  if (go && !s.go && navigator.vibrate) try { navigator.vibrate(10); } catch (_) {}
+  s.go = go; s.line.style.transform = `translateX(${d}px)`;
+  s.tip.style.opacity = Math.min(1, d / 48); s.tip.classList.toggle('go', go);
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  const s = dmSw; dmSw = null; if (!s || !s.on) return;
+  if (e.cancelable) e.preventDefault(); // que no cuente como clic en un enlace o una foto
+  dmSwEnd(s); if (s.go) dmReplyTo(s.mid);
+}, { passive: false });
+document.addEventListener('touchcancel', () => { if (dmSw && dmSw.on) dmSwEnd(dmSw); dmSw = null; }, { passive: true });
 /* ---- Reacciones a mensajes privados (como WhatsApp) ----
    Una por persona y mensaje, cualquier emoji. S.dmRx = filas de dm_reactions.
    PC: botón 😊 transparente al lado del mensaje al pasar el ratón. Móvil: mantener pulsado el mensaje.
@@ -8214,10 +8378,11 @@ function dmRxChip(mid) {
 // Opciones de un mensaje (flechita en el PC; en el móvil salen al mantener pulsado, debajo de los emojis)
 function dmMenuItems(m) {
   if (m.sender_id === ACADEMY_ID) return ''; // la bienvenida no se borra ni se denuncia
-  if (m.sender_id === S.user.id) return `<button type="button" class="danger" data-action="dm-delete" data-id="${m.id}">🗑️ Borrar mensaje</button>`;
-  if (isTeacherId(m.sender_id) || isTeacher()) return ''; // los mensajes del profe no se denuncian; el profe no denuncia (borra o bloquea el acceso)
+  const re = S.dmCan[dmPartner(m)] !== false ? `<button type="button" data-action="dm-reply" data-id="${m.id}">${ic('reply')} Responder</button>` : '';
+  if (m.sender_id === S.user.id) return `${re}<button type="button" class="danger" data-action="dm-delete" data-id="${m.id}">${ic('trash')} Borrar mensaje</button>`;
+  if (isTeacherId(m.sender_id) || isTeacher()) return re; // los mensajes del profe no se denuncian; el profe no denuncia (borra o bloquea el acceso)
   const reported = S.reports.some(r => r.target_type === 'dm_message' && r.target_id === m.id && r.reporter_id === S.user.id);
-  return reported ? '<div class="off">🚩 Denunciado</div>' : `<button type="button" data-action="report" data-type="dm_message" data-id="${m.id}">🚩 Denunciar</button>`;
+  return re + (reported ? `<div class="off">${ic('flag')} Denunciado</div>` : `<button type="button" data-action="report" data-type="dm_message" data-id="${m.id}">${ic('flag')} Denunciar</button>`);
 }
 function dmMenuShow(m, anchor, below) {
   const html = dmMenuItems(m); if (!html) return;
@@ -8251,7 +8416,7 @@ function dmRxClose(keepHist = false, fromHistory = false) {
 }
 function dmRxOpen(mid, anchor, withMenu = false) {
   dmRxClose(true); emojiClose(true);
-  const m = S.dms.find(x => x.id === mid); if (!m || S.dmCan[dmPartner(m)] === false) return;
+  const m = S.dms.find(x => x.id === mid); if (!m || m._st || S.dmCan[dmPartner(m)] === false) return;
   dmRxFor = mid;
   const mine = (S.dmRx.find(r => r.message_id === mid && r.user_id === S.user.id) || {}).emoji;
   const box = document.createElement('div'); box.id = 'dmRxBox'; box.className = 'dmrx'; box.setAttribute('role', 'menu');
@@ -8454,13 +8619,14 @@ function threadView(id) {
     </div>
     <div class="dm-thread" id="dmThread">${threadInner(id)}</div>
     ${can === false ? `<div class="dm-cant">${isBlocked(id) ? 'Has bloqueado a esta persona. Desbloquéala para escribirle.' : 'No podéis escribiros en privado. Si crees que es un error, habla con tu profesor.'}</div>`
-      : `<div class="dm-ph">${phStrip('dm-' + id)}</div><form id="dmForm" class="dm-compose" data-to="${id}">${phPicker('dm-' + id, PH_MAX.dm)}<textarea name="body" rows="1" maxlength="2000" placeholder="Escribe un mensaje…"></textarea><button class="btn primary" type="submit">Enviar</button></form>`}`;
+      : `<div id="dmRe" data-mid="${dmReply && dmReply.to === id ? dmReply.mid : ''}">${dmReBar(id)}</div><div class="dm-ph">${phStrip('dm-' + id)}</div><form id="dmForm" class="dm-compose" data-to="${id}">${phPicker('dm-' + id, PH_MAX.dm)}<textarea name="body" rows="1" maxlength="2000" placeholder="Escribe un mensaje…"></textarea><button class="btn primary" type="submit">Enviar</button></form>`}`;
 }
 function updateThread() { // repinta solo los mensajes (no toca lo que estás escribiendo)
   const t = $('#dmThread'); if (!t || !S.dmWith) return;
   const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
   t.innerHTML = threadInner(S.dmWith);
   if (atBottom) t.scrollTop = t.scrollHeight;
+  dmReRefresh();
 }
 const scrollThread = () => { const t = $('#dmThread'); if (t) t.scrollTop = t.scrollHeight; };
 async function markDmRead(id) {
@@ -8479,6 +8645,7 @@ async function openDm(id) {
     refreshChrome(); updateDmList();
     return;
   }
+  if (dmReply && dmReply.to !== id) dmReply = null;
   S.dmWith = id; S.section = 'messages';
   if (S.dmCan[id] === undefined) {
     const { data } = await sb.rpc('can_dm', { a: S.user.id, b: id });
@@ -8855,7 +9022,23 @@ const actions = {
     const ta = $('#feedForm textarea'); if (!ta) return;
     ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus({ preventScroll: true });
   },
-  'dm-close'() { S.dmWith = null; render(); },
+  'dm-close'() { S.dmWith = null; dmReply = null; render(); },
+  'dm-reply'(el) { dmReplyTo(el.dataset.id); },
+  'dm-reply-cancel'() { dmReply = null; dmReRefresh(); const ta = $('#dmForm textarea'); if (ta) ta.focus(); },
+  'dm-goto'(el) { // de la cita al mensaje original
+    const t = $('#dmThread'), m = t && t.querySelector(`.msg[data-dmid="${el.dataset.id}"]`); if (!m) return;
+    const row = m.closest('.msg-row');
+    t.scrollTo({ top: t.scrollTop + m.getBoundingClientRect().top - t.getBoundingClientRect().top - Math.max(20, (t.clientHeight - m.offsetHeight) / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 1500);
+  },
+  'dm-retry'(el) { dmRetry(el.dataset.id); },
+  'dm-discard'(el) {
+    const id = el.dataset.id, o = DM_OUT[id]; delete DM_OUT[id];
+    S.dms = S.dms.filter(m => m.id !== id); updateThread(); updateDmList();
+    sb.from('dm_messages').delete().eq('id', id).then(() => {}, () => {}); // por si llegó a guardarse sin que lo supiéramos
+    if (o && o.up) phRemove(o.up.paths);
+  },
   async 'dm-delete'(el) {
     if (!confirm('¿Borrar este mensaje? Desaparecerá también para la otra persona.')) return;
     const { error } = await sb.from('dm_messages').delete().eq('id', el.dataset.id);
@@ -9569,17 +9752,10 @@ document.addEventListener('submit', async e => {
     const ta = f.elements['body'], body = ta.value.trim(), to = f.dataset.to, key = 'dm-' + to;
     if (phBusy(key)) return toast('Espera un momento: las fotos aún se están preparando', 'bad');
     if (!body && !phDraft(key).length) return;
-    const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
-    const id = phUuid(); // el id se crea aquí para subir antes las fotos
-    const up = await phUpload(key, 'dm', id, btn);
-    if (!up) { btn.disabled = false; return; }
-    const { data, error } = await sb.from('dm_messages').insert({ id, sender_id: S.user.id, recipient_id: to, body, photos: up.photos }).select().single();
-    btn.disabled = false;
-    if (error) { phRemove(up.paths); if (/row-level security/i.test(error.message)) { S.dmCan[to] = false; render(); return toast('Ya no podéis escribiros en privado', 'bad'); } return toast('No se pudo enviar: ' + errEs(error), 'bad'); }
-    phCommit(key, 'dm', id);
-    addUnique(S.dms, data, 'dm_messages');
+    if (S.preview) return toast('No se pudo enviar: ' + PREVIEW_ERR.message, 'bad');
     ta.value = ''; ta.style.height = '';
-    updateThread(); scrollThread(); updateDmList(); ta.focus();
+    dmSend(to, body, key); // sale al momento; se guarda por detrás
+    ta.focus();
   } else if (f.id === 'blockForm') {
     e.preventDefault(); await blockSubmit(f);
   } else if (f.id === 'nameForm') {

@@ -5093,3 +5093,42 @@ revoke execute on function public.listening_approve_undo() from public, anon, au
 -- Va después de listening_assignments_guard_trg (orden alfabético), que pasa los comentarios a 'fixed' al aprobar
 create or replace trigger listening_assignments_undo_trg before update on public.listening_assignments
   for each row execute function public.listening_approve_undo();
+
+-- ============================================================
+--  Responder a un mensaje privado (2027-01-01)
+--  reply_to = mensaje citado. Sin FK a propósito: si se borra el original, la respuesta se queda
+--  ("Mensaje no disponible"). Si no es de la misma conversación, se anula. No se guarda copia del texto.
+-- ============================================================
+alter table public.dm_messages add column if not exists reply_to uuid;
+
+create or replace function public.dm_messages_reply_check()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.reply_to is not null and not exists
+     (select 1 from public.dm_messages m where m.id = new.reply_to
+        and ((m.sender_id = new.sender_id and m.recipient_id = new.recipient_id)
+          or (m.sender_id = new.recipient_id and m.recipient_id = new.sender_id))) then
+    new.reply_to := null;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.dm_messages_reply_check() from public, anon, authenticated;
+create or replace trigger dm_messages_reply_trg before insert on public.dm_messages
+  for each row execute function public.dm_messages_reply_check();
+
+create or replace function public.dm_messages_guard()
+returns trigger
+language plpgsql set search_path = public
+as $$
+begin
+  if new.id is distinct from old.id or new.sender_id is distinct from old.sender_id
+     or new.recipient_id is distinct from old.recipient_id or new.body is distinct from old.body
+     or new.photos is distinct from old.photos or new.story_id is distinct from old.story_id
+     or new.reply_to is distinct from old.reply_to
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Solo se puede marcar como leído';
+  end if;
+  return new;
+end;
+$$;

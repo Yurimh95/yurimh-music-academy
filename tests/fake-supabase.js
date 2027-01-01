@@ -394,7 +394,7 @@
     if (table==='profiles' && nw.archived_at) nw.approved=false; // profiles_archive_guard
     if (table==='profiles') memberCalc(nw); // profiles_zmember_trg
     if (table==='goals_done' && !isTeacher() && (nw.goal_id!==old.goal_id||nw.student_id!==old.student_id||nw.done_at!==old.done_at)) throw new Error('Solo tu profesor marca los objetivos');
-    if (table==='dm_messages' && ((nw.story_id||null)!==(old.story_id||null)||nw.body!==old.body||nw.sender_id!==old.sender_id||nw.recipient_id!==old.recipient_id||JSON.stringify(nw.photos||[])!==JSON.stringify(old.photos||[]))) throw new Error('Solo se puede marcar como leído');
+    if (table==='dm_messages' && ((nw.story_id||null)!==(old.story_id||null)||(nw.reply_to||null)!==(old.reply_to||null)||nw.body!==old.body||nw.sender_id!==old.sender_id||nw.recipient_id!==old.recipient_id||JSON.stringify(nw.photos||[])!==JSON.stringify(old.photos||[]))) throw new Error('Solo se puede marcar como leído');
     if (table==='notifications' && (nw.kind!==old.kind||nw.user_id!==old.user_id||nw.extra!==old.extra)) throw new Error('Solo se puede marcar como leída');
     if (table==='profiles'){
       nw.display_name=String(nw.display_name).trim(); if(nw.display_name.length<1||nw.display_name.length>60) throw new Error('El nombre debe tener entre 1 y 60 caracteres');
@@ -544,6 +544,7 @@
           if(table==='stories'){ row.created_at=new Date().toISOString(); row.expires_at=new Date(Date.now()+86400000).toISOString(); row.video=row.video||null; row.photo=row.photo||null; row.overlay=row.overlay||{}; } // stories_ins
           if(table==='feed_posts'){ row.video_poster=null; if(!row.video){ row.video=null; row.video_expires_at=null; } else { let d=Math.round((new Date(row.video_expires_at||Date.now())-Date.now())/86400000); if(![1,3,7].includes(d)) d=1; row.video_expires_at=new Date(Date.now()+d*86400000).toISOString(); } } // feed_posts_video_ins
           if(table==='dm_messages' && row.story_id===undefined) row.story_id=null;
+          if(table==='dm_messages') row.reply_to = row.reply_to && DB.dm_messages.some(m=>m.id===row.reply_to && [m.sender_id,m.recipient_id].sort().join()===[row.sender_id,row.recipient_id].sort().join()) ? row.reply_to : null; // dm_messages_reply_check
           if(PHOTO_MAX[table] && row.photos===undefined) row.photos=[]; // default '[]' de la columna
           if(pk[table]) delete row.id;
           if(table!=='listening_assignments'){ delete row.assigned_at; delete row.listened; delete row.answers; }

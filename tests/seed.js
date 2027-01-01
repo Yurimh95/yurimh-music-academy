@@ -17,7 +17,7 @@ window.__DB_SEED = {
   listening_assignments:[
     {id:'a1',item_id:'i1',student_id:'s1',note:'Solo Marta',due_date:'2026-11-10',assigned_at:'2026-11-01',listened:false,listened_at:null,answers:{},updated_at:'2026-11-01T10:00:00Z'},
     {id:'a2',item_id:'i1',student_id:'s2',note:null,due_date:null,assigned_at:'2026-11-01',listened:true,listened_at:'x',answers:{likes:'Me flipa <b>el</b> bajo'},updated_at:T(60)},
-    {id:'a3',item_id:'i2',student_id:'s2',note:null,due_date:'2026-12-30',assigned_at:'2026-11-02',listened:false,listened_at:null,answers:{},updated_at:'2026-11-02T10:00:00Z'}
+    {id:'a3',item_id:'i2',student_id:'s2',note:null,due_date:'2099-12-30',assigned_at:'2026-11-02',listened:false,listened_at:null,answers:{},updated_at:'2026-11-02T10:00:00Z'}
   ],
   board_posts:[
     {id:'p1',author_id:'t1',title:'Clase del jueves cambia',body:'Pasa a las 18:00.\nMás info: https://example.com/clase. Y <img src=x onerror=alert(1)>',audience:'all',pinned:true,created_at:'2026-11-20T09:00:00Z',updated_at:'2026-11-20T09:00:00Z'},
